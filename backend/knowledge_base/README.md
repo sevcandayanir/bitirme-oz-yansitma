@@ -1,0 +1,30 @@
+# Psikoloji bilgi tabanı
+
+RAG sisteminin kullandığı kontrollü bilgi kaynağıdır. Her doküman, üst kısmında YAML meta
+verisi bulunan kısa bir Markdown dosyasıdır. İçe aktarma: `python -m scripts.ingest_kb`.
+
+## Kurallar
+- İçerik kaynak gösterilerek **kendi cümlelerimizle** yazılır. Kitap veya makale metni kopyalanmaz.
+- Tanı koyan, tedavi öneren veya ilaçtan söz eden içerik eklenmez.
+- Her doküman tek bir kavramı anlatır ve 300–700 kelime arasında kalır.
+- `durum: taslak` olan dokümanlar danışman veya bir psikoloji akademisyeni tarafından gözden
+  geçirildiğinde `gozden_gecirildi` yapılır ve `gozden_geciren` doldurulur.
+- `## ` ile başlayan her bölüm ayrı bir parça (chunk) olarak aranır; bölümler kendi başına
+  anlaşılır olmalıdır.
+
+## Meta veri alanları
+
+| Alan | Zorunlu | Açıklama |
+| --- | --- | --- |
+| `id` | evet | Benzersiz, küçük harf ve tire (dosya adıyla aynı) |
+| `baslik` | evet | Dokümanın başlığı |
+| `konu` | evet | `bilissel_carpitma`, `teknik`, `psikoegitim`, `duygu` |
+| `alt_tur` | hayır | Örn. `asiri_genelleme` |
+| `stratejiler` | evet | Bu bilginin işe yaradığı stratejiler (liste) |
+| `kaynaklar` | evet | APA biçiminde kaynak künyeleri (liste) |
+| `durum` | evet | `taslak` veya `gozden_gecirildi` |
+| `gozden_geciren` | hayır | Gözden geçiren kişinin adı |
+| `surum` | evet | Tam sayı; içerik değişince artırılır |
+
+Strateji adları: `sokratik_sorgulama`, `duygu_kesfi`, `destekleyici_yansitma`, `psikoegitim`,
+`bilissel_yeniden_degerlendirme`, `davranissal_aktivasyon`, `problem_cozme`.

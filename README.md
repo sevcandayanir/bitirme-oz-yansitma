@@ -1,0 +1,72 @@
+# Psikolojik Öz-Yansıtma ve Rehberlik Sistemi
+
+Bağlam duyarlı, RAG tabanlı ve etik güvenlik katmanına sahip yapay zekâ destekli psikolojik
+öz-yansıtma ve rehberlik sistemi. Bilgisayar Mühendisliği bitirme projesi (2026–2027).
+
+> Bu sistem bir psikolog veya terapist değildir. Tanı ve tedavi sunmaz, profesyonel desteğin
+> yerini almaz. Acil bir durumda **112**'yi arayın.
+
+## Mimari (özet)
+
+Üç servis: `frontend` (React + TypeScript + Vite), `backend` (Python + FastAPI) ve `db`
+(PostgreSQL 16 + pgvector). Backend tek bir uygulama içinde modüllere ayrılmıştır
+("modüler monolit"):
+
+```
+backend/app/
+  core/          ayarlar, ortak altyapı
+  users/         anonim kullanıcı ve profil           (Aşama 1)
+  llm/           sağlayıcıdan bağımsız LLM arayüzü    (Aşama 2)
+  chat/          sohbet API'si                        (Aşama 2)
+  orchestrator/  mesaj işleme hattı                   (Aşama 2, 7)
+  knowledge/     bilgi tabanı ve RAG                  (Aşama 3)
+  safety/        risk tespiti, etik katman, doğrulama (Aşama 4, 5, 7)
+  analysis/      mesaj analizi                        (Aşama 5)
+  strategy/      strateji seçici                      (Aşama 6)
+  memory/        kullanıcı belleği                    (Aşama 8)
+  evaluation/    değerlendirme                        (Aşama 10)
+```
+
+## Çalıştırma
+
+Gereksinim: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+- Arayüz: http://localhost:5173
+- API: http://localhost:8000
+- API dokümantasyonu (Swagger): http://localhost:8000/docs
+
+Durdurmak için `Ctrl+C`, veritabanı dahil her şeyi silmek için `docker compose down -v`.
+
+## Testler
+
+Docker ile:
+
+```bash
+docker compose exec backend pytest -q
+```
+
+Docker olmadan (Python 3.12+ ve Node 22 gerekir):
+
+```bash
+cd backend && python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]" && pytest -q && ruff check .
+
+cd frontend && npm ci && npm run lint && npm run build
+```
+
+Her push'ta GitHub Actions aynı kontrolleri ve Docker Compose ile bir sağlık kontrolünü
+otomatik çalıştırır (`.github/workflows/ci.yml`).
+
+## Aşama geçmişi
+
+### Aşama 0: Proje iskeleti
+- Monorepo yapısı ve boş bileşen paketleri
+- FastAPI uygulaması, `GET /health` uç noktası ve testleri
+- React + TypeScript arayüzü: backend durumunu ve "psikolog değildir" notunu gösterir
+- Docker Compose: `db` (pgvector), `backend`, `frontend`
+- GitHub Actions: backend lint + test, frontend lint + derleme, Compose sağlık kontrolü

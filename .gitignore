@@ -1,0 +1,19 @@
+# Gizli bilgiler
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+
+# Editör ve sistem
+.vscode/
+.idea/
+.DS_Store

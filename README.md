@@ -50,7 +50,8 @@ Docker ile:
 docker compose exec backend pytest -q
 ```
 
-Docker olmadan (Python 3.12+ ve Node 22 gerekir):
+Docker olmadan (Python 3.12+, Node 22 ve çalışan bir PostgreSQL gerekir; en kolayı
+`docker compose up db` ile yalnızca veritabanını başlatmaktır):
 
 ```bash
 cd backend && python -m venv .venv && source .venv/bin/activate
@@ -59,8 +60,40 @@ pip install -e ".[dev]" && pytest -q && ruff check .
 cd frontend && npm ci && npm run lint && npm run build
 ```
 
+Testler gerçek PostgreSQL üzerinde, ayrı bir `app_test` veritabanında çalışır (yoksa
+kendiliğinden oluşturulur). Adres `TEST_DATABASE_URL` ile değiştirilebilir.
+
+Elle deneme için Postman koleksiyonu: `docs/postman_collection.json` (Postman'de *Import*,
+ardından koleksiyonu baştan sona *Run*).
+
 Her push'ta GitHub Actions aynı kontrolleri ve Docker Compose ile bir sağlık kontrolünü
 otomatik çalıştırır (`.github/workflows/ci.yml`).
+
+## Veritabanı değişiklikleri (Alembic)
+
+Tablolar `backend/app/**/models.py` dosyalarında tanımlıdır. Model değiştiğinde:
+
+```bash
+cd backend
+alembic revision --autogenerate -m "kisa aciklama"   # yeni migration dosyası üretir
+alembic upgrade head                                  # veritabanına uygular
+```
+
+Backend konteyneri başlarken bekleyen migration'ları kendiliğinden uygular.
+`tests/test_migrations.py`, modellerle migration'lar arasında fark kalırsa başarısız olur.
+
+## API (şu ana kadar)
+
+| Uç nokta | Açıklama |
+| --- | --- |
+| `POST /auth/register` | Takma ad + parola ile kayıt; üç metnin kabulü zorunlu |
+| `POST /auth/login` | Giriş; JWT döner |
+| `GET /me` | Hesap bilgisi |
+| `DELETE /me` | Hesabı ve bağlı tüm verileri kalıcı siler |
+| `GET`, `PUT /me/profile` | İsteğe bağlı profil alanları |
+| `GET`, `POST /me/consents` | Kabul edilen metinler ve sürümleri |
+
+Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönderilir.
 
 ## Aşama geçmişi
 
@@ -70,3 +103,12 @@ otomatik çalıştırır (`.github/workflows/ci.yml`).
 - React + TypeScript arayüzü: backend durumunu ve "psikolog değildir" notunu gösterir
 - Docker Compose: `db` (pgvector), `backend`, `frontend`
 - GitHub Actions: backend lint + test, frontend lint + derleme, Compose sağlık kontrolü
+
+### Aşama 1: Veri modeli ve anonim kullanıcılar
+- SQLAlchemy modelleri: `users`, `profiles`, `consents`, `conversations`, `messages`,
+  `pipeline_traces`; Alembic ile ilk migration ve pgvector eklentisi
+- E-posta istemeden takma ad + parola ile kayıt ve giriş (Argon2 özet, JWT)
+- Kayıtta zorunlu üç kabul: "psikolog değildir / acil durumda 112" bilgilendirmesi, veri işleme
+  açık rızası, 18 yaş beyanı; her kabul sürümüyle kaydedilir
+- İsteğe bağlı profil (yaş tam değer yerine aralık olarak), hesap silme (tüm veriler, kalıcı)
+- 45 test: güvenlik, kayıt/giriş, profil ve rıza, hesap silme, migration tutarlılığı

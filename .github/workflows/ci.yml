@@ -7,6 +7,20 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/app_test
     defaults:
       run:
         working-directory: backend
@@ -49,7 +63,11 @@ jobs:
         run: docker compose up -d --build --wait db backend
       - name: Sağlık kontrolü
         run: curl --fail --retry 10 --retry-delay 2 --retry-all-errors http://localhost:8000/health
-      - name: pgvector eklentisi kullanılabilir mi
-        run: docker compose exec -T db psql -U app -d app -c "CREATE EXTENSION IF NOT EXISTS vector;"
+      - name: Migration'lar uygulandı mı (pgvector dahil)
+        run: |
+          docker compose exec -T db psql -U app -d app -c "SELECT extname FROM pg_extension WHERE extname = 'vector';" | grep vector
+          docker compose exec -T db psql -U app -d app -c "\\dt" | grep users
+      - name: Testler konteyner içinde
+        run: docker compose exec -T backend pytest -q
       - if: always()
         run: docker compose down -v

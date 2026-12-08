@@ -7,7 +7,10 @@ COPY pyproject.toml ./
 COPY app ./app
 RUN pip install --no-cache-dir ".[dev]"
 
+COPY alembic.ini ./
+COPY migrations ./migrations
 COPY tests ./tests
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Başlarken bekleyen migration'ları uygular, sonra API'yi açar.
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

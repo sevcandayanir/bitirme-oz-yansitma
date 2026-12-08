@@ -3,11 +3,27 @@
     "name": "Öz-Yansıtma Sistemi API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [{ "key": "baseUrl", "value": "http://localhost:8000" }],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "nickname",
+      "value": ""
+    }
+  ],
   "item": [
     {
       "name": "Sağlık kontrolü",
-      "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      },
       "event": [
         {
           "listen": "test",
@@ -15,6 +31,216 @@
             "exec": [
               "pm.test('200 döner', () => pm.response.to.have.status(200));",
               "pm.test('status ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kayıt ol",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nickname\": \"{{nickname}}\",\n  \"password\": \"guvenli-parola\",\n  \"accepted_consents\": [\n    \"bilgilendirme\",\n    \"veri_isleme\",\n    \"yas_beyani\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 döner', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('token', pm.response.json().access_token);"
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set('nickname', 'postman_' + Date.now());"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Giriş yap",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nickname\": \"{{nickname}}\",\n  \"password\": \"guvenli-parola\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 döner', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('token', pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hesabım",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('takma ad doğru', () => pm.expect(pm.response.json().nickname).to.eql(pm.collectionVariables.get('nickname')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profili güncelle",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/me/profile",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"age_range\": \"25-34\",\n  \"education_occupation\": \"Öğrenci\",\n  \"stated_concerns\": \"Sınav kaygısı\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('yaş aralığı kaydedildi', () => pm.expect(pm.response.json().age_range).to.eql('25-34'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profili oku",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/me/profile",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 döner', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rızaları listele",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/me/consents",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('3 rıza kayıtlı', () => pm.expect(pm.response.json().length).to.eql(3));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hesabı sil",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('204 döner', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Silinen hesapla erişim",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('401 döner', () => pm.response.to.have.status(401));"
             ]
           }
         }

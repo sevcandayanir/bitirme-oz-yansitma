@@ -4,11 +4,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.users.router import auth_router, me_router
 
 
 def create_app() -> FastAPI:
     """Uygulamayı oluşturur. Testler de bu fonksiyonu kullanır."""
     settings = get_settings()
+    settings.validate_for_production()
     app = FastAPI(title=settings.app_name, version="0.1.0")
 
     app.add_middleware(
@@ -23,6 +25,8 @@ def create_app() -> FastAPI:
         """Servisin ayakta olduğunu bildirir."""
         return {"status": "ok"}
 
+    app.include_router(auth_router)
+    app.include_router(me_router)
     return app
 
 

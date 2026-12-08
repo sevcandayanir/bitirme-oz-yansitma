@@ -6,7 +6,10 @@ Gizli bilgiler (API anahtarları, parolalar) koda asla yazılmaz.
 
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_JWT_SECRET = "gelistirme-icin-guvensiz-anahtar-degistirin"
 
 
 class Settings(BaseSettings):
@@ -14,8 +17,30 @@ class Settings(BaseSettings):
 
     app_name: str = "Öz-Yansıtma ve Rehberlik Sistemi"
     environment: str = "development"
-    database_url: str = "postgresql://app:app@localhost:5432/app"
+    database_url: str = "postgresql+psycopg://app:app@localhost:5432/app"
     cors_origins: list[str] = ["http://localhost:5173"]
+
+    # Giriş belirteci (JWT) ayarları
+    jwt_secret: str = DEV_JWT_SECRET
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60 * 24
+
+    # Kayıt sırasında kabul edilmesi gereken metinlerin sürümü.
+    # Metin değişirse sürüm artırılır; eski kabuller kayıtta kalır.
+    consent_version: str = "2026-12-v1"
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg_driver(cls, value: str) -> str:
+        """`postgresql://` adreslerini psycopg 3 sürücüsüyle kullanır."""
+        if value.startswith("postgresql://"):
+            return value.replace("postgresql://", "postgresql+psycopg://", 1)
+        return value
+
+    def validate_for_production(self) -> None:
+        """Üretim ortamında geliştirme anahtarıyla çalışmayı engeller."""
+        if self.environment == "production" and self.jwt_secret == DEV_JWT_SECRET:
+            raise RuntimeError("Üretim ortamında JWT_SECRET ayarlanmalıdır.")
 
 
 @lru_cache

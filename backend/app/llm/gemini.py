@@ -21,18 +21,24 @@ class GeminiClient(LLMClient):
         model: str,
         temperature: float = 0.7,
         max_output_tokens: int = 1024,
-        timeout_seconds: float = 30,
+        timeout_seconds: float = 20,
+        thinking_level: str | None = "low",
     ) -> None:
         self.model = model
         self._has_key = bool(api_key)
         self._temperature = temperature
         self._max_output_tokens = max_output_tokens
+        # Gemini 3 modelleri yanıt vermeden önce "düşünür". Sohbet için düşük seviye yeterli ve
+        # yanıt süresini belirgin biçimde kısaltır. Desteklemeyen modeller için boş bırakılır.
+        self._thinking = (
+            types.ThinkingConfig(thinking_level=thinking_level.upper()) if thinking_level else None
+        )
         self._client = genai.Client(
             api_key=api_key or "anahtar-yok",
             http_options=types.HttpOptions(
                 timeout=int(timeout_seconds * 1000),
                 retry_options=types.HttpRetryOptions(
-                    attempts=3, http_status_codes=RETRYABLE_STATUS_CODES
+                    attempts=2, http_status_codes=RETRYABLE_STATUS_CODES
                 ),
             ),
         )
@@ -42,6 +48,7 @@ class GeminiClient(LLMClient):
             system_instruction=system,
             temperature=self._temperature,
             max_output_tokens=self._max_output_tokens,
+            thinking_config=self._thinking,
         )
         text, latency_ms = self._call(messages, config)
         return LLMResult(text=text, model=self.model, latency_ms=latency_ms)
@@ -55,6 +62,7 @@ class GeminiClient(LLMClient):
             max_output_tokens=self._max_output_tokens,
             response_mime_type="application/json",
             response_json_schema=schema.model_json_schema(),
+            thinking_config=self._thinking,
         )
         text, _ = self._call(messages, config)
         try:
@@ -81,11 +89,13 @@ class GeminiClient(LLMClient):
                 model=self.model, contents=contents, config=config
             )
         except errors.APIError as exc:
-            # Hata mesajında kullanıcı metni bulunmaz; yalnızca durum kodu aktarılır.
-            raise LLMError(f"Gemini API hatası (HTTP {exc.code}).") from exc
+            # Google'ın hata açıklaması kullanıcı metnini içermez; teşhis için aktarılır.
+            detail = (exc.message or exc.status or "").strip()[:200]
+            raise LLMError(f"Gemini API hatası (HTTP {exc.code}): {detail}") from exc
         except Exception as exc:  # ağ ve zaman aşımı hataları
             raise LLMError(f"Gemini'ye ulaşılamadı ({type(exc).__name__}).") from exc
         latency_ms = int((time.perf_counter() - started) * 1000)
         if not response.text:
-            raise LLMError("Gemini boş yanıt döndürdü.")
+            reason = response.candidates[0].finish_reason if response.candidates else None
+            raise LLMError(f"Gemini boş yanıt döndürdü (finish_reason={reason}).")
         return response.text.strip(), latency_ms

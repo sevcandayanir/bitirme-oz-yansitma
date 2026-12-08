@@ -24,7 +24,7 @@ class Capture:
         self.kwargs = kwargs
         if self.error:
             raise self.error
-        return SimpleNamespace(text=self.text)
+        return SimpleNamespace(text=self.text, candidates=[])
 
 
 def gemini_with(capture: Capture) -> GeminiClient:
@@ -64,7 +64,19 @@ def test_gemini_api_error_becomes_llm_error_without_user_text():
         gemini_with(capture).generate("S", [LLMMessage("user", "çok özel bir sır")])
 
     assert "429" in str(exc_info.value)
+    assert "kota" in str(exc_info.value)
     assert "sır" not in str(exc_info.value)
+
+
+def test_gemini_uses_low_thinking_by_default_and_can_disable_it():
+    capture = Capture()
+    gemini_with(capture).generate("S", [LLMMessage("user", "x")])
+    assert capture.kwargs["config"].thinking_config.thinking_level.value == "LOW"
+
+    client = GeminiClient(api_key="k", model="gemini-test", thinking_level=None)
+    client._client = SimpleNamespace(models=capture)
+    client.generate("S", [LLMMessage("user", "x")])
+    assert capture.kwargs["config"].thinking_config is None
 
 
 def test_gemini_network_error_becomes_llm_error():

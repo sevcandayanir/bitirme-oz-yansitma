@@ -18,6 +18,7 @@ def get_llm_client() -> LLMClient:
             model=settings.llm_model,
             temperature=settings.llm_temperature,
             timeout_seconds=settings.llm_timeout_seconds,
+            thinking_level=settings.llm_thinking_level or None,
         )
     if settings.llm_provider == "fake":
         return FakeLLM()

@@ -27,16 +27,28 @@ function errorMessage(body: FastApiError, status: number): string {
   return `Beklenmeyen bir hata oluştu (HTTP ${status}).`
 }
 
+// Backend en kötü durumda (LLM'e ulaşılamadığında) yaklaşık bir dakika içinde yedek yanıt döner.
+const REQUEST_TIMEOUT_MS = 90_000
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = tokenStore.get()
-  const response = await fetch(`/api${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
-  })
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, {
+      ...init,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init.headers,
+      },
+    })
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'TimeoutError') {
+      throw new ApiError(0, 'Yanıt çok uzun sürdü. Lütfen tekrar dene.')
+    }
+    throw new ApiError(0, 'Sunucuya ulaşılamadı. İnternet bağlantını ve uygulamanın çalıştığını kontrol et.')
+  }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as FastApiError
     throw new ApiError(response.status, errorMessage(body, response.status))

@@ -27,7 +27,7 @@ function errorMessage(body: FastApiError, status: number): string {
   return `Beklenmeyen bir hata oluştu (HTTP ${status}).`
 }
 
-// Backend en kötü durumda (LLM'e ulaşılamadığında) yaklaşık bir dakika içinde yedek yanıt döner.
+// Backend en kötü durumda (LLM zaman aşımında) yaklaşık bir dakika içinde yedek yanıt döner.
 const REQUEST_TIMEOUT_MS = 90_000
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

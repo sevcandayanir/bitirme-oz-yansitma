@@ -9,7 +9,8 @@ from pydantic import BaseModel, ValidationError
 from app.llm.base import LLMClient, LLMError, LLMMessage, LLMResult
 
 # Geçici hatalarda (kota aşımı, sunucu hatası) SDK isteği kendisi yeniden dener.
-RETRYABLE_STATUS_CODES = [429, 500, 502, 503, 504]
+# 504 (süre doldu) tekrar denenmez: aynı isteği yeniden göndermek yalnızca bekleme süresini uzatır.
+RETRYABLE_STATUS_CODES = [429, 500, 502, 503]
 
 
 class GeminiClient(LLMClient):
@@ -21,7 +22,7 @@ class GeminiClient(LLMClient):
         model: str,
         temperature: float = 0.7,
         max_output_tokens: int = 1024,
-        timeout_seconds: float = 20,
+        timeout_seconds: float = 60,
         thinking_level: str | None = "low",
     ) -> None:
         self.model = model

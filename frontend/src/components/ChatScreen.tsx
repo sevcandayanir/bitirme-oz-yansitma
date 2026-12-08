@@ -34,13 +34,24 @@ export function ChatScreen({ onLogout }: Props) {
     event.preventDefault()
     const content = draft.trim()
     if (!content || !conversationId) return
+    // Kullanıcının mesajı yanıt beklenmeden ekranda gösterilir.
+    const pending: Message = {
+      id: `bekleyen-${Date.now()}`,
+      role: 'user',
+      content,
+      kind: 'normal',
+      created_at: new Date().toISOString(),
+    }
+    setMessages((prev) => [...prev, pending])
+    setDraft('')
     setSending(true)
     setError(null)
     try {
       const { user_message, assistant_message } = await sendMessage(conversationId, content)
-      setMessages((prev) => [...prev, user_message, assistant_message])
-      setDraft('')
+      setMessages((prev) => [...prev.filter((m) => m.id !== pending.id), user_message, assistant_message])
     } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== pending.id))
+      setDraft(content)
       handleError(err)
     } finally {
       setSending(false)

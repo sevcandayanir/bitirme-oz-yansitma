@@ -1,0 +1,57 @@
+# Gerçek embedding modeliyle (bge-m3) bilgi tabanı arama kalitesini ölçer.
+# Model (~2,3 GB) GitHub sunucusuna indirilir ve önbelleğe alınır; geliştiricinin
+# bilgisayarında indirme gerekmez. Sonuç tablosu çalışmanın "Summary" sayfasında görünür.
+name: RAG değerlendirmesi
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "backend/knowledge_base/**"
+      - "backend/eval/**"
+      - "backend/app/knowledge/**"
+      - "backend/scripts/eval_retrieval.py"
+      - ".github/workflows/rag-eval.yml"
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/app
+      EMBEDDING_PROVIDER: local
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bağımlılıklar (CPU PyTorch dahil)
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -e ".[embeddings]"
+      - name: Model önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-bge-m3-v1
+      - run: alembic upgrade head
+      - name: Bilgi tabanını aktar
+        run: python -m scripts.ingest_kb
+      - name: Değerlendir
+        run: |
+          python -m scripts.eval_retrieval
+          python -m scripts.eval_retrieval --markdown --min-hit3 0.7 >> "$GITHUB_STEP_SUMMARY"

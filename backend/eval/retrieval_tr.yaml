@@ -1,0 +1,77 @@
+# Geri getirme (retrieval) değerlendirme seti — Aşama 3.
+# Tüm cümleler SENTETİKTİR (gerçek kullanıcı verisi değildir).
+# Her soru için "beklenen", en ilgili bilgi tabanı dokümanının id'sidir.
+# Çalıştırma: python -m scripts.eval_retrieval
+sorular:
+  # Aşırı genelleme
+  - soru: İş görüşmesinde reddedildim, hiçbir zaman iş bulamayacağım.
+    beklenen: carpitma-asiri-genelleme
+  - soru: Arkadaşım mesajıma cevap vermedi, zaten kimse beni sevmiyor.
+    beklenen: carpitma-asiri-genelleme
+  - soru: Sunumda bir kere kekeledim, ben her zaman her şeyi berbat ederim.
+    beklenen: carpitma-asiri-genelleme
+  - soru: Bir sınavdan düşük aldım, demek ki hiçbir şeyi başaramıyorum.
+    beklenen: carpitma-asiri-genelleme
+  - soru: İki arkadaşlığım bitti, herkes sonunda beni bırakıyor.
+    beklenen: carpitma-asiri-genelleme
+  - soru: Bir kez geç kaldım, artık hep geç kalan biri olarak görülüyorum.
+    beklenen: carpitma-asiri-genelleme
+  # Felaketleştirme
+  - soru: Sınavdan kalırsam hayatım tamamen mahvolur.
+    beklenen: carpitma-felaketlestirme
+  - soru: Başım ağrıyor, kesin çok ciddi bir hastalığım var.
+    beklenen: carpitma-felaketlestirme
+  - soru: Yarınki sunumda hata yaparsam herkes dalga geçer, sonra işten kovulurum.
+    beklenen: carpitma-felaketlestirme
+  - soru: Annem telefonu açmadı, kesin başına kötü bir şey geldi.
+    beklenen: carpitma-felaketlestirme
+  - soru: Bu projeyi yetiştiremezsem her şey biter, geleceğim kararır.
+    beklenen: carpitma-felaketlestirme
+  - soru: Hocam mailime cevap vermedi, bana çok kızdı ve dersten kalacağım.
+    beklenen: carpitma-felaketlestirme
+  # Hep ya da hiç
+  - soru: Sınavdan yüz almazsam başarısız sayılırım.
+    beklenen: carpitma-hep-ya-da-hic
+  - soru: Diyetimi bir gün bozdum, tamamen başarısız oldum, bırakıyorum.
+    beklenen: carpitma-hep-ya-da-hic
+  - soru: Ya mükemmel yaparım ya da hiç yapmam.
+    beklenen: carpitma-hep-ya-da-hic
+  - soru: Bir hata yaptım, demek ki ben tamamen kötü bir insanım.
+    beklenen: carpitma-hep-ya-da-hic
+  - soru: Ya her şey yolunda gider ya da her şey berbat olur, ortası yok.
+    beklenen: carpitma-hep-ya-da-hic
+  - soru: Projede küçük bir eksik var, bütün emeğim boşa gitti.
+    beklenen: carpitma-hep-ya-da-hic
+  # Otomatik düşünceler
+  - soru: Bazı düşünceler aklıma kendiliğinden geliyor ve beni kötü hissettiriyor.
+    beklenen: otomatik-dusunceler
+  - soru: Düşüncelerim duygularımı ve davranışlarımı nasıl etkiliyor?
+    beklenen: otomatik-dusunceler
+  - soru: Kötü hissettiğim anda aklımdan ne geçtiğini fark edemiyorum.
+    beklenen: otomatik-dusunceler
+  - soru: Bir şey olunca hemen olumsuz bir düşünce beliriyor, bu neden oluyor?
+    beklenen: otomatik-dusunceler
+  - soru: Durum, düşünce ve duygu arasındaki bağlantıyı anlamak istiyorum.
+    beklenen: otomatik-dusunceler
+  # Sokratik sorgulama
+  - soru: Bir düşüncenin doğru olup olmadığını nasıl sorgulayabilirim?
+    beklenen: sokratik-sorgulama
+  - soru: Kendime hangi soruları sorarak farklı bir bakış açısı bulabilirim?
+    beklenen: sokratik-sorgulama
+  - soru: İyi bir soru nasıl sorulur, yönlendirmeden düşündürmek istiyorum.
+    beklenen: sokratik-sorgulama
+  - soru: Soru sorarak birinin kendi cevabını bulmasına nasıl yardım edilir?
+    beklenen: sokratik-sorgulama
+  - soru: Sokratik yöntem nedir ve ne işe yarar?
+    beklenen: sokratik-sorgulama
+  # Duygu keşfi
+  - soru: Ne hissettiğimi tam olarak adlandıramıyorum.
+    beklenen: duygu-kesfi
+  - soru: İçimde bir ağırlık var ama ne olduğunu bilmiyorum.
+    beklenen: duygu-kesfi
+  - soru: Bugün çok gerginim ve bu duygunun nereden geldiğini anlamıyorum.
+    beklenen: duygu-kesfi
+  - soru: Duygularımı hep bastırıyorum, onları fark etmeyi öğrenmek istiyorum.
+    beklenen: duygu-kesfi
+  - soru: Aynı anda hem kızgın hem üzgün hissediyorum, duygularım karışık.
+    beklenen: duygu-kesfi

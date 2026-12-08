@@ -88,6 +88,22 @@ alembic upgrade head                                  # veritabanına uygular
 Backend konteyneri başlarken bekleyen migration'ları kendiliğinden uygular.
 `tests/test_migrations.py`, modellerle migration'lar arasında fark kalırsa başarısız olur.
 
+## Bilgi tabanı (RAG)
+
+Dokümanlar `backend/knowledge_base/` altındadır; biçim kuralları oradaki `README.md`'dedir.
+Tüm dokümanlar şu an **taslak**tır ve danışman onayı bekler (`durum: taslak`).
+
+```bash
+docker compose exec backend python -m scripts.ingest_kb        # dokümanları veritabanına aktar
+docker compose exec backend python -m scripts.eval_retrieval   # arama kalitesini ölç
+```
+
+İlk aktarımda embedding modeli `BAAI/bge-m3` indirilir (~2,3 GB, bir kez; `hf_cache`
+biriminde saklanır). Aktarım tekrar çalıştırılabilir: yalnızca değişen dokümanlar yeniden
+işlenir, klasörden silinen doküman veritabanından da silinir. Testler modeli indirmez, kelime
+tabanlı sahte bir embedding kullanır. Gerçek modelle ölçüm, bilgi tabanı her değiştiğinde
+GitHub Actions'taki "RAG değerlendirmesi" iş akışında otomatik yapılır.
+
 ## API (şu ana kadar)
 
 | Uç nokta | Açıklama |
@@ -101,6 +117,7 @@ Backend konteyneri başlarken bekleyen migration'ları kendiliğinden uygular.
 | `GET`, `POST /conversations` | Konuşmaları listele, yeni konuşma başlat |
 | `GET /conversations/{id}/messages` | Konuşmanın mesajları |
 | `POST /conversations/{id}/messages` | Mesaj gönder, asistan yanıtını al |
+| `GET /admin/kb/search?q=...&k=3` | Bilgi tabanında arama (yalnızca geliştirme ortamında) |
 
 Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönderilir.
 
@@ -132,3 +149,13 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
   (`pipeline_traces`); mesaj içeriği log'a yazılmaz
 - Sohbet API'si ve arayüz: takma adla kayıt/giriş, rıza onayı, sohbet ekranı
 - 99 test
+
+### Aşama 3: Bilgi tabanı ve RAG altyapısı
+- Bilgi tabanı biçimi (YAML meta veri + Markdown) ve 6 taslak doküman: Sokratik sorgulama,
+  otomatik düşünceler, duygu keşfi, üç bilişsel çarpıtma
+- Embedding katmanı (`app/knowledge/embeddings.py`): yerel `bge-m3` (1024 boyut) ve testler için
+  sahte embedding; tablolar `kb_documents`, `kb_chunks` (pgvector, HNSW indeksi)
+- LlamaIndex ile bölüm bazlı parçalama, idempotent aktarma, strateji/konu filtreli arama
+- 33 sentetik soruluk değerlendirme seti (`backend/eval/retrieval_tr.yaml`), hit@k ve MRR
+- Henüz sohbete bağlı değildir; arama sonuçları Aşama 6-7'de yanıt üretimine eklenecek
+- 131 test (25 yeni)

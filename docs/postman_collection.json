@@ -324,6 +324,50 @@
       ]
     },
     {
+      "name": "Bilgi tabanında ara (geliştirme)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/admin/kb/search?q=İş görüşmesinde reddedildim, hiçbir zaman iş bulamayacağım&k=3",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "kb",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "İş görüşmesinde reddedildim, hiçbir zaman iş bulamayacağım"
+            },
+            {
+              "key": "k",
+              "value": "3"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('en fazla 3 sonuç', () => pm.expect(pm.response.json().length).to.be.at.most(3));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Hesabı sil",
       "request": {
         "method": "DELETE",

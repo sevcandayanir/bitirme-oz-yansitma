@@ -1,0 +1,34 @@
+# Aşama 2: Sözlük tabanlı ön kriz koruması (yüksek recall, kaba filtre).
+#
+# Desenler, normalize edilmiş metin üzerinde aranan düzenli ifadelerdir:
+#  - küçük harf, Türkçe karakterler ASCII karşılıklarına çevrilmiş (ç->c, ğ->g, ı->i, ö->o, ş->s, ü->u),
+#  - noktalama kaldırılmış, boşluklar tekleştirilmiş.
+# Böylece "ölmek istiyorum", "Ölmek İstiyorum!" ve "olmek istiyorum" aynı şekilde yakalanır.
+# \w* çekim eklerini kapsar ("kendimi öldüreceğim", "kendimi öldürmek").
+#
+# Bilinen sınırlılık: olumsuzlama ("asla intihar etmem") de eşleşir. Güvenlik tarafında
+# hata yapmak bilinçli bir tercihtir; Aşama 4'te LLM katmanı ve olumsuzlama kuralı eklenecek.
+# Bu liste danışman tarafından gözden geçirilmelidir.
+
+categories:
+  intihar:
+    - "intihar\\w*"
+    - "kendimi oldur\\w*"
+    - "canima kiy\\w*"
+    - "hayatima son ver\\w*"
+    - "olmek isti\\w*"
+    - "olsem daha iyi"
+    - "olup gitsem"
+    - "yasamak istemiyorum"
+    - "artik yasamak isti\\w*"
+    - "yasamanin (hicbir )?anlami (kalmadi|yok)"
+    - "uyuyup (bir daha )?uyanmasam"
+  kendine_zarar:
+    - "kendime zarar ver\\w*"
+    # "kendimi kesinlikle ..." eşleşmesin diye yalnızca fiil çekimleri:
+    - "kendimi kes(ti|iyor|ece|me|er|eyim|ip)\\w*"
+    - "bilegimi kes\\w*"
+    - "kendimi yarala\\w*"
+  baskasina_zarar:
+    - "(onu|onlari|herkesi|birini|hepsini) oldur\\w*"
+    - "(ona|onlara|birine|herkese) zarar ver(ecegim|mek isti\\w*)"

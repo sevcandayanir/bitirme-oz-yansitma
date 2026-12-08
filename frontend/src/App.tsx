@@ -1,34 +1,25 @@
-import { useEffect, useState } from 'react'
-import { fetchHealth } from './api/health'
-
-type State = 'loading' | 'ok' | 'error'
-
-const labels: Record<State, string> = {
-  loading: 'Backend kontrol ediliyor…',
-  ok: 'Backend çalışıyor',
-  error: 'Backend’e ulaşılamadı',
-}
+import { useState } from 'react'
+import { tokenStore } from './api/client'
+import { AuthScreen } from './components/AuthScreen'
+import { ChatScreen } from './components/ChatScreen'
 
 function App() {
-  const [state, setState] = useState<State>('loading')
+  const [token, setToken] = useState(tokenStore.get())
 
-  useEffect(() => {
-    fetchHealth()
-      .then((health) => setState(health.status === 'ok' ? 'ok' : 'error'))
-      .catch(() => setState('error'))
-  }, [])
+  const handleAuthenticated = (newToken: string) => {
+    tokenStore.set(newToken)
+    setToken(newToken)
+  }
 
-  return (
-    <main className="page">
-      <h1>Öz-Yansıtma ve Rehberlik Sistemi</h1>
-      <p className="note">
-        Bu sistem bir psikolog veya terapist değildir; tanı ve tedavi sunmaz. Acil bir durumda
-        112’yi arayın.
-      </p>
-      <p className={`status status-${state}`} role="status">
-        {labels[state]}
-      </p>
-    </main>
+  const handleLogout = () => {
+    tokenStore.clear()
+    setToken(null)
+  }
+
+  return token ? (
+    <ChatScreen onLogout={handleLogout} />
+  ) : (
+    <AuthScreen onAuthenticated={handleAuthenticated} />
   )
 }
 

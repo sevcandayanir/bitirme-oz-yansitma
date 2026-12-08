@@ -25,6 +25,8 @@ from alembic.config import Config  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
 from app.core.db import Base, get_engine, get_session_factory  # noqa: E402
+from app.llm.factory import get_llm  # noqa: E402
+from app.llm.fake import FakeLLM  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 VALID_CONSENTS = ["bilgilendirme", "veri_isleme", "yas_beyani"]
@@ -76,8 +78,16 @@ def db() -> Iterator[Session]:
 
 
 @pytest.fixture
-def client() -> TestClient:
-    return TestClient(create_app())
+def fake_llm() -> FakeLLM:
+    return FakeLLM()
+
+
+@pytest.fixture
+def client(fake_llm: FakeLLM) -> TestClient:
+    """Gerçek LLM yerine sahte LLM kullanan test istemcisi; testler ağa çıkmaz."""
+    app = create_app()
+    app.dependency_overrides[get_llm] = lambda: fake_llm
+    return TestClient(app)
 
 
 def register(client: TestClient, nickname: str = "mavi_kus", password: str = "guvenli-parola"):

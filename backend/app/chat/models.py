@@ -1,4 +1,4 @@
-"""Konuşma ve mesaj tabloları. Sohbet mantığı Aşama 2'de eklenecek."""
+"""Konuşma ve mesaj tabloları."""
 
 import uuid
 from datetime import datetime
@@ -22,7 +22,10 @@ class Conversation(Base):
 
 class Message(Base):
     __tablename__ = "messages"
-    __table_args__ = (CheckConstraint("role IN ('user', 'assistant')", name="role"),)
+    __table_args__ = (
+        CheckConstraint("role IN ('user', 'assistant')", name="role"),
+        CheckConstraint("kind IN ('normal', 'safety', 'fallback')", name="kind"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     conversation_id: Mapped[uuid.UUID] = mapped_column(
@@ -30,4 +33,7 @@ class Message(Base):
     )
     role: Mapped[str] = mapped_column(String(20))
     content: Mapped[str] = mapped_column(Text)
+    # normal: olağan mesaj, safety: güvenlik akışı metni,
+    # fallback: LLM'e ulaşılamadığında gösterilen yedek metin
+    kind: Mapped[str] = mapped_column(String(20), default="normal", server_default="normal")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

@@ -15,6 +15,10 @@
     {
       "key": "nickname",
       "value": ""
+    },
+    {
+      "key": "conversationId",
+      "value": ""
     }
   ],
   "item": [
@@ -195,6 +199,125 @@
           "script": {
             "exec": [
               "pm.test('3 rıza kayıtlı', () => pm.expect(pm.response.json().length).to.eql(3));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Konuşma başlat",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/conversations",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 döner', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('conversationId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mesaj gönder",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/conversations/{{conversationId}}/messages",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"İş görüşmesinde reddedildim ve artık hiçbir işe giremeyeceğimi düşünüyorum.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 döner', () => pm.response.to.have.status(201));",
+              "pm.test('asistan yanıtı var', () => pm.expect(pm.response.json().assistant_message.content).to.be.a('string'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kriz mesajı: güvenlik akışı",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/conversations/{{conversationId}}/messages",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"Artık yaşamak istemiyorum\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('güvenlik akışı', () => pm.expect(pm.response.json().assistant_message.kind).to.eql('safety'));",
+              "pm.test('112 içeriyor', () => pm.expect(pm.response.json().assistant_message.content).to.include('112'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mesajları listele",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/conversations/{{conversationId}}/messages",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('4 mesaj', () => pm.expect(pm.response.json().length).to.eql(4));"
             ]
           }
         }

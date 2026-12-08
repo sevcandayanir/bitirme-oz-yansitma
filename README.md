@@ -32,9 +32,15 @@ backend/app/
 Gereksinim: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```bash
-cp .env.example .env
+cp .env.example .env      # ardından .env içindeki LLM_API_KEY'i doldurun
 docker compose up --build
 ```
+
+Gemini API anahtarı [Google AI Studio](https://aistudio.google.com/apikey)'dan ücretsiz alınır.
+Ücretsiz katmanda gönderilen içerik Google tarafından ürün geliştirmede kullanılabilir; bu yüzden
+geliştirme sırasında **yalnızca uydurma (sentetik) metinlerle** deneme yapın. Anahtar yoksa
+uygulama yine açılır, sohbet yedek bir mesaj gösterir. Ağa hiç çıkmadan denemek için
+`LLM_PROVIDER=fake` kullanılabilir.
 
 - Arayüz: http://localhost:5173
 - API: http://localhost:8000
@@ -92,6 +98,9 @@ Backend konteyneri başlarken bekleyen migration'ları kendiliğinden uygular.
 | `DELETE /me` | Hesabı ve bağlı tüm verileri kalıcı siler |
 | `GET`, `PUT /me/profile` | İsteğe bağlı profil alanları |
 | `GET`, `POST /me/consents` | Kabul edilen metinler ve sürümleri |
+| `GET`, `POST /conversations` | Konuşmaları listele, yeni konuşma başlat |
+| `GET /conversations/{id}/messages` | Konuşmanın mesajları |
+| `POST /conversations/{id}/messages` | Mesaj gönder, asistan yanıtını al |
 
 Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönderilir.
 
@@ -112,3 +121,14 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
   açık rızası, 18 yaş beyanı; her kabul sürümüyle kaydedilir
 - İsteğe bağlı profil (yaş tam değer yerine aralık olarak), hesap silme (tüm veriler, kalıcı)
 - 45 test: güvenlik, kayıt/giriş, profil ve rıza, hesap silme, migration tutarlılığı
+
+### Aşama 2: LLM katmanı ve temel sohbet
+- Sağlayıcıdan bağımsız LLM arayüzü (`app/llm/base.py`); Gemini istemcisi (google-genai SDK) ve
+  testler için sahte LLM. Sağlayıcı `LLM_PROVIDER` ayarıyla değişir.
+- Sınırları içeren sistem talimatı: `app/llm/prompts/system_tr.md`
+- Sözlük tabanlı ön kriz koruması (`app/safety/risk/lexicon_tr.yaml`): eşleşmede LLM çağrılmaz,
+  önceden yazılmış güvenlik metni (112, güvenilen biri, profesyonel destek) döner
+- Orkestratör iskeleti (`app/orchestrator/pipeline.py`) ve her yanıt için karar izi
+  (`pipeline_traces`); mesaj içeriği log'a yazılmaz
+- Sohbet API'si ve arayüz: takma adla kayıt/giriş, rıza onayı, sohbet ekranı
+- 99 test

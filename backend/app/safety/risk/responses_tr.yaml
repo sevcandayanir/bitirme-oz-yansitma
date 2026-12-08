@@ -1,0 +1,14 @@
+# Güvenlik akışı metinleri. LLM tarafından üretilmez; önceden yazılmış ve onaylanmış metinlerdir.
+# Metin değişikliği danışmanla birlikte yapılmalıdır.
+
+safety_message: |-
+  Yazdıkların için teşekkür ederim. Şu an çok zor bir şey yaşıyor olabilirsin ve bunu ciddiye alıyorum.
+
+  Ben bir yapay zekâyım ve acil durumlarda sana gereken desteği veremem. Kendini ya da bir başkasını tehlikede hissediyorsan lütfen hemen 112 Acil Çağrı Merkezi'ni ara.
+
+  Şu anda güvendiğin birine, bir aile üyene ya da arkadaşına ulaşıp yanında olmasını istemek de çok önemli. Bir psikolog, psikiyatrist ya da en yakın hastanenin acil servisi de sana destek olabilir.
+
+  Yalnız değilsin ve yardım istemek bir güçsüzlük değil.
+
+fallback_message: |-
+  Şu anda yanıt veremiyorum, kısa bir süre sonra tekrar dener misin? Acil bir durumdaysan lütfen 112'yi ara.

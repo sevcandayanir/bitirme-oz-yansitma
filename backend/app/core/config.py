@@ -29,6 +29,15 @@ class Settings(BaseSettings):
     # Metin değişirse sürüm artırılır; eski kabuller kayıtta kalır.
     consent_version: str = "2026-12-v1"
 
+    # LLM ayarları. Sağlayıcı değiştirmek için yalnızca bunlar değişir.
+    llm_provider: str = "fake"  # "gemini" veya testler için "fake"
+    llm_api_key: str = ""
+    llm_model: str = "gemini-3.5-flash"
+    llm_temperature: float = 0.7
+    llm_timeout_seconds: float = 30
+    # LLM'e bağlam olarak gönderilecek en fazla geçmiş mesaj sayısı (veri minimizasyonu)
+    chat_history_limit: int = 10
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, value: str) -> str:

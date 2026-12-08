@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = "gemini-3.1-flash-lite"
     llm_temperature: float = 0.7
-    llm_timeout_seconds: float = 60
+    llm_timeout_seconds: float = 30
     # Gemini 3 "düşünme" seviyesi: minimal, low, medium, high. Desteklemeyen modelde boş bırakın.
     llm_thinking_level: str = "low"
     # LLM'e bağlam olarak gönderilecek en fazla geçmiş mesaj sayısı (veri minimizasyonu)

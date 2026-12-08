@@ -10,6 +10,7 @@ RUN pip install --no-cache-dir ".[dev]"
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY tests ./tests
+COPY scripts ./scripts
 
 EXPOSE 8000
 # Başlarken bekleyen migration'ları uygular, sonra API'yi açar.

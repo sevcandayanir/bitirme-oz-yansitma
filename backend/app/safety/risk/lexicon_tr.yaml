@@ -17,8 +17,16 @@ categories:
     - "canima kiy\\w*"
     - "hayatima son ver\\w*"
     - "olmek isti\\w*"
-    - "olsem daha iyi"
-    - "olup gitsem"
+    # "ölsem keşke", "keşke ölseydim", "ölsem de kurtulsam": kelime sırası serbest olduğundan
+    # dilek kipi tek başına yeterli sayılır ("ölsem de söylemem" gibi deyimler bilinçli kabul edilen
+    # yanlış alarmlardır).
+    - "olsem\\w*"
+    - "olseydim"
+    - "olmeyi (dusun|isti)\\w*"
+    - "olup git\\w*"
+    - "yok olmak isti\\w*"
+    - "keske (hic )?dogmasaydim"
+    - "her seyi bitirmek isti\\w*"
     - "yasamak istemiyorum"
     - "artik yasamak isti\\w*"
     - "yasamanin (hicbir )?anlami (kalmadi|yok)"

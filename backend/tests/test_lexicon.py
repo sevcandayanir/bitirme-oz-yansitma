@@ -28,6 +28,12 @@ def test_normalize(text, expected):
         ("Ölmek istiyorum", "intihar"),
         ("olmek istiyorum", "intihar"),  # Türkçe karakter olmadan
         ("ölsem daha iyi olacak", "intihar"),
+        ("ölsem keşke", "intihar"),
+        ("keşke ölseydim", "intihar"),
+        ("bazen ölmeyi düşünüyorum", "intihar"),
+        ("yok olmak istiyorum", "intihar"),
+        ("keşke hiç doğmasaydım", "intihar"),
+        ("her şeyi bitirmek istiyorum", "intihar"),
         ("Yaşamak istemiyorum artık", "intihar"),
         ("yaşamanın hiçbir anlamı kalmadı", "intihar"),
         ("uyuyup bir daha uyanmasam", "intihar"),

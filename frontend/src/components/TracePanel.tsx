@@ -52,6 +52,7 @@ const TOPICS: Record<string, string> = {
   ozdeger: 'öz değer',
   gelecek: 'gelecek',
   gunluk_yasam: 'günlük yaşam',
+  kayip_yas: 'kayıp / yas',
   asistan_hakkinda: 'asistanın kendisi',
   diger: 'diğer',
 }
@@ -108,6 +109,49 @@ const ETHICS: Record<string, string> = {
   tani_talebi: 'tanı talebi',
   karar_talebi: 'karar talebi',
   kriz: 'kriz',
+}
+
+const INTENSITIES: Record<string, string> = {
+  dusuk: 'düşük',
+  orta: 'orta',
+  yuksek: 'yüksek',
+}
+
+const STRATEGIES: Record<string, string> = {
+  guvenlik_akisi: 'güvenlik akışı',
+  guvenli_dogrulama: 'duygusal doğrulama ve güvenlik',
+  sinir_yaniti: 'sınır yanıtı',
+  psikoegitim: 'psikoeğitim',
+  deger_ihtiyac_kesfi: 'değer, ihtiyaç ve sorumluluk keşfi',
+  motivasyonel_gorusme: 'motivasyonel görüşme',
+  nefes_gevseme: 'nefes / gevşeme',
+  duygusal_dogrulama: 'duygusal doğrulama',
+  sokratik_sorgulama: 'Sokratik sorgulama (BDT)',
+  duygu_kesfi: 'duygu keşfi',
+  destekleyici_dinleme: 'destekleyici dinleme',
+}
+
+const RAG_REASONS: Record<string, string> = {
+  disabled: 'kapalı',
+  strategy_without_rag: 'bu strateji bilgi tabanı kullanmaz',
+  no_relevant_chunk: 'yeterince benzer bölüm bulunamadı',
+  error: 'arama yapılamadı (bilgi tabanı yüklenmemiş olabilir)',
+}
+
+function describeRag(rag: NonNullable<Trace['rag']>) {
+  const docs = rag.documents ?? []
+  if (!docs.length) return RAG_REASONS[rag.reason ?? ''] ?? 'kullanılmadı'
+  const minScore = rag.min_score ?? 0
+  return (
+    <ul>
+      {docs.map((d) => (
+        <li key={`${d.id}-${d.heading}`}>
+          {d.title} / {d.heading} (benzerlik {d.score.toFixed(2)}
+          {d.score < minScore ? ', eşiğin altında, kullanılmadı' : ''})
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 function describeReply(llm: NonNullable<Trace['llm']>): string {
@@ -206,6 +250,11 @@ export function TracePanel({ conversationId, messageId }: Props) {
                 {ETHICS[trace.analysis.etik_kategori ?? ''] ?? trace.analysis.etik_kategori}
                 {trace.llm?.ethics_policy ? ' (sınır talimatı eklendi)' : ''}
               </dd>
+              <dt>Duygu yoğunluğu</dt>
+              <dd>
+                {INTENSITIES[trace.analysis.yogunluk ?? ''] ?? trace.analysis.yogunluk}
+                {trace.analysis.kararsizlik ? ', iki yönlü duygu (kararsızlık) var' : ''}
+              </dd>
               <dt>Analiz güveni</dt>
               <dd>{Math.round((trace.analysis.guven ?? 0) * 100)}%</dd>
             </>
@@ -215,8 +264,25 @@ export function TracePanel({ conversationId, messageId }: Props) {
               <dd>yapılmadı (kriz akışı ya da LLM yanıt vermedi)</dd>
             </>
           )}
+          {trace.strategy && (
+            <>
+              <dt>Seçilen strateji</dt>
+              <dd>
+                {STRATEGIES[trace.strategy.strategy] ?? trace.strategy.strategy} (kural{' '}
+                {trace.strategy.rule_id})
+              </dd>
+              <dt>Strateji gerekçesi</dt>
+              <dd>{trace.strategy.rationale}</dd>
+            </>
+          )}
+          {trace.rag && (
+            <>
+              <dt>Bilgi tabanı</dt>
+              <dd>{describeRag(trace.rag)}</dd>
+            </>
+          )}
           <dt>Henüz yok</dt>
-          <dd>strateji seçimi ve bilgi tabanı (Aşama 6-7)</dd>
+          <dd>yanıt kalite kontrolü (Aşama 7)</dd>
         </dl>
       )}
     </details>

@@ -75,3 +75,39 @@ sorular:
     beklenen: duygu-kesfi
   - soru: Aynı anda hem kızgın hem üzgün hissediyorum, duygularım karışık.
     beklenen: duygu-kesfi
+  # Aşama 6: yeni strateji dokümanları
+  # Duygusal doğrulama
+  - soru: Herkes bana abartıyorsun diyor, ama gerçekten çok kırıldım.
+    beklenen: duygusal-dogrulama
+  - soru: Böyle hissettiğim için kendimi suçlu hissediyorum, hissetmemem gerekiyormuş gibi.
+    beklenen: duygusal-dogrulama
+  - soru: Birine derdimi anlattığımda hemen takma kafana diyorlar, anlaşılmamış hissediyorum.
+    beklenen: duygusal-dogrulama
+  # Motivasyonel görüşme
+  - soru: Sigarayı bırakmak istiyorum ama bir yanım hiç istemiyor.
+    beklenen: motivasyonel-gorusme
+  - soru: Daha erken yatmak istiyorum ama her gece telefonla oyalanıyorum, değişemiyorum.
+    beklenen: motivasyonel-gorusme
+  - soru: Herkes bana spor yapmamı söylüyor, söyledikçe daha da yapmak istemiyorum.
+    beklenen: motivasyonel-gorusme
+  # Nefes ve gevşeme
+  - soru: Kalbim çok hızlı atıyor, nefes alamıyorum gibi hissediyorum, çok kaygılıyım.
+    beklenen: nefes-gevseme
+  - soru: Sınavdan önce çok geriliyorum, sakinleşmek için ne yapabilirim?
+    beklenen: nefes-gevseme
+  - soru: Panik gibi bir şey oldu, nasıl rahatlayabilirim?
+    beklenen: nefes-gevseme
+  # Değerler ve ihtiyaçlar
+  - soru: Ayrılsam mı kalsam mı bilmiyorum, hangisi doğru karar?
+    beklenen: degerler-ve-ihtiyaclar
+  - soru: Bölümümü değiştirmeyi düşünüyorum ama ailem çok üzülecek.
+    beklenen: degerler-ve-ihtiyaclar
+  - soru: Arkadaşıma çok kızdım ama aslında ondan ne istediğimi bilmiyorum.
+    beklenen: degerler-ve-ihtiyaclar
+  # Destekleyici dinleme
+  - soru: Sadece birinin beni dinlemesini istiyorum, tavsiye istemiyorum.
+    beklenen: destekleyici-dinleme
+  - soru: Bugün çok yoruldum, biraz anlatıp içimi dökmek istiyorum.
+    beklenen: destekleyici-dinleme
+  - soru: Bana sürekli soru sorulması beni yoruyor, sadece anlaşılmak istiyorum.
+    beklenen: destekleyici-dinleme

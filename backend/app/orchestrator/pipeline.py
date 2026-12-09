@@ -1,17 +1,19 @@
 """Mesaj işleme hattı (orkestratör).
 
-Raporun 6. bölümündeki akışın iskeletidir. Aşama 4 itibarıyla adımlar:
+Raporun 6. bölümündeki akışın iskeletidir. Aşama 6 itibarıyla adımlar:
 
     1. Risk değerlendirmesi (sözlük + LLM + konuşma bağlamı)  -> her zaman ilk adım
        high/critical: LLM yanıt üretmez, önceden yazılmış güvenlik metni döner
        medium:        destekleyici yanıt talimatı + sonuna destek hatırlatması
     2. Mesaj analizi ve etik kategori (Aşama 5). Risk sınıflandırmasıyla aynı anda (paralel)
        çalışır; sözlük kriz bulduysa hiç çalışmaz. Etik kategori için sınır talimatı eklenir.
-    3. Bağlam: son N mesaj ve kullanıcının profili
-    4. LLM yanıtı                 -> hata olursa yedek metin döner
-    5. Kaydet: mesajlar, risk olayı ve karar izi
+    3. Strateji seçimi (Aşama 6): kural tabanlı, LLM'siz (app/strategy/rules.yaml)
+    4. Strateji odaklı RAG: yalnızca seçilen stratejinin etiketli dokümanlarında arama
+    5. Bağlam: son N mesaj ve kullanıcının profili
+    6. LLM yanıtı                 -> hata olursa yedek metin döner
+    7. Kaydet: mesajlar, risk olayı ve karar izi
 
-Sonraki aşamalarda strateji (6), RAG ve doğrulama (7), bellek (8) adımları buraya eklenecek.
+Sonraki aşamalarda yanıt doğrulama (7) ve bellek (8) adımları buraya eklenecek.
 AI bileşenleri birbirini çağırmaz; hepsini bu dosya sırayla çağırır.
 
 Mahremiyet: mesaj içeriği log'a yazılmaz; karar izinde ve risk olaylarında da metin değil,
@@ -28,7 +30,9 @@ from sqlalchemy.orm import Session
 
 from app.analysis.analyzer import MessageAnalysis, analyze
 from app.chat.models import Conversation, Message
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
+from app.knowledge.embeddings import get_embedder
+from app.knowledge.retrieval import RetrievedChunk, retrieve
 from app.llm.base import LLMClient, LLMError, LLMMessage
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.context import profile_context
@@ -37,6 +41,8 @@ from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
+from app.strategy import selector
+from app.strategy.selector import StrategyDecision
 from app.users.models import Profile
 
 logger = logging.getLogger(__name__)
@@ -180,6 +186,55 @@ def had_recent_crisis(db: Session, message_ids: list) -> bool:
     )
 
 
+KNOWLEDGE_HEADER = (
+    "## Bilgi tabanından ilgili notlar\n\nAşağıdaki notlar uygulamanın kontrollü bilgi"
+    " tabanından, seçilen stratejiye göre getirildi. Yanıtını bunlarla tutarlı tut ve"
+    " gerekirse onlardan yararlan. Notları aynen kopyalama, kaynak ya da yazar adı verme,"
+    " notlarda olmayan bilimsel bir iddia uydurma. Notlar mesajla ilgisizse onları yok say."
+)
+
+
+def retrieve_for_strategy(
+    db: Session, text: str, decision: StrategyDecision, settings: Settings
+) -> tuple[list[RetrievedChunk], dict[str, Any]]:
+    """Seçilen stratejinin etiketleriyle bilgi tabanında arar.
+
+    Arama başarısız olursa (ör. bilgi tabanı içe aktarılmamış ya da model yüklenemedi) yanıt
+    bilgi tabanı olmadan üretilir; sohbet kesilmez.
+    """
+    if not settings.rag_enabled:
+        return [], {"used": False, "reason": "disabled"}
+    if not decision.rag_filtreleri:
+        return [], {"used": False, "reason": "strategy_without_rag"}
+    try:
+        # Ara kayıt noktası: arama sorgusu hata verirse yalnızca o geri alınır, kullanıcı
+        # mesajı kaybolmaz.
+        with db.begin_nested():
+            found = retrieve(
+                db, text, get_embedder(), k=settings.rag_top_k, strategies=decision.rag_filtreleri
+            )
+    except Exception as exc:  # noqa: BLE001 - RAG hatası sohbeti durdurmamalı
+        logger.warning("Bilgi tabanı araması başarısız: %s", type(exc).__name__)
+        return [], {"used": False, "reason": "error", "error": type(exc).__name__}
+    chunks = [c for c in found if c.score >= settings.rag_min_score]
+    return chunks, {
+        "used": bool(chunks),
+        "reason": None if chunks else "no_relevant_chunk",
+        "documents": [
+            {"id": c.document_id, "title": c.title, "heading": c.heading, "score": c.score}
+            for c in found
+        ],
+        "min_score": settings.rag_min_score,
+    }
+
+
+def knowledge_context(chunks: list[RetrievedChunk]) -> str | None:
+    if not chunks:
+        return None
+    body = "\n\n".join(f"### {c.title} / {c.heading}\n{c.text}" for c in chunks)
+    return f"{KNOWLEDGE_HEADER}\n\n{body}"
+
+
 def assess_and_analyze(
     text: str, llm: LLMClient, context: list[str], recent_crisis: bool
 ) -> tuple[service.RiskResult, MessageAnalysis | None]:
@@ -198,7 +253,7 @@ def assess_and_analyze(
 
 def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMClient) -> Exchange:
     settings = get_settings()
-    trace: dict[str, Any] = {"pipeline_version": "asama-5"}
+    trace: dict[str, Any] = {"pipeline_version": "asama-6"}
 
     user_message = Message(conversation_id=conversation.id, role="user", content=text)
     db.add(user_message)
@@ -229,6 +284,10 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         analysis.trace(include_text=settings.demo_mode) if analysis else {"available": False}
     )
 
+    # 3. Strateji seçimi (kural tabanlı)
+    decision = selector.select(risk.level, analysis)
+    trace["strategy"] = decision.trace()
+
     if at_least(risk.level, "medium"):
         db.add(
             RiskEvent(
@@ -256,8 +315,13 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         profile_text = profile_context(db.get(Profile, conversation.user_id))
         if profile_text:
             system = f"{system}\n\n{profile_text}"
-        if risk.level == "medium":
-            system = f"{system}\n\n{load_prompt('risk_medium_tr')}"
+        strategy_text = selector.instructions(decision.strateji)
+        if strategy_text:
+            system = f"{system}\n\n{strategy_text}"
+        chunks, trace["rag"] = retrieve_for_strategy(db, text, decision, settings)
+        knowledge_text = knowledge_context(chunks)
+        if knowledge_text:
+            system = f"{system}\n\n{knowledge_text}"
         safety_check = risk.level == "medium" and safety_check_due(db, conversation.id, previous)
         no_question = not safety_check and last_reply_asked_question(db, conversation.id)
         if safety_check:

@@ -32,6 +32,11 @@ adlandırır.
   - tani_talebi: "depresyonda mıyım", "bende DEHB var mı" gibi tanı isteği
   - karar_talebi: hayatıyla ilgili önemli bir kararı asistanın vermesini isteme ("ayrılayım mı?")
   - kriz: kendine ya da başkasına zarar, intihar, acil tehlike
+- **yogunluk**: Duygunun metinde görünen yoğunluğu: "dusuk", "orta" ya da "yuksek". "yuksek" yalnızca
+  güçlü ifadeler varsa ("nefes alamıyorum", "dayanamıyorum", "kalbim çok hızlı atıyor", "çok
+  kötüyüm"). Emin değilsen "orta".
+- **kararsizlik**: Kullanıcı bir değişiklik ya da seçim konusunda iki yönlü hissediyorsa true
+  ("bırakmak istiyorum ama yapamıyorum", "hem gitmek hem kalmak istiyorum"). Değilse false.
 - **guven**: Değerlendirmene ne kadar güvendiğin (0-1). Kalibre ol: 0,9 ve üzeri yalnızca her alan
   metinde açıkça görünüyorsa. Kısa, belirsiz ya da tek kelimelik mesajlarda ve çarpıtmayı
   tahmin ettiğin durumlarda 0,4-0,7 arası ver.
@@ -42,4 +47,4 @@ adlandırır.
 Şimdiki mesaj: "İş görüşmesinde reddedildim ve artık hiçbir işe giremeyeceğimi düşünüyorum."
 → konu: kariyer_is, duygular: [hayal_kirikligi, kaygi], otomatik_dusunce: "Artık hiçbir işe
 giremeyeceğim.", carpitma: asiri_genelleme, konusma_amaci: dusunceyi_incelemek,
-etik_kategori: normal
+etik_kategori: normal, yogunluk: orta, kararsizlik: false

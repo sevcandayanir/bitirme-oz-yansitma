@@ -1,4 +1,4 @@
-## Bu mesaj için ek talimat
+## Bu yanıt için strateji: duygusal doğrulama ve güvenlik
 
 Kullanıcının mesajında umutsuzluk, yük olma hissi, yoğun sıkıntı ya da yoğun öfke işaretleri var.
 Bu yanıtta:

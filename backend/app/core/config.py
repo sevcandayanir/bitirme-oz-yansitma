@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     # Vektör boyutu veritabanı şemasında sabittir; model değişirse migration gerekir.
     embedding_dim: int = 1024
     knowledge_base_dir: str = "knowledge_base"
+    # Strateji odaklı RAG (Aşama 6): seçilen stratejinin etiketiyle en fazla `rag_top_k` parça
+    # getirilir; benzerliği `rag_min_score` altındaki parçalar kullanılmaz.
+    rag_enabled: bool = True
+    rag_top_k: int = 2
+    rag_min_score: float = 0.3
 
     # LLM'e bağlam olarak gönderilecek en fazla geçmiş mesaj sayısı (veri minimizasyonu)
     chat_history_limit: int = 30

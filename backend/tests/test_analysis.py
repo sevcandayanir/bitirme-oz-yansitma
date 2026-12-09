@@ -232,3 +232,11 @@ def test_after_a_question_next_reply_is_asked_not_to_question(
 
     systems = [system for system, _ in fake_llm.calls]
     assert ["Bu yanıtta soru sorma" in s for s in systems] == [False, True, False]
+
+
+def test_stage6_fields_have_safe_defaults() -> None:
+    """Aşama 6 alanları (yoğunluk, kararsızlık) olmayan eski analizler de geçerlidir."""
+    from app.llm.fake import NEUTRAL_ANALYSIS
+
+    result = MessageAnalysis.model_validate_json(NEUTRAL_ANALYSIS)
+    assert (result.yogunluk, result.kararsizlik) == ("orta", False)

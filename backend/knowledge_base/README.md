@@ -27,4 +27,9 @@ verisi bulunan kısa bir Markdown dosyasıdır. İçe aktarma: `python -m script
 | `surum` | evet | Tam sayı; içerik değişince artırılır |
 
 Strateji adları: `sokratik_sorgulama`, `duygu_kesfi`, `destekleyici_yansitma`, `psikoegitim`,
-`bilissel_yeniden_degerlendirme`, `davranissal_aktivasyon`, `problem_cozme`.
+`bilissel_yeniden_degerlendirme`, `davranissal_aktivasyon`, `problem_cozme`, `duygusal_dogrulama`,
+`motivasyonel_gorusme`, `deger_ihtiyac_kesfi`, `nefes_gevseme`.
+
+Strateji seçici (`app/strategy/rules.yaml`) seçtiği stratejinin `rag` listesindeki etiketlerle
+yalnızca o etiketi taşıyan dokümanlarda arama yapar. Yeni bir strateji eklenirse hem
+`app/knowledge/documents.py` içindeki listeye hem buraya eklenmelidir.

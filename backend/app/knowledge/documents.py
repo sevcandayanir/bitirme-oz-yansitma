@@ -23,6 +23,11 @@ Strategy = Literal[
     "bilissel_yeniden_degerlendirme",
     "davranissal_aktivasyon",
     "problem_cozme",
+    # Aşama 6'da eklenenler (Sevcan'ın onayladığı stratejiler)
+    "duygusal_dogrulama",
+    "motivasyonel_gorusme",
+    "deger_ihtiyac_kesfi",
+    "nefes_gevseme",
 ]
 Topic = Literal["bilissel_carpitma", "teknik", "psikoegitim", "duygu"]
 

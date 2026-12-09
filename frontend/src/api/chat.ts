@@ -45,7 +45,22 @@ export type Trace = {
     carpitma?: string
     konusma_amaci?: string
     etik_kategori?: string
+    yogunluk?: string
+    kararsizlik?: boolean
     guven?: number
+  }
+  strategy?: {
+    strategy: string
+    rule_id: string
+    rationale: string
+    rag_filters: string[]
+  }
+  rag?: {
+    used: boolean
+    reason?: string | null
+    error?: string
+    min_score?: number
+    documents?: { id: string; title: string; heading: string; score: number }[]
   }
   llm?: {
     called: boolean

@@ -226,3 +226,15 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Süreç panelinde konu, duygular, çarpıtma, amaç, etik kategori
 - Sevcan'ın değerlendirmesiyle: hassas profil bilgisi kullanıcı açmadan kullanılmaz, yorumlar olasılık dilinde, diğer kişilerin duyguları ve sorumluluk dengesi, risk gerekçesi panelde, süren yoğun sıkıntıda bir kez nazik güvenlik sorusu, senaryo test seti (`tests/data/scenarios`)
 - 105 örneklik etik test seti ve ölçüm betiği; 239 test
+
+### Aşama 6: Strateji seçici ve strateji odaklı RAG
+- Kural tabanlı strateji seçici (`app/strategy/rules.yaml`, 14 kural, öncelik sıralı); seçim LLM'e
+  bırakılmaz, her karar bir kural kimliğiyle açıklanır (ayrıntı: `docs/strateji_secici.md`)
+- 11 strateji: güvenlik akışı, duygusal doğrulama ve güvenlik, sınır yanıtı, psikoeğitim, değer /
+  ihtiyaç / sorumluluk keşfi, motivasyonel görüşme, nefes / gevşeme, duygusal doğrulama, Sokratik
+  sorgulama, duygu keşfi, destekleyici dinleme; her biri için yanıt talimatı (`app/strategy/templates`)
+- Analize iki alan: duygu yoğunluğu ve kararsızlık (kuralların ihtiyacı)
+- Strateji odaklı RAG: yalnızca seçilen stratejinin etiketli dokümanlarında arama, benzerlik eşiği,
+  arama hatasında sohbet kesilmez
+- 5 yeni taslak bilgi tabanı dokümanı ve 15 yeni geri getirme sorusu
+- Süreç panelinde seçilen strateji, kural, gerekçe ve getirilen dokümanlar; 283 test

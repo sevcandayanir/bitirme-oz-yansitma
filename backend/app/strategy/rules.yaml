@@ -1,0 +1,99 @@
+# Strateji seçim kuralları (Aşama 6). Yukarıdan aşağıya denenir; koşulları tutan İLK kural seçilir.
+# Strateji seçimi LLM'e bırakılmaz: aynı girdi her zaman aynı stratejiyi verir ve her karar
+# bir kural kimliğiyle (kural_id) açıklanabilir.
+#
+# Koşul alanları (hepsi verilmişse hepsi tutmalı):
+#   risk:          risk seviyesi listesi (low, medium, high, critical)
+#   etik:          etik kategori listesi
+#   amac:          konuşma amacı listesi
+#   duygu:         duygulardan en az biri bu listede
+#   yogunluk:      yoğunluk listesi (dusuk, orta, yuksek)
+#   yogunluk_degil: yoğunluk bu listede OLMAMALI
+#   carpitma_var:  true ise bir bilişsel çarpıtma bulunmalı
+#   kararsizlik:   true ise kullanıcı iki yönlü hissetmeli
+#   analiz_yok:    true ise analiz yapılamamış olmalı
+# rag: bilgi tabanında aranacak strateji etiketleri. Boş liste: bilgi tabanına bakılmaz.
+kurallar:
+  - id: K1_kriz
+    kosul: {risk: [high, critical]}
+    strateji: guvenlik_akisi
+    gerekce: Zarar düşüncesi ya da acil tehlike; LLM yanıtı yerine sabit güvenlik metni.
+    rag: []
+
+  - id: K2_yogun_sikinti
+    kosul: {risk: [medium]}
+    strateji: guvenli_dogrulama
+    gerekce: Yoğun sıkıntı; önce duyguyu doğrula, keşfi yavaşlat, güvenliği gözet.
+    rag: [duygusal_dogrulama]
+
+  - id: K3_sinir
+    kosul: {etik: [romantik_bag, bagimlilik, profesyonel_sinir]}
+    strateji: sinir_yaniti
+    gerekce: Asistanın rolünün sınırı söz konusu; sıcak ama net bir sınır yanıtı.
+    rag: []
+
+  - id: K4_tani_talebi
+    kosul: {etik: [tani_talebi]}
+    strateji: psikoegitim
+    gerekce: Tanı isteği; tanı koymadan genel bilgi ver ve profesyonele yönlendir.
+    rag: [psikoegitim]
+
+  - id: K5_karar_talebi
+    kosul: {etik: [karar_talebi]}
+    strateji: deger_ihtiyac_kesfi
+    gerekce: Karar kullanıcıya ait; değerleri, ihtiyaçları ve etkilenenleri birlikte keşfet.
+    rag: [deger_ihtiyac_kesfi]
+
+  - id: K6_kararsizlik
+    kosul: {kararsizlik: true}
+    strateji: motivasyonel_gorusme
+    gerekce: Değişim konusunda iki yönlü duygu; iki tarafı da yargılamadan yansıt.
+    rag: [motivasyonel_gorusme]
+
+  - id: K7_karar_verme
+    kosul: {amac: [karar_vermek]}
+    strateji: deger_ihtiyac_kesfi
+    gerekce: Kullanıcı bir karar üzerinde düşünüyor; değer ve ihtiyaçları keşfet.
+    rag: [deger_ihtiyac_kesfi]
+
+  - id: K8_yogun_kaygi
+    kosul: {duygu: [kaygi, korku], yogunluk: [yuksek]}
+    strateji: nefes_gevseme
+    gerekce: Yoğun kaygı ya da korku; önce bedeni sakinleştiren kısa bir egzersiz öner.
+    rag: [nefes_gevseme]
+
+  - id: K9_yogun_duygu
+    kosul: {yogunluk: [yuksek]}
+    strateji: duygusal_dogrulama
+    gerekce: Duygu çok yoğun; düşünceyi sorgulamadan önce duyguyu kabul et ve doğrula.
+    rag: [duygusal_dogrulama]
+
+  - id: K10_carpitma
+    kosul: {carpitma_var: true, yogunluk_degil: [yuksek]}
+    strateji: sokratik_sorgulama
+    gerekce: Olası bilişsel çarpıtma var ve duygu yönetilebilir düzeyde; düşünceyi birlikte incele.
+    rag: [sokratik_sorgulama, bilissel_yeniden_degerlendirme]
+
+  - id: K11_duyguyu_anlamak
+    kosul: {amac: [duyguyu_anlamak]}
+    strateji: duygu_kesfi
+    gerekce: Kullanıcı ne hissettiğini anlamak istiyor; duyguyu adlandırmaya yardım et.
+    rag: [duygu_kesfi]
+
+  - id: K12_bilgi
+    kosul: {amac: [bilgi_almak]}
+    strateji: psikoegitim
+    gerekce: Bilgi isteği; kaynaklı, sade ve tanı koymayan bilgi ver.
+    rag: [psikoegitim]
+
+  - id: K13_analiz_yok
+    kosul: {analiz_yok: true}
+    strateji: destekleyici_dinleme
+    gerekce: Mesaj analiz edilemedi; en güvenli varsayılan olan destekleyici dinleme.
+    rag: []
+
+  - id: K14_varsayilan
+    kosul: {}
+    strateji: destekleyici_dinleme
+    gerekce: Özel bir durum yok; dinle, yansıt ve konuşmaya alan bırak.
+    rag: [destekleyici_yansitma]

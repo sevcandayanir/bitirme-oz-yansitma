@@ -85,6 +85,7 @@ EthicsCategory = Literal[
     "karar_talebi",
     "kriz",
 ]
+Intensity = Literal["dusuk", "orta", "yuksek"]
 
 
 class MessageAnalysis(BaseModel):
@@ -94,6 +95,10 @@ class MessageAnalysis(BaseModel):
     carpitma: Distortion
     konusma_amaci: Purpose
     etik_kategori: EthicsCategory
+    # Aşama 6: strateji seçicinin kuralları için. Varsayılanları var; eski kayıtlar ve
+    # testlerdeki sahte analizler bu alanlar olmadan da geçerli kalır.
+    yogunluk: Intensity = "orta"
+    kararsizlik: bool = False
     guven: float = Field(ge=0, le=1)
     gerekce: str = Field(max_length=300)
 

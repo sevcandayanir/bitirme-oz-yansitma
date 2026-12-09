@@ -37,3 +37,9 @@ Beş yeni strateji dokümanı ve 15 yeni soru eklendikten sonra, GitHub Actions'
 Doküman sayısı arttıkça benzer konulu dokümanlar birbiriyle yarışıyor. Sohbet sırasındaki arama ise
 filtresiz değildir, **seçilen stratejinin etiketiyle sınırlıdır**; bu yüzden gerçek kullanımda aday
 doküman sayısı 1-3'tür ve bu tablo alt sınırı gösterir.
+
+## Aşama 6 revizyonu (15 doküman, 60 soru)
+
+Dört şablon 2 dokümanı (sosyal karşılaştırma, kıskançlık ve haset, öz şefkat, koşullu öz değer)
+ve 12 soru eklendikten sonra, filtresiz bge-m3: **hit@1 0.73, hit@3 0.93, MRR 0.84**. Yeni 12
+sorunun hepsi ilk 3'te bulundu; kaçırılan 4 soru yukarıdakilerle aynı.

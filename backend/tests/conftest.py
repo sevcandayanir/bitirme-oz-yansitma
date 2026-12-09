@@ -19,12 +19,15 @@ TEST_DATABASE_URL = os.environ.get(
 ).replace("postgresql://", "postgresql+psycopg://", 1)
 # Uygulama ve Alembic bu adresi kullansın diye, uygulama içe aktarılmadan önce ayarlanır.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+# Testler gerçek embedding modelini indirmez; kelime tabanlı sahte embedding kullanılır.
+os.environ["EMBEDDING_PROVIDER"] = "fake"
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
 from app.core.db import Base, get_engine, get_session_factory  # noqa: E402
+from app.knowledge.embeddings import get_embedder  # noqa: E402
 from app.llm.factory import get_llm  # noqa: E402
 from app.llm.fake import FakeLLM  # noqa: E402
 from app.main import create_app  # noqa: E402
@@ -56,6 +59,7 @@ def database() -> Iterator[None]:
     get_settings.cache_clear()
     get_engine.cache_clear()
     get_session_factory.cache_clear()
+    get_embedder.cache_clear()
     ensure_database(TEST_DATABASE_URL)
     command.upgrade(alembic_config(TEST_DATABASE_URL), "head")
     yield

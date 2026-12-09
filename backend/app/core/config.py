@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 30
     # Gemini 3 "düşünme" seviyesi: minimal, low, medium, high. Desteklemeyen modelde boş bırakın.
     llm_thinking_level: str = "low"
+    # Embedding (bilgi tabanı araması). "local": Hugging Face modeli bilgisayarda çalışır;
+    # "fake": testler için, model indirmeden çalışan basit sahte embedding.
+    embedding_provider: str = "local"
+    embedding_model: str = "BAAI/bge-m3"
+    # Vektör boyutu veritabanı şemasında sabittir; model değişirse migration gerekir.
+    embedding_dim: int = 1024
+    knowledge_base_dir: str = "knowledge_base"
+
     # LLM'e bağlam olarak gönderilecek en fazla geçmiş mesaj sayısı (veri minimizasyonu)
     chat_history_limit: int = 10
 

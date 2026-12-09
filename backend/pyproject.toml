@@ -14,9 +14,15 @@ dependencies = [
     "argon2-cffi==23.1.0",
     "google-genai==3.8.0",
     "pyyaml==6.0.2",
+    "pgvector==0.5.1",
+    "llama-index-core==0.14.26",
 ]
 
 [project.optional-dependencies]
+# Yerel embedding modeli (bge-m3). Büyük olduğu için ayrı tutulur: testler ve CI buna ihtiyaç duymaz.
+embeddings = [
+    "sentence-transformers==6.3.0",
+]
 dev = [
     "pytest==8.3.4",
     "httpx==0.28.1",

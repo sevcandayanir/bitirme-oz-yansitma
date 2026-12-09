@@ -2,7 +2,18 @@
 
 from app.chat.models import Conversation, Message
 from app.core.db import Base
+from app.knowledge.models import KbChunk, KbDocument
 from app.orchestrator.models import PipelineTrace
 from app.users.models import Consent, Profile, User
 
-__all__ = ["Base", "Consent", "Conversation", "Message", "PipelineTrace", "Profile", "User"]
+__all__ = [
+    "Base",
+    "Consent",
+    "KbChunk",
+    "KbDocument",
+    "Conversation",
+    "Message",
+    "PipelineTrace",
+    "Profile",
+    "User",
+]

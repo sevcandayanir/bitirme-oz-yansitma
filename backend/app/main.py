@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.chat.router import router as chat_router
 from app.core.config import get_settings
+from app.knowledge.router import router as kb_router
 from app.users.router import auth_router, me_router
 
 
@@ -29,6 +30,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(me_router)
     app.include_router(chat_router)
+    app.include_router(kb_router)
     return app
 
 

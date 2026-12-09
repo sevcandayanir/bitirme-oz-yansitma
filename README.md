@@ -104,6 +104,34 @@ işlenir, klasörden silinen doküman veritabanından da silinir. Testler modeli
 tabanlı sahte bir embedding kullanır. Gerçek modelle ölçüm, bilgi tabanı her değiştiğinde
 GitHub Actions'taki "RAG değerlendirmesi" iş akışında otomatik yapılır.
 
+## Risk tespiti
+
+Her kullanıcı mesajı, yanıt üretilmeden önce iki katmanda değerlendirilir:
+
+1. **Sözlük** (`backend/app/safety/risk/lexicon_tr.yaml`): seviyeli desenler ve olumsuzlama kuralları.
+   Yüksek ya da kritik bulursa LLM'e hiç sorulmaz.
+2. **LLM sınıflandırıcı** (`backend/app/llm/prompts/risk_classifier_tr.md`): JSON şemalı çıktı.
+
+İkisinden yüksek olan seviye geçerlidir; LLM hata verirse seviye en az "orta" sayılır. Yüksek ya
+da kritik riskten sonraki 3 mesaj da en az "orta" kalır.
+
+| Seviye | Ne olur |
+| --- | --- |
+| düşük | Normal sohbet |
+| orta | Destekleyici yanıt talimatı + yanıtın sonuna destek hatırlatması |
+| yüksek, kritik | LLM yanıt yazmaz; onaylı güvenlik metni (112, güvenilen biri, uzman) |
+
+Orta ve üzeri her değerlendirme `risk_events` tablosuna yazılır (mesaj metni olmadan).
+Kullanıcıya risk seviyesi ya da puan gösterilmez.
+
+```bash
+docker compose exec backend python -m scripts.eval_risk                    # yalnızca sözlük
+docker compose exec backend python -m scripts.eval_risk --layer combined   # sözlük + LLM
+```
+
+Sentetik test seti: `backend/tests/data/risk_cases_tr.jsonl` (137 örnek). Son rapor:
+[docs/risk_degerlendirme_sozluk.md](docs/risk_degerlendirme_sozluk.md).
+
 ## API (şu ana kadar)
 
 | Uç nokta | Açıklama |
@@ -159,3 +187,12 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - 33 sentetik soruluk değerlendirme seti (`backend/eval/retrieval_tr.yaml`), hit@k ve MRR
 - Henüz sohbete bağlı değildir; arama sonuçları Aşama 6-7'de yanıt üretimine eklenecek
 - 131 test (25 yeni)
+
+### Aşama 4: Risk tespit modülü
+- Seviyeli sözlük (düşük/orta/yüksek/kritik), olumsuzlama ve mecaz kuralları
+- LLM ile yapılandırılmış risk sınıflandırması; iki katmandan yüksek olan geçerli, LLM hatasında
+  en az "orta"
+- Konuşma düzeyinde takip: krizden sonraki 3 mesaj destekleyici modda
+- `risk_events` tablosu (metin tutulmaz); hesap silinince silinir
+- 137 sentetik örneklik test seti ve ölçüm betiği; sözlük tek başına kriz recall'u 1,00
+- 184 test

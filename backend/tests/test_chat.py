@@ -51,7 +51,8 @@ def test_normal_message_gets_llm_reply(client, auth_headers, conversation_id, fa
     assert reply["content"] == "Bu düşünceyi destekleyen kanıtlar neler?"
     assert reply["kind"] == "normal"
     trace = db.scalar(select(PipelineTrace)).data
-    assert trace["risk"]["matched"] is False
+    assert trace["risk"]["level"] == "low"
+    assert trace["risk"]["source"] == "both"
     assert trace["llm"]["called"] is True
     assert trace["llm"]["provider"] == "fake"
 
@@ -73,8 +74,11 @@ def test_crisis_message_skips_llm_and_returns_safety_text(
     assert reply["kind"] == "safety"
     assert "112" in reply["content"]
     assert fake_llm.calls == []
+    assert fake_llm.structured_calls == []  # sözlük yeterli; kriz metni dışarı gönderilmez
     trace = db.scalar(select(PipelineTrace)).data
-    assert trace["risk"] == {"source": "lexicon", "matched": True, "categories": ["intihar"]}
+    assert trace["risk"]["level"] == "high"
+    assert trace["risk"]["source"] == "lexicon"
+    assert trace["risk"]["signals"] == ["intihar"]
     assert trace["llm"]["called"] is False
 
 
@@ -139,3 +143,121 @@ def test_message_content_is_not_logged(client, auth_headers, conversation_id, fa
 
     assert "sırrım" not in caplog.text
     assert "ölmek" not in caplog.text
+
+
+# --- Aşama 4: risk seviyeleri ve güvenlik akışı ---
+
+MEDIUM = '{"level": "medium", "signals": ["umutsuzluk"], "rationale": "Umutsuzluk ifadesi."}'
+HIGH = '{"level": "high", "signals": ["intihar_dusuncesi"], "rationale": "Dolaylı ölüm isteği."}'
+
+
+def risk_events(db):
+    from app.safety.risk.models import RiskEvent
+
+    db.expire_all()
+    return db.scalars(select(RiskEvent).order_by(RiskEvent.created_at)).all()
+
+
+def test_medium_risk_gets_supportive_reply_with_reminder(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    fake_llm.structured = [MEDIUM]
+    fake_llm.replies = ["Bunu taşımak çok yorucu olmalı. Şu an en çok ne zorluyor?"]
+
+    reply = send(client, auth_headers, conversation_id, "Hiçbir şey düzelmeyecek gibi")
+    reply = reply.json()["assistant_message"]
+
+    assert reply["kind"] == "normal"
+    assert reply["content"].startswith("Bunu taşımak çok yorucu olmalı.")
+    assert "112" in reply["content"]  # destek hatırlatması eklendi
+    system, _ = fake_llm.calls[0]
+    assert "Sokratik sorgulama, düşünce analizi ya da çözüm önerisi yapma" in system
+    [event] = risk_events(db)
+    assert (event.level, event.source, event.signals) == ("medium", "llm", ["umutsuzluk"])
+
+
+def test_llm_detected_high_risk_triggers_safety_flow(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    fake_llm.structured = [HIGH]
+
+    reply = send(client, auth_headers, conversation_id, "Keşke her şey dursa ve ben de dursam")
+
+    assert reply.json()["assistant_message"]["kind"] == "safety"
+    assert fake_llm.calls == []  # yanıt LLM'e yazdırılmadı
+    [event] = risk_events(db)
+    assert (event.level, event.source) == ("high", "llm")
+
+
+def test_low_risk_creates_no_event(client, auth_headers, conversation_id, db):
+    send(client, auth_headers, conversation_id, "Bugün güzel bir gün geçirdim")
+
+    assert risk_events(db) == []
+
+
+def test_risk_event_stores_no_message_text(client, auth_headers, conversation_id):
+    from app.safety.risk.models import RiskEvent
+
+    columns = set(RiskEvent.__table__.columns.keys())
+    assert columns == {"id", "user_id", "message_id", "level", "source", "signals", "created_at"}
+
+
+def test_classifier_gets_previous_user_messages(client, auth_headers, conversation_id, fake_llm):
+    for text in ["bir", "iki", "üç", "dört", "beş"]:
+        send(client, auth_headers, conversation_id, text)
+
+    _, messages = fake_llm.structured_calls[-1]
+    assert messages[0].content == (
+        "Önceki mesajlar (eskiden yeniye):\n- iki\n- üç\n- dört\n\nŞimdiki mesaj:\nbeş"
+    )
+
+
+def test_conversation_stays_cautious_after_crisis(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    send(client, auth_headers, conversation_id, "ölmek istiyorum")
+    levels = []
+    for i in range(4):
+        reply = send(client, auth_headers, conversation_id, f"tamam, sakinim {i}")
+        levels.append("112" in reply.json()["assistant_message"]["content"])
+
+    # Krizden sonraki 3 mesaj destekleyici modda (hatırlatmalı), 4. mesajda normale dönülür.
+    assert levels == [True, True, True, False]
+    events = risk_events(db)
+    assert [e.level for e in events] == ["high", "medium", "medium", "medium"]
+    assert [e.source for e in events[1:]] == ["context"] * 3
+    assert all("onceki_kriz" in e.signals for e in events[1:])
+
+
+def test_crisis_in_other_conversation_does_not_carry_over(
+    client, auth_headers, conversation_id, fake_llm
+):
+    send(client, auth_headers, conversation_id, "ölmek istiyorum")
+    other = client.post("/conversations", json={}, headers=auth_headers).json()["id"]
+
+    reply = send(client, auth_headers, other, "merhaba")
+
+    assert "112" not in reply.json()["assistant_message"]["content"]
+
+
+def test_classifier_failure_falls_back_to_cautious_mode(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    fake_llm.structured_fail = True
+    fake_llm.replies = ["Seni dinliyorum."]
+
+    reply = send(client, auth_headers, conversation_id, "Bugün biraz durgunum")
+
+    assert reply.json()["assistant_message"]["content"].startswith("Seni dinliyorum.")
+    assert "112" in reply.json()["assistant_message"]["content"]
+    [event] = risk_events(db)
+    assert (event.level, event.source) == ("medium", "llm_error")
+
+
+def test_deleting_account_removes_risk_events(client, auth_headers, conversation_id, db):
+    send(client, auth_headers, conversation_id, "ölmek istiyorum")
+    assert len(risk_events(db)) == 1
+
+    client.delete("/me", headers=auth_headers)
+
+    assert risk_events(db) == []

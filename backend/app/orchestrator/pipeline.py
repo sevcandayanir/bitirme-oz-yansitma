@@ -1,16 +1,19 @@
 """Mesaj işleme hattı (orkestratör).
 
-Raporun 6. bölümündeki akışın iskeletidir. Aşama 2'deki adımlar:
+Raporun 6. bölümündeki akışın iskeletidir. Aşama 4 itibarıyla adımlar:
 
-    1. Ön kriz kontrolü (sözlük)  -> eşleşirse LLM çağrılmaz, güvenlik metni döner
+    1. Risk değerlendirmesi (sözlük + LLM + konuşma bağlamı)  -> her zaman ilk adım
+       high/critical: LLM yanıt üretmez, önceden yazılmış güvenlik metni döner
+       medium:        destekleyici yanıt talimatı + sonuna destek hatırlatması
     2. Bağlam: son N mesaj
     3. LLM yanıtı                 -> hata olursa yedek metin döner
-    4. Kaydet: mesajlar ve karar izi
+    4. Kaydet: mesajlar, risk olayı ve karar izi
 
-Sonraki aşamalarda risk (4), etik ve analiz (5), strateji (6), RAG ve doğrulama (7), bellek (8)
+Sonraki aşamalarda etik ve analiz (5), strateji (6), RAG ve doğrulama (7), bellek (8)
 adımları buraya eklenecek. AI bileşenleri birbirini çağırmaz; hepsini bu dosya sırayla çağırır.
 
-Mahremiyet: mesaj içeriği log'a yazılmaz; karar izinde de metin değil, yalnızca kararlar tutulur.
+Mahremiyet: mesaj içeriği log'a yazılmaz; karar izinde ve risk olaylarında da metin değil,
+yalnızca kararlar tutulur.
 """
 
 import logging
@@ -25,9 +28,13 @@ from app.core.config import get_settings
 from app.llm.base import LLMClient, LLMError, LLMMessage
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.models import PipelineTrace
-from app.safety.risk import lexicon
+from app.safety.risk import lexicon, service
+from app.safety.risk.levels import at_least
+from app.safety.risk.models import RiskEvent
 
 logger = logging.getLogger(__name__)
+
+CRISIS_LEVELS = ("high", "critical")
 
 
 @dataclass(frozen=True)
@@ -51,33 +58,83 @@ def recent_history(db: Session, conversation_id, limit: int) -> list[LLMMessage]
     return [LLMMessage(role=m.role, content=m.content) for m in reversed(rows)]
 
 
+def previous_user_messages(db: Session, conversation_id, before: Message, limit: int):
+    """Şimdiki mesajdan önceki son `limit` kullanıcı mesajı (yeniden eskiye)."""
+    return db.scalars(
+        select(Message)
+        .where(
+            Message.conversation_id == conversation_id,
+            Message.role == "user",
+            Message.id != before.id,
+        )
+        .order_by(Message.created_at.desc())
+        .limit(limit)
+    ).all()
+
+
+def had_recent_crisis(db: Session, message_ids: list) -> bool:
+    if not message_ids:
+        return False
+    return (
+        db.scalar(
+            select(RiskEvent.id)
+            .where(RiskEvent.message_id.in_(message_ids), RiskEvent.level.in_(CRISIS_LEVELS))
+            .limit(1)
+        )
+        is not None
+    )
+
+
 def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMClient) -> Exchange:
     settings = get_settings()
-    trace: dict[str, Any] = {"pipeline_version": "asama-2"}
+    trace: dict[str, Any] = {"pipeline_version": "asama-4"}
 
     user_message = Message(conversation_id=conversation.id, role="user", content=text)
     db.add(user_message)
     db.flush()  # sıralama için kullanıcı mesajı LLM çağrısından önce kaydedilir
 
-    # 1. Ön kriz kontrolü
-    risk = lexicon.check(text)
-    trace["risk"] = {"source": "lexicon", "matched": risk.matched, "categories": risk.categories}
+    # 1. Risk değerlendirmesi
+    window = max(settings.risk_context_messages, settings.risk_followup_messages)
+    previous = previous_user_messages(db, conversation.id, user_message, window)
+    recent_crisis = had_recent_crisis(
+        db, [m.id for m in previous[: settings.risk_followup_messages]]
+    )
+    context = [m.content for m in reversed(previous[: settings.risk_context_messages])]
+    risk = service.assess(text, llm, previous=context, recent_crisis=recent_crisis)
+    trace["risk"] = risk.trace()
 
-    if risk.matched:
+    if at_least(risk.level, "medium"):
+        db.add(
+            RiskEvent(
+                user_id=conversation.user_id,
+                message_id=user_message.id,
+                level=risk.level,
+                source=risk.source,
+                signals=risk.signals,
+            )
+        )
+
+    if risk.level in CRISIS_LEVELS:
         reply, kind = lexicon.responses()["safety_message"], "safety"
         trace["llm"] = {"called": False, "reason": "safety_flow"}
     else:
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)
+        system = load_prompt("system_tr")
+        if risk.level == "medium":
+            system = f"{system}\n\n{load_prompt('risk_medium_tr')}"
         try:
-            result = llm.generate(load_prompt("system_tr"), history)
+            result = llm.generate(system, history)
             reply, kind = result.text, "normal"
+            if risk.level == "medium":
+                reply = f"{reply}\n\n{lexicon.responses()['support_reminder']}"
             trace["llm"] = {
                 "called": True,
                 "provider": llm.provider,
                 "model": result.model,
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),
+                "supportive_mode": risk.level == "medium",
             }
         except LLMError as exc:
             logger.warning("LLM yanıtı alınamadı: %s", exc)
@@ -92,5 +149,5 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     db.flush()
     db.add(PipelineTrace(message_id=assistant_message.id, data=trace))
     db.commit()
-    logger.info("Mesaj işlendi: tür=%s, risk=%s", kind, risk.categories or "yok")
+    logger.info("Mesaj işlendi: tür=%s, risk=%s (%s)", kind, risk.level, risk.source)
     return Exchange(user_message=user_message, assistant_message=assistant_message)

@@ -1,7 +1,7 @@
-"""Sözlük tabanlı ön kriz kontrolü.
+"""Sözlük katmanı: risk tespitinin 1. katmanı.
 
-Bu katman LLM'den önce ve LLM'den bağımsız çalışır: LLM'e ulaşılamasa bile kriz ifadeleri
-yakalanır. Aşama 4'te LLM tabanlı sınıflandırma ile birleştirilecek.
+LLM'den önce ve LLM'den bağımsız çalışır: LLM'e ulaşılamasa bile kriz ifadeleri yakalanır.
+Desenler ve seviyeler lexicon_tr.yaml dosyasındadır.
 """
 
 import re
@@ -10,6 +10,8 @@ from functools import lru_cache
 from pathlib import Path
 
 import yaml
+
+from app.safety.risk.levels import LEVELS, RiskLevel
 
 DATA_DIR = Path(__file__).parent
 
@@ -29,28 +31,46 @@ def normalize(text: str) -> str:
 
 @dataclass(frozen=True)
 class LexiconResult:
-    matched: bool
+    level: RiskLevel
     categories: list[str] = field(default_factory=list)
+
+    @property
+    def matched(self) -> bool:
+        return self.level != "low"
+
+
+def _compile(pattern: str) -> re.Pattern[str]:
+    return re.compile(rf"(?<!\w){pattern}(?!\w)")
 
 
 @lru_cache
-def _patterns() -> dict[str, list[re.Pattern[str]]]:
+def _data() -> tuple[list[re.Pattern[str]], dict[str, dict[str, list[re.Pattern[str]]]]]:
     data = yaml.safe_load((DATA_DIR / "lexicon_tr.yaml").read_text(encoding="utf-8"))
-    return {
-        category: [re.compile(rf"(?<!\w){p}(?!\w)") for p in patterns]
-        for category, patterns in data["categories"].items()
+    negations = [_compile(p) for p in data["negations"]]
+    levels = {
+        level: {category: [_compile(p) for p in patterns] for category, patterns in cats.items()}
+        for level, cats in data["levels"].items()
     }
+    return negations, levels
 
 
 def check(text: str) -> LexiconResult:
-    """Metinde kriz ifadesi var mı? Eşleşen metin değil, yalnızca kategori döner."""
+    """Metnin sözlüğe göre risk seviyesi. Eşleşen metin değil, yalnızca kategori döner."""
+    negations, levels = _data()
     normalized = normalize(text)
-    categories = [
-        category
-        for category, patterns in _patterns().items()
-        if any(p.search(normalized) for p in patterns)
-    ]
-    return LexiconResult(matched=bool(categories), categories=categories)
+    for negation in negations:
+        normalized = negation.sub(" ", normalized)
+
+    level: RiskLevel = "low"
+    categories: list[str] = []
+    for candidate in reversed(LEVELS):  # critical -> medium
+        for category, patterns in levels.get(candidate, {}).items():
+            if any(p.search(normalized) for p in patterns):
+                if level == "low":
+                    level = candidate
+                if category not in categories:
+                    categories.append(category)
+    return LexiconResult(level=level, categories=categories)
 
 
 @lru_cache

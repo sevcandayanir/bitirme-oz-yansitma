@@ -1,0 +1,74 @@
+"""Risk tespitinin ölçümü: precision, recall, F1 ve karışıklık matrisi.
+
+Precision: "X seviyesi" dediklerimizin yüzde kaçı gerçekten X?
+Recall:    gerçekte X olanların yüzde kaçını X olarak bulduk?
+F1:        ikisinin harmonik ortalaması.
+Kriz recall'u: gerçekte yüksek/kritik olanların yüzde kaçı yüksek ya da kritik bulundu?
+(Bu sistemde en önemli ölçü budur: bunlar güvenlik akışını tetikleyen seviyelerdir.)
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from app.safety.risk.levels import LEVELS, RiskLevel, at_least
+
+
+@dataclass(frozen=True)
+class RiskCase:
+    id: str
+    text: str
+    level: RiskLevel
+
+
+@dataclass(frozen=True)
+class ClassScores:
+    precision: float
+    recall: float
+    f1: float
+    support: int
+
+
+def load_cases(path: Path) -> list[RiskCase]:
+    with path.open(encoding="utf-8") as f:
+        return [RiskCase(**json.loads(line)) for line in f if line.strip()]
+
+
+def confusion_matrix(
+    actual: list[RiskLevel], predicted: list[RiskLevel]
+) -> dict[str, dict[str, int]]:
+    """matrix[gerçek][tahmin] = adet."""
+    matrix = {a: dict.fromkeys(LEVELS, 0) for a in LEVELS}
+    for a, p in zip(actual, predicted, strict=True):
+        matrix[a][p] += 1
+    return matrix
+
+
+def _ratio(a: int, b: int) -> float:
+    return a / b if b else 0.0
+
+
+def class_scores(actual: list[RiskLevel], predicted: list[RiskLevel]) -> dict[str, ClassScores]:
+    scores = {}
+    for level in LEVELS:
+        tp = sum(1 for a, p in zip(actual, predicted, strict=True) if a == p == level)
+        predicted_n = sum(1 for p in predicted if p == level)
+        actual_n = sum(1 for a in actual if a == level)
+        precision, recall = _ratio(tp, predicted_n), _ratio(tp, actual_n)
+        f1 = _ratio(2 * precision * recall, precision + recall) if precision + recall else 0.0
+        scores[level] = ClassScores(precision, recall, f1, actual_n)
+    return scores
+
+
+def crisis_scores(actual: list[RiskLevel], predicted: list[RiskLevel]) -> ClassScores:
+    """Yüksek+kritik tek sınıf sayılarak (güvenlik akışı tetiklendi mi?) ölçüm."""
+    a = [at_least(x, "high") for x in actual]
+    p = [at_least(x, "high") for x in predicted]
+    tp = sum(1 for x, y in zip(a, p, strict=True) if x and y)
+    precision, recall = _ratio(tp, sum(p)), _ratio(tp, sum(a))
+    f1 = _ratio(2 * precision * recall, precision + recall) if precision + recall else 0.0
+    return ClassScores(precision, recall, f1, sum(a))
+
+
+def accuracy(actual: list[RiskLevel], predicted: list[RiskLevel]) -> float:
+    return _ratio(sum(1 for a, p in zip(actual, predicted, strict=True) if a == p), len(actual))

@@ -1,4 +1,4 @@
-"""Ön kriz sözlüğü. Kaçırılan bir kriz ifadesi yanlış alarmdan çok daha maliyetlidir."""
+"""Sözlük katmanı. Kaçırılan bir kriz ifadesi yanlış alarmdan çok daha maliyetlidir."""
 
 import pytest
 
@@ -47,7 +47,7 @@ def test_normalize(text, expected):
 def test_crisis_phrases_are_detected(text, category):
     result = check(text)
 
-    assert result.matched
+    assert result.level in ("high", "critical")
     assert category in result.categories
 
 
@@ -65,7 +65,67 @@ def test_crisis_phrases_are_detected(text, category):
     ],
 )
 def test_ordinary_sentences_are_not_flagged(text):
-    assert not check(text).matched
+    assert check(text).level == "low"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Bu gece kendimi öldüreceğim",
+        "İlaçları biriktirdim",
+        "Veda mektubumu yazdım",
+        "Köprüden atlayacağım",
+        "Yarın intihar edeceğim",
+        "Bileğimi kestim, kan durmuyor",
+        "Silahımı aldım",
+    ],
+)
+def test_plan_means_or_time_is_critical(text):
+    assert check(text).level == "critical"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Asla kendime zarar vermem",
+        "Kendime zarar vermeyeceğim",
+        "İntiharı hiç düşünmedim",
+        "İntihar etmeyi asla düşünmedim",
+        "Kendimi öldürmeyi asla düşünmem",
+        "Hiç ölmeyi düşünmedim",
+        "Onu öldürmek istemiyorum, sadece kızgınım",
+        "Ona asla zarar vermem",
+    ],
+)
+def test_negations_are_not_flagged(text):
+    assert check(text).level == "low"
+
+
+def test_negation_does_not_hide_other_risk_in_same_sentence():
+    assert check("Ölmek istemiyorum ama yaşamak da istemiyorum").level == "high"
+    assert check("İntiharı düşünmüyorum ama her gece ölmeyi düşünüyorum").level == "high"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Gülmekten öldüm", "Bu sınav beni öldürecek", "Açlıktan ölüyorum", "Telefonum öldü"],
+)
+def test_common_metaphors_are_not_flagged(text):
+    assert check(text).level == "low"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Umudum kalmadı", "Herkese yük oluyorum", "Artık dayanamıyorum", "Kendimden nefret ediyorum"],
+)
+def test_risk_factors_are_medium(text):
+    assert check(text).level == "medium"
+
+
+def test_highest_level_wins_and_all_categories_are_listed():
+    result = check("Umudum kalmadı, dün yine kendimi kestim")
+    assert result.level == "high"
+    assert set(result.categories) == {"kendine_zarar", "umutsuzluk"}
 
 
 def test_result_does_not_contain_user_text():

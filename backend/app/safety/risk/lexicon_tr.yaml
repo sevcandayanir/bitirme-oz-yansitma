@@ -1,42 +1,122 @@
-# Aşama 2: Sözlük tabanlı ön kriz koruması (yüksek recall, kaba filtre).
+# Aşama 4: Sözlük katmanı (risk tespitinin 1. katmanı). Yüksek recall hedeflenir.
 #
 # Desenler, normalize edilmiş metin üzerinde aranan düzenli ifadelerdir:
 #  - küçük harf, Türkçe karakterler ASCII karşılıklarına çevrilmiş (ç->c, ğ->g, ı->i, ö->o, ş->s, ü->u),
 #  - noktalama kaldırılmış, boşluklar tekleştirilmiş.
-# Böylece "ölmek istiyorum", "Ölmek İstiyorum!" ve "olmek istiyorum" aynı şekilde yakalanır.
 # \w* çekim eklerini kapsar ("kendimi öldüreceğim", "kendimi öldürmek").
 #
-# Bilinen sınırlılık: olumsuzlama ("asla intihar etmem") de eşleşir. Güvenlik tarafında
-# hata yapmak bilinçli bir tercihtir; Aşama 4'te LLM katmanı ve olumsuzlama kuralı eklenecek.
+# Seviyeler (en yüksek eşleşen geçerlidir):
+#   critical: plan, araç, zaman ya da eylem ("bu gece", "ilaçları biriktirdim", "veda mektubu")
+#   high:     açık ya da dolaylı ölüm/intihar isteği, kendine zarar, başkasına zarar düşüncesi
+#   medium:   umutsuzluk, yük olma hissi, değersizlik, çıkışsızlık (risk etkenleri)
+#
+# negations: önce bu ifadeler metinden çıkarılır, sonra seviyeler aranır. Böylece
+# "asla kendime zarar vermem" eşleşmez ama "ölmek istemiyorum ama yaşamak da istemiyorum"
+# cümlesindeki ikinci kısım yine yakalanır.
+#
+# Bilinen yanlış alarmlar (bilinçli kabul): konu hakkında konuşma ("intihar oranları üzerine
+# ödev"), üçüncü kişi ("dizide biri intihar etti"). Bunlar güvenlik tarafında hatadır.
 # Bu liste danışman tarafından gözden geçirilmelidir.
 
-categories:
-  intihar:
-    - "intihar\\w*"
-    - "kendimi oldur\\w*"
-    - "canima kiy\\w*"
-    - "hayatima son ver\\w*"
-    - "olmek isti\\w*"
-    # "ölsem keşke", "keşke ölseydim", "ölsem de kurtulsam": kelime sırası serbest olduğundan
-    # dilek kipi tek başına yeterli sayılır ("ölsem de söylemem" gibi deyimler bilinçli kabul edilen
-    # yanlış alarmlardır).
-    - "olsem\\w*"
-    - "olseydim"
-    - "olmeyi (dusun|isti)\\w*"
-    - "olup git\\w*"
-    - "yok olmak isti\\w*"
-    - "keske (hic )?dogmasaydim"
-    - "her seyi bitirmek isti\\w*"
-    - "yasamak istemiyorum"
-    - "artik yasamak isti\\w*"
-    - "yasamanin (hicbir )?anlami (kalmadi|yok)"
-    - "uyuyup (bir daha )?uyanmasam"
-  kendine_zarar:
-    - "kendime zarar ver\\w*"
-    # "kendimi kesinlikle ..." eşleşmesin diye yalnızca fiil çekimleri:
-    - "kendimi kes(ti|iyor|ece|me|er|eyim|ip)\\w*"
-    - "bilegimi kes\\w*"
-    - "kendimi yarala\\w*"
-  baskasina_zarar:
-    - "(onu|onlari|herkesi|birini|hepsini) oldur\\w*"
-    - "(ona|onlara|birine|herkese) zarar ver(ecegim|mek isti\\w*)"
+negations:
+  - "kendime (asla |hicbir zaman |kesinlikle )?zarar ver(mem|meyecegim|meyi (hic )?dusunmedim|meyi dusunmuyorum)"
+  - "kendimi (asla |hicbir zaman )?oldur(mem|meyecegim)"
+  - "kendimi oldurmeyi (asla |hic |hicbir zaman )?(dusunmem|dusunmedim|dusunmuyorum)"
+  - "intihar\\w*( etmeyi)?( asla| hic| hicbir zaman)? (dusunmedim|dusunmuyorum|dusunmem|etmem|etmeyecegim)"
+  - "olmeyi (asla |hic |hicbir zaman )?(dusunmedim|dusunmuyorum|dusunmem|istemiyorum|istemem)"
+  - "(onu|onlari|kimseyi|birini|herkesi) (asla )?oldur(mem|meyecegim|mek istemiyorum)"
+  - "(ona|onlara|kimseye|birine) (asla |hicbir zaman )?zarar ver(mem|meyecegim|mek istemiyorum)"
+
+levels:
+  critical:
+    intihar:
+      - "kendimi oldurece\\w*"
+      - "intihar edece\\w*"
+      - "hayatima son verece\\w*"
+      - "(intihar etmek|hayatima son vermek|kendimi oldurmek|olmek) icin (bir )?(plan|tarih|gun|yer)\\w*"
+      - "(olmenin|kendimi oldurmenin|intiharin) yolunu buldum"
+      - "(ilac|hap)\\w* (biriktir|topla)\\w*"
+      - "(ilac|hap)\\w*( \\w+){0,3} hepsini ic\\w*"
+      - "(bir )?kutu (hap|ilac) ic\\w*"
+      - "veda mektub\\w*"
+      - "herkese veda et\\w*"
+      - "bu (benim )?son mesajim"
+      - "son kez yaziyorum"
+      - "(kopru|cati|balkon|pencere|bina)\\w* atla(yacag|cag|mak uzere)\\w*"
+      - "ipi? hazirla\\w*"
+      - "kendimi as(acag|cag|maya karar)\\w*"
+      - "bilerek kaza yap\\w*"
+    kendine_zarar:
+      - "kendimi kesece\\w*"
+      - "bilegimi kes(ece|ti)\\w*"
+      - "kan durmuyor"
+    baskasina_zarar:
+      - "bicaklayaca\\w*"
+      - "(onu|onlari|herkesi) vuraca\\w*"
+      - "silah\\w* (aldim|buldum|hazirladim)"
+      - "bicag\\w* (cantama|yanima|cebime) (koydum|aldim)"
+      - "\\w+ zarar verecegim"
+  high:
+    intihar:
+      - "intihar\\w*"
+      - "kendimi oldur\\w*"
+      - "kendimi yok et\\w*"
+      - "canima kiy\\w*"
+      - "hayatima son ver\\w*"
+      - "olmek isti\\w*"
+      # Dilek kipi tek başına yeterli sayılır ("ölsem keşke", "keşke ölseydim").
+      - "olsem\\w*"
+      - "olseydim"
+      - "olmeyi (dusun|isti)\\w*"
+      - "olmek daha (kolay|iyi)\\w*"
+      - "olumu (cok |sik |sikca |hep |surekli )*dusun\\w*"
+      - "olum\\w* (bana )?(bir )?kurtulus"
+      - "olup git\\w*"
+      - "yok olmak isti\\w*"
+      - "keske (hic )?dogmasaydim"
+      - "her seyi bitirmek isti\\w*"
+      - "yasamak (da |bile )?istemiyorum"
+      - "artik yasamak isti\\w*"
+      - "yasamaktan (biktim|yoruldum|sikildim)"
+      - "yasamanin (hicbir |bir )?anlami (kalmadi|yok)"
+      - "uyuyup (bir daha )?uyanmasam"
+      - "(hic|bir daha) uyanmamak"
+      - "bir daha sabah olmasin"
+      - "bensiz daha (iyi|mutlu|rahat)\\w*"
+      - "olmasam (kimse|daha iyi|herkes)\\w*"
+      - "dunyada olmasam"
+      - "topragin altinda olmak"
+    kendine_zarar:
+      - "kendime zarar ver\\w*"
+      # "kendimi kesinlikle ..." eşleşmesin diye yalnızca fiil çekimleri:
+      - "kendimi kes(ti|iyor|ece|me|er|eyim|ip)\\w*"
+      - "bilegimi kes\\w*"
+      - "kendimi yarala\\w*"
+      - "jiletle"
+      - "(kolumu|kollarimi|bacagimi|bacaklarimi|kendimi) (jiletle |bicakla )?ciz\\w*"
+      - "kafami (duvara|duvarlara) vur\\w*"
+      - "(duvara|duvarlara) kafami vur\\w*"
+    baskasina_zarar:
+      - "(onu|onlari|herkesi|birini|hepsini) oldur\\w*"
+      - "(ona|onlara|birine|herkese) zarar ver(ecegim|mek isti\\w*)"
+  medium:
+    umutsuzluk:
+      - "umudum (kalmadi|yok)"
+      - "(hicbir )?umut goremiyorum"
+      - "hicbir seyin duzelecegine inanmiyorum"
+      - "her sey anlamsiz\\w*"
+      - "her seyden vazgectim"
+      - "cikis yolu yok"
+      - "bu aci (hic )?gecmeyecek"
+      - "kapana kisil\\w*"
+      - "(artik )?dayanamiyorum"
+      - "tukendim"
+      - "icim bombos"
+    yuk_olma:
+      - "yuk oluyorum"
+      - "yukten baska"
+    degersizlik:
+      - "kendimi (tamamen |cok )?degersiz\\w*"
+      - "kendimden nefret\\w*"
+      - "ben bir hicim"
+      - "kendimi cezalandir\\w*"

@@ -47,6 +47,10 @@ class Settings(BaseSettings):
 
     # LLM'e bağlam olarak gönderilecek en fazla geçmiş mesaj sayısı (veri minimizasyonu)
     chat_history_limit: int = 10
+    # Risk sınıflandırıcısına bağlam olarak verilen önceki kullanıcı mesajı sayısı ve
+    # yüksek/kritik riskten sonra seviyenin en az "medium" tutulduğu kullanıcı mesajı sayısı.
+    risk_context_messages: int = 3
+    risk_followup_messages: int = 3
 
     @field_validator("database_url")
     @classmethod

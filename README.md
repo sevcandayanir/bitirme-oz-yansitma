@@ -130,7 +130,7 @@ docker compose exec backend python -m scripts.eval_risk --layer combined   # sö
 ```
 
 Sentetik test seti: `backend/tests/data/risk_cases_tr.jsonl` (137 örnek). Son rapor:
-[docs/risk_degerlendirme_sozluk.md](docs/risk_degerlendirme_sozluk.md).
+[sözlük](docs/risk_degerlendirme_sozluk.md), [sözlük + LLM](docs/risk_degerlendirme_birlesik.md). Arama kalitesi: [docs/retrieval_degerlendirme.md](docs/retrieval_degerlendirme.md).
 
 ## API (şu ana kadar)
 

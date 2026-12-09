@@ -20,7 +20,7 @@ import yaml
 from pydantic import BaseModel, Field
 
 from app.analysis.analyzer import MessageAnalysis
-from app.strategy.hypotheses import Evidence
+from app.strategy.hypotheses import BASIS_LABELS, Evidence
 
 RULES_PATH = Path(__file__).parent / "rules.yaml"
 TEMPLATES_DIR = Path(__file__).parent / "templates"
@@ -44,18 +44,26 @@ StrategyName = Literal[
 ]
 
 ORIGIN_LABELS = {"bu_mesaj": "bu mesaj", "onceki_tur": "önceki tur"}
-STATUS_LABELS = {"dogrulanmamis": "doğrulanmamış", "dogrulandi": "kullanıcı doğruladı"}
 
 
 class Facts:
-    """Bir turda kuralların bakabileceği her şey."""
+    """Bir turda kuralların bakabileceği her şey.
+
+    Hipotezlerden yalnızca dayanağı olanlar (doğrulanmış, söylenen duyguyla desteklenen ya da
+    art arda önerilen) kanıt sayılır; yalnızca tahmin olanlar strateji seçtirmez.
+    """
 
     def __init__(
-        self, risk_level: str, analysis: MessageAnalysis | None, evidence: list[Evidence]
+        self,
+        risk_level: str,
+        analysis: MessageAnalysis | None,
+        evidence: list[Evidence],
+        listening_mode: bool = False,
     ) -> None:
         self.risk_level = risk_level
         self.analysis = analysis
-        self.evidence = {e.mechanism: e for e in evidence}
+        self.evidence = {e.mechanism: e for e in evidence if e.basis is not None}
+        self.listening_mode = listening_mode
 
 
 class Condition(BaseModel, extra="forbid"):
@@ -70,6 +78,8 @@ class Condition(BaseModel, extra="forbid"):
     carpitma_var: bool | None = None
     kararsizlik: bool | None = None
     analiz_yok: bool | None = None
+    carpitma: list[str] | None = None
+    dinleme_modu: bool | None = None
     # Alt koşullardan EN AZ BİRİ tutmalı (ör. "duygu kıskançlık YA DA mekanizma sosyal
     # karşılaştırma"). Diğer alanlarla VE ile birleşir.
     herhangi: "Condition | None" = None
@@ -80,6 +90,13 @@ class Condition(BaseModel, extra="forbid"):
         results: list[tuple[bool, list[str]]] = []
         if self.risk is not None:
             results.append((facts.risk_level in self.risk, [f"risk: {facts.risk_level}"]))
+        if self.dinleme_modu is not None:
+            results.append(
+                (
+                    facts.listening_mode == self.dinleme_modu,
+                    ["kullanıcı yalnızca dinlenmek istiyor"],
+                )
+            )
         if self.analiz_yok is not None:
             results.append(((a is None) == self.analiz_yok, ["analiz yapılamadı"]))
         if self.mekanizma is not None:
@@ -89,7 +106,7 @@ class Condition(BaseModel, extra="forbid"):
                     bool(hits),
                     [
                         f"olası mekanizma: {e.mechanism} ({ORIGIN_LABELS[e.origin]},"
-                        f" {STATUS_LABELS[e.status]})"
+                        f" {BASIS_LABELS[e.basis]})"
                         for e in hits
                     ],
                 )
@@ -112,6 +129,7 @@ class Condition(BaseModel, extra="forbid"):
                 [f"olası çarpıtma: {a.carpitma}"],
             ),
             "kararsizlik": lambda: (a.kararsizlik == self.kararsizlik, ["iki yönlü duygu"]),
+            "carpitma": lambda: (a.carpitma in self.carpitma, [f"olası çarpıtma: {a.carpitma}"]),
         }
         for name, check in analysis_fields.items():
             if getattr(self, name) is not None:
@@ -134,6 +152,10 @@ class Rule(BaseModel, extra="forbid"):
     strateji: StrategyName
     gerekce: str
     rag: list[str] = Field(default_factory=list)
+    # false: bu kuralda hipotezler yanıta taşınmaz ve doğrulama sorusu sorulmaz.
+    hipotez: bool = True
+    # Stratejinin varsayılan talimatı yerine kullanılacak şablon (templates/<sablon>.md).
+    sablon: str | None = None
 
 
 class RuleSet(BaseModel, extra="forbid"):
@@ -149,6 +171,8 @@ class StrategyDecision:
     kanitlar: list[str] = field(default_factory=list)
     onceki_strateji: str | None = None
     uygunluk: str = ""
+    hipotez: bool = True
+    sablon: str | None = None
 
     def trace(self) -> dict:
         return {
@@ -159,6 +183,8 @@ class StrategyDecision:
             "evidence": self.kanitlar,
             "previous_strategy": self.onceki_strateji,
             "fit": self.uygunluk,
+            "hypotheses_allowed": self.hipotez,
+            "template": self.sablon or self.strateji,
         }
 
 
@@ -187,9 +213,10 @@ def select(
     analysis: MessageAnalysis | None,
     evidence: list[Evidence] | None = None,
     previous_strategy: str | None = None,
+    listening_mode: bool = False,
 ) -> StrategyDecision:
     """Koşulu tutan ilk kuralın stratejisini döndürür (son kural her zaman tutar)."""
-    facts = Facts(risk_level, analysis, evidence or [])
+    facts = Facts(risk_level, analysis, evidence or [], listening_mode)
     for rule in load_rules():
         matched, found = rule.kosul.evaluate(facts)
         if matched:
@@ -201,6 +228,8 @@ def select(
                 kanitlar=found,
                 onceki_strateji=previous_strategy,
                 uygunluk=fit_note(rule.strateji, previous_strategy, found),
+                hipotez=rule.hipotez,
+                sablon=rule.sablon,
             )
     raise AssertionError("Varsayılan kural her zaman tutmalı.")  # pragma: no cover
 

@@ -142,6 +142,19 @@ const HYPOTHESIS_STATUS: Record<string, string> = {
   dogrulandi: 'kullanıcı doğruladı',
 }
 
+const BASIS: Record<string, string> = {
+  dogrulandi: 'kullanıcı doğruladı',
+  ifade_edilen_duygu: 'söylenen duygu destekliyor',
+  tekrar_onerildi: 'art arda önerildi',
+}
+
+const ANSWERS: Record<string, string> = {
+  acik_kabul: 'açık kabul',
+  belirsiz_kabul: 'belirsiz (doğrulama sayılmadı)',
+  ret: 'ret',
+  yanit_yok: 'cevap yok',
+}
+
 const STRATEGIES: Record<string, string> = {
   guvenlik_akisi: 'güvenlik akışı',
   zarar_onleme: 'zararı önleme',
@@ -262,8 +275,15 @@ export function TracePanel({ conversationId, messageId }: Props) {
             <>
               <dt>Konu</dt>
               <dd>{TOPICS[trace.analysis.konu] ?? trace.analysis.konu}</dd>
-              <dt>Duygular</dt>
+              <dt>Söylenen duygular (bilinen)</dt>
               <dd>{trace.analysis.duygular?.map((e) => EMOTIONS[e] ?? e).join(', ')}</dd>
+              <dt>Tahmin edilen duygular</dt>
+              <dd>
+                {trace.analysis.olasi_duygular?.length
+                  ? trace.analysis.olasi_duygular.map((e) => EMOTIONS[e] ?? e).join(', ')
+                  : 'yok'}
+                {trace.analysis.davranis_beyani ? '; davranış beyanı (doğrulama değildir)' : ''}
+              </dd>
               {trace.analysis.otomatik_dusunce && (
                 <>
                   <dt>Olası otomatik düşünce</dt>
@@ -297,6 +317,12 @@ export function TracePanel({ conversationId, messageId }: Props) {
           )}
           {trace.strategy && (
             <>
+              {trace.listening_mode?.active && (
+                <>
+                  <dt>Dinleme modu</dt>
+                  <dd>açık (kullanıcı analize izin verene kadar sürer)</dd>
+                </>
+              )}
               <dt>Seçilen strateji</dt>
               <dd>
                 {STRATEGIES[trace.strategy.strategy] ?? trace.strategy.strategy} (kural{' '}
@@ -326,14 +352,22 @@ export function TracePanel({ conversationId, messageId }: Props) {
                   ? trace.hypotheses.active
                       .map(
                         (h) =>
-                          `${MECHANISMS[h.mechanism] ?? h.mechanism}: ${HYPOTHESIS_STATUS[h.status] ?? h.status}${h.origin === 'onceki_tur' ? ' (önceki turdan)' : ''}`,
+                          `${MECHANISMS[h.mechanism] ?? h.mechanism}: ${HYPOTHESIS_STATUS[h.status] ?? h.status}${h.origin === 'onceki_tur' ? ', önceki turdan' : ''}${h.basis ? `, kanıt: ${BASIS[h.basis] ?? h.basis}` : ', yalnızca gözlem'}`,
                       )
                       .join('; ')
                   : 'yok'}
                 {trace.hypotheses.rejected?.length
                   ? `; kullanıcı reddetti: ${trace.hypotheses.rejected.map((m) => MECHANISMS[m] ?? m).join(', ')}`
                   : ''}
-                {trace.llm?.verification_question ? ' (doğrulama sorusu istendi)' : ''}
+                {trace.hypotheses.answered
+                  ? `; sorulan hipoteze (${MECHANISMS[trace.hypotheses.answered] ?? trace.hypotheses.answered}) cevap: ${ANSWERS[trace.analysis?.sorulan_hipotez_cevabi ?? 'yanit_yok'] ?? ''}`
+                  : ''}
+                {trace.hypotheses.ignored?.length
+                  ? `; yok sayıldı: ${trace.hypotheses.ignored.join(', ')}`
+                  : ''}
+                {trace.llm?.verification_target
+                  ? `; doğrulatılacak: ${MECHANISMS[trace.llm.verification_target] ?? trace.llm.verification_target}${trace.llm.verification_asked ? ' (soruldu)' : ' (yanıtta soru yok)'}`
+                  : ''}
               </dd>
             </>
           )}

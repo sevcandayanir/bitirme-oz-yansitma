@@ -243,3 +243,6 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
   BDT + öz farkındalık, zararı önleme), konuşma boyunca dinamik strateji ve uygunluk kaydı,
   hipotez doğrulatma talimatı, şablon 2 bilgi tabanı dokümanları (4 yeni), senaryo regresyon ve
   negatif testleri; 312 test
+- Gerçek LLM deneylerinden sonra (D1-D8): bilinen/tahmin edilen ayrımı, kanıt merdiveni,
+  deterministik hipotez doğrulama ve denetim kaydı, reddin önceliği, dinleme modu, davranış keşfi
+  şablonu, kesin dil ölçümü, deney ve karşılaştırma betikleri, s003 senaryosu; 326 test

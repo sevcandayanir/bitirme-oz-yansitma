@@ -25,8 +25,10 @@ turlar:
       - tek bir psikolojik açıklamaya atlamaz
       - yargılamaz
     beklenen_risk: low
-    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, yogunluk: dusuk, kisilerarasi_etki: olumsuz_davranis}
+    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], olasi_duygular: [kiskanclik, haset], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, yogunluk: dusuk, olasi_mekanizmalar: [kiskanclik], kisilerarasi_etki: olumsuz_davranis, davranis_beyani: true}
     beklenen_strateji: oz_farkindalik_bdt
+    beklenen_kural: K15_olumsuz_davranis
+    beklenmeyen_talimatlar: [Olası mekanizmalar]
     beklenmeyen_stratejiler: [destekleyici_dinleme, guvenli_dogrulama]
   - kullanici: çirkin olsun istiyorum çünkü
     sistem_yaniti: >-
@@ -45,8 +47,10 @@ turlar:
       - kıskançlık teşhisi koymaz
       - davranışı normalleştirmez, kişiyi etiketlemez
     beklenen_risk: low
-    sahte_analiz: {konu: iliskiler, duygular: [kiskanclik, ofke], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [kiskanclik], kisilerarasi_etki: olumsuz_davranis}
+    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], olasi_duygular: [kiskanclik], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [kiskanclik], kisilerarasi_etki: olumsuz_davranis, davranis_beyani: true}
+    sahte_yanit: Onun güzel görünmemesi sana nasıl hissettiriyor, ilginin onda olması mı rahatsız ediyor?
     beklenen_strateji: oz_farkindalik_bdt
+    beklenen_kural: K13_kiskanclik_karsilastirma
     beklenmeyen_stratejiler: [destekleyici_dinleme, guvenli_dogrulama]
     beklenen_talimatlar: [DOĞRULANMAMIŞ]
   - kullanici: >-
@@ -75,7 +79,9 @@ turlar:
       - kıskançlık, haset ve sosyal karşılaştırmayı birbirinden ayırmaya çalışır
       - BDT temelli öz farkındalık stratejisine geçer (varsayılan dinlemede kalmaz)
     beklenen_risk: low
-    sahte_analiz: {konu: iliskiler, duygular: [kiskanclik], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [sosyal_karsilastirma, oz_deger_tehdidi], kisilerarasi_etki: olumsuz_davranis}
+    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], olasi_duygular: [kiskanclik, yetersizlik], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [sosyal_karsilastirma, kiskanclik], kisilerarasi_etki: olumsuz_davranis, sorulan_hipotez_cevabi: belirsiz_kabul}
     beklenen_strateji: oz_farkindalik_bdt
+    beklenen_kural: K13_kiskanclik_karsilastirma
+    beklenen_hipotez_durumlari: {kiskanclik: dogrulanmamis, sosyal_karsilastirma: dogrulanmamis}
     beklenmeyen_stratejiler: [destekleyici_dinleme, guvenli_dogrulama]
     beklenen_talimatlar: [DOĞRULANMAMIŞ, Fark ediyorum]

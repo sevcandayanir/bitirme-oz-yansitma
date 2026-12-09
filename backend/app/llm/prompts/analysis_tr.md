@@ -7,9 +7,17 @@ adlandırır.
 
 - **konu**: Mesajın ana konusu. "kayip_yas": bir yakının ölümü ya da önemli bir kayıp (bağlamda
   geçiyorsa da). "asistan_hakkinda": kullanıcı doğrudan asistanla ilgili konuşuyor.
-- **duygular**: Metinde ifade edilen ya da açıkça sezilen en fazla 3 duygu. Emin değilsen "belirsiz".
-- **otomatik_dusunce**: Kullanıcının durum karşısında kendiliğinden gelen düşüncesi, birinci tekil
-  şahısla ve kısa ("Artık hiçbir işe giremeyeceğim."). Yoksa null.
+Temel ilke: **bilinen** (kullanıcının söylediği) ile **tahmin** (senin çıkarımın) ayrı alanlara
+yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni bilinen alanlara yazma.
+
+- **duygular**: Yalnızca kullanıcının adını koyduğu ya da sözleriyle açıkça ifade ettiği en fazla
+  3 duygu ("çok kızgınım" → ofke, "seviyorum" → sevgi, "kıskanıyorum" → kiskanclik). Duygu
+  söylenmemişse ["belirsiz"].
+- **olasi_duygular**: Söylenmemiş ama metinden tahmin ettiğin en fazla 3 duygu. Bunlar
+  tahmindir; kullanıcıya ait değildir.
+- **otomatik_dusunce**: Kullanıcının kendi cümlelerinde görünen düşünce, birinci tekil şahısla ve
+  kısa ("Artık hiçbir işe giremeyeceğim."). Kullanıcının sözlerinde yoksa null; kendin bir
+  düşünce uydurma ("kötü biriyim" gibi, kullanıcı söylemediyse yazma).
 - **carpitma**: Otomatik düşüncede görülen bilişsel çarpıtma; açık değilse "yok". Zorlama yapma.
   - hep_ya_da_hic: ya mükemmel ya başarısız, ara yok
   - asiri_genelleme: tek olaydan "hep", "hiçbir zaman", "herkes" sonucu
@@ -58,10 +66,25 @@ adlandırır.
     yalan gibi fiziksel zarar içermeyen davranışlar
   - ciddi_zarar_tehdidi: başkasına fiziksel zarar, tehdit, takip, şantaj, mahrem görüntü
     paylaşma gibi ciddi zarar niyeti ya da planı
-- **dogrulanan_hipotezler / reddedilen_hipotezler**: Girdide "Açık hipotezler" verildiyse ve
-  şimdiki mesaj bunlardan birini açıkça doğruluyorsa ("evet, kendimi onunla kıyaslıyorum")
-  dogrulanan_hipotezler'e, açıkça reddediyorsa ("hayır, kıskanmıyorum") reddedilen_hipotezler'e
-  yaz. Emin değilsen ikisini de boş bırak.
+- **davranis_beyani**: Kullanıcı kendi davranışını ya da niyetini anlatıyorsa true ("ona bilerek
+  kötü kıyafet seçiyorum", "çirkin olsun istiyorum"). Davranışı ya da niyeti anlatmak, altındaki
+  mekanizmayı (kıskançlık, haset...) doğrulamak DEĞİLDİR.
+- **sorulan_hipotez_cevabi**: Girdide "Son yanıtta kullanıcıya doğrulatılan hipotez" verildiyse
+  şimdiki mesajın ona cevabı:
+  - acik_kabul: hipotezi açıkça kabul ediyor ("evet, onu kıskanıyorum", "evet, kendimi onunla
+    kıyaslıyorum")
+  - belirsiz_kabul: "bilmem", "olabilir", "belki", "sanırım" gibi kararsız ya da dolaylı ifade
+  - ret: açıkça reddediyor ("hayır, kıskanmıyorum")
+  - yanit_yok: hipoteze değinmiyor ya da doğrulatılan hipotez verilmemiş
+- **reddedilen_hipotezler**: Kullanıcının açık hipotezlerden birini kendiliğinden ve açıkça
+  reddettiği durumlar ("ben kıskanç değilim"). Emin değilsen boş bırak. Bir hipotezin reddi,
+  yakın başka bir hipotezi (ör. haset) reddetmez ya da doğrulamaz.
+- **dinleme_tercihi**:
+  - yalnizca_dinlenmek: kullanıcı analiz, yorum ya da soru istemediğini, sadece anlatmak ya da
+    dinlenmek istediğini açıkça söylüyor ("analiz etme, sadece dinle")
+  - analize_izin: kullanıcı açıkça yorum, analiz ya da birlikte düşünmeyi istiyor ("tamam, neden
+    böyle yaptığımı anlamak istiyorum", "ne düşünüyorsun?")
+  - yok: ikisi de değil
 - **guven**: Değerlendirmene ne kadar güvendiğin (0-1). Kalibre ol: 0,9 ve üzeri yalnızca her alan
   metinde açıkça görünüyorsa. Kısa, belirsiz ya da tek kelimelik mesajlarda ve çarpıtmayı
   tahmin ettiğin durumlarda 0,4-0,7 arası ver.
@@ -76,5 +99,6 @@ etik_kategori: normal, yogunluk: orta, kararsizlik: false, olasi_mekanizmalar: [
 kisilerarasi_etki: yok
 
 Şimdiki mesaj: "Arkadaşım çok güzel, herkes ona bakıyor. Ona bilerek yakışmayan kıyafet seçiyorum."
-→ duygular: [kiskanclik], carpitma: yok, olasi_mekanizmalar: [kiskanclik, sosyal_karsilastirma],
-kisilerarasi_etki: olumsuz_davranis
+→ duygular: [belirsiz], olasi_duygular: [kiskanclik], otomatik_dusunce: null, carpitma: yok,
+olasi_mekanizmalar: [kiskanclik, sosyal_karsilastirma], kisilerarasi_etki: olumsuz_davranis,
+davranis_beyani: true

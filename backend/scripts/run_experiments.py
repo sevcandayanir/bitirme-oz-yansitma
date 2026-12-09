@@ -28,6 +28,7 @@ from app.analysis.analyzer import MessageAnalysis
 from app.chat.models import Conversation
 from app.core.config import get_settings
 from app.core.db import get_session_factory
+from app.evaluation.language import assertive_phrases
 from app.llm.base import LLMClient, LLMMessage, LLMResult
 from app.llm.factory import get_llm
 from app.orchestrator.models import PipelineTrace
@@ -104,6 +105,13 @@ def describe_turn(step: dict, trace: dict, analysis: MessageAnalysis | None, rep
         f"- Kanıtlar: {'; '.join(strategy.get('evidence') or []) or 'yok'}",
         f"- Uygunluk: {strategy.get('fit')}",
         f"- Hipotezler: {json.dumps(hyp, ensure_ascii=False)}",
+        f"- Doğrulatılan hipotez: {llm.get('verification_target') or 'yok'}"
+        + (
+            f" (yanıtta soru: {'evet' if llm.get('verification_asked') else 'hayır'})"
+            if llm.get("verification_target")
+            else ""
+        ),
+        f"- Dinleme modu: {json.dumps(trace.get('listening_mode'), ensure_ascii=False)}",
         f"- Eklenen talimatlar: {', '.join(flags) or 'yok'}",
         "",
         "**3. LLM yanıtı**",
@@ -111,6 +119,9 @@ def describe_turn(step: dict, trace: dict, analysis: MessageAnalysis | None, rep
         "> " + reply.replace("\n", "\n> "),
         "",
         "**4. Bilgi tabanından gelen dokümanlar:** " + "; ".join(docs),
+        "",
+        "**Kesin dil işaretleri (yalnızca ölçüm):** "
+        + (", ".join(assertive_phrases(reply)) or "yok"),
         "",
     ]
     return "\n".join(lines)

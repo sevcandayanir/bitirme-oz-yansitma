@@ -48,6 +48,10 @@ export type Trace = {
     yogunluk?: string
     kararsizlik?: boolean
     olasi_mekanizmalar?: string[]
+    olasi_duygular?: string[]
+    davranis_beyani?: boolean
+    sorulan_hipotez_cevabi?: string
+    dinleme_tercihi?: string
     kisilerarasi_etki?: string
     guven?: number
   }
@@ -59,13 +63,18 @@ export type Trace = {
     evidence?: string[]
     previous_strategy?: string | null
     fit?: string
+    template?: string
   }
+  listening_mode?: { active: boolean; changed: boolean }
   hypotheses?: {
     new?: string[]
     confirmed?: string[]
     rejected?: string[]
     previously_rejected?: string[]
-    active: { mechanism: string; status: string; origin: string }[]
+    uncertain?: string[]
+    ignored?: string[]
+    answered?: string | null
+    active: { mechanism: string; status: string; origin: string; basis?: string | null }[]
   }
   rag?: {
     used: boolean
@@ -87,6 +96,8 @@ export type Trace = {
     ethics_policy?: string | null
     safety_check?: boolean
     verification_question?: boolean
+    verification_target?: string | null
+    verification_asked?: boolean
     interpersonal_instruction?: boolean
     hypothesis_instruction?: boolean
     no_question_turn?: boolean

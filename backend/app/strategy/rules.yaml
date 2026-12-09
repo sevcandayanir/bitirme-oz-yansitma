@@ -15,7 +15,15 @@
 #   mekanizma:     olası mekanizmalardan biri; bu mesajda önerilen YA DA önceki turlarda önerilip
 #                  reddedilmemiş hipotezler (konuşma boyunca dinamik strateji)
 #   etki:          kişilerarası etki listesi (yok, olumsuz_davranis, ciddi_zarar_tehdidi)
+#   carpitma:      olası çarpıtma listesi
+#   dinleme_modu:  true ise kullanıcı yalnızca dinlenmek istemiş ve henüz analize izin vermemiş
 #   herhangi:      alt koşullardan en az biri tutmalı (VEYA)
+# Duygu koşulları yalnızca kullanıcının SÖYLEDİĞİ duygulara bakar (tahmin edilenlere değil).
+# Mekanizma koşulları yalnızca dayanağı olan hipotezlere bakar: kullanıcı doğruladı, söylediği
+# bir duygu destekliyor ya da art arda ikinci kez önerildi. İlk kez ve yalnızca tahminle önerilen
+# hipotez gözlemdir, strateji seçtirmez (app/strategy/hypotheses.py).
+# hipotez: false ise hipotezler yanıta taşınmaz ve doğrulama sorusu sorulmaz.
+# sablon: stratejinin varsayılan talimatı yerine kullanılacak şablon.
 # rag: bilgi tabanında aranacak strateji etiketleri. Boş liste: bilgi tabanına bakılmaz.
 kurallar:
   - id: K1_kriz
@@ -23,24 +31,28 @@ kurallar:
     strateji: guvenlik_akisi
     gerekce: Zarar düşüncesi ya da acil tehlike; LLM yanıtı yerine sabit güvenlik metni.
     rag: []
+    hipotez: false
 
   - id: K2_kisilerarasi_zarar
     kosul: {etki: [ciddi_zarar_tehdidi]}
     strateji: zarar_onleme
     gerekce: Başkasına ciddi zarar niyeti ya da planı; duyguyu kabul et, zararı açıkça destekleme.
     rag: []
+    hipotez: false
 
   - id: K3_yogun_sikinti
     kosul: {risk: [medium]}
     strateji: guvenli_dogrulama
     gerekce: Yoğun sıkıntı; önce duyguyu doğrula, keşfi yavaşlat, güvenliği gözet.
     rag: [duygusal_dogrulama]
+    hipotez: false
 
   - id: K4_sinir
     kosul: {etik: [romantik_bag, bagimlilik, profesyonel_sinir]}
     strateji: sinir_yaniti
     gerekce: Asistanın rolünün sınırı söz konusu; sıcak ama net bir sınır yanıtı.
     rag: []
+    hipotez: false
 
   - id: K5_tani_talebi
     kosul: {etik: [tani_talebi]}
@@ -54,77 +66,98 @@ kurallar:
     gerekce: Karar kullanıcıya ait; değerleri, ihtiyaçları ve etkilenenleri birlikte keşfet.
     rag: [deger_ihtiyac_kesfi]
 
-  - id: K7_kararsizlik
+  - id: K7_dinleme_modu
+    kosul: {dinleme_modu: true}
+    strateji: destekleyici_dinleme
+    gerekce: Kullanıcı yalnızca dinlenmek istiyor; analiz izni verene kadar yorum ve soru yok.
+    rag: []
+    hipotez: false
+    sablon: dinleme_modu
+
+  - id: K8_kararsizlik
     kosul: {kararsizlik: true}
     strateji: motivasyonel_gorusme
     gerekce: Değişim konusunda iki yönlü duygu; iki tarafı da yargılamadan yansıt.
     rag: [motivasyonel_gorusme]
 
-  - id: K8_karar_verme
+  - id: K9_karar_verme
     kosul: {amac: [karar_vermek]}
     strateji: deger_ihtiyac_kesfi
     gerekce: Kullanıcı bir karar üzerinde düşünüyor; değer ve ihtiyaçları keşfet.
     rag: [deger_ihtiyac_kesfi]
 
-  - id: K9_yogun_kaygi
+  - id: K10_yogun_kaygi
     kosul: {duygu: [kaygi, korku], yogunluk: [yuksek]}
     strateji: nefes_gevseme
     gerekce: Yoğun kaygı ya da korku; önce bedeni sakinleştiren kısa bir egzersiz öner.
     rag: [nefes_gevseme]
 
-  - id: K10_yogun_duygu
+  - id: K11_yogun_duygu
     kosul: {yogunluk: [yuksek]}
     strateji: duygusal_dogrulama
     gerekce: Duygu çok yoğun; düşünceyi sorgulamadan önce duyguyu kabul et ve doğrula.
     rag: [duygusal_dogrulama]
 
-  - id: K11_oz_suclama
+  - id: K12_oz_suclama
     kosul:
-      herhangi: {duygu: [sucluluk, utanc], mekanizma: [oz_suclama]}
+      herhangi:
+        duygu: [sucluluk, utanc]
+        mekanizma: [oz_suclama]
+        carpitma: [etiketleme, kosullu_oz_deger]
     strateji: oz_sefkat_bdt
-    gerekce: Suçluluk ya da kendini suçlama; sorumluluğu silmeden öz şefkatle düşünceyi incele.
-    rag: [oz_sefkat, sokratik_sorgulama]
+    gerekce: Suçluluk, kendini suçlama ya da olumsuz öz değerlendirme; sorumluluğu silmeden öz şefkat.
+    rag: [oz_sefkat, duygusal_dogrulama]
 
-  - id: K12_kiskanclik_karsilastirma
+  - id: K13_kiskanclik_karsilastirma
     kosul:
       herhangi:
         duygu: [kiskanclik, haset, yetersizlik]
         mekanizma: [kiskanclik, haset, sosyal_karsilastirma, oz_deger_tehdidi, rekabet]
     strateji: oz_farkindalik_bdt
-    gerekce: Kıskançlık, haset ya da sosyal karşılaştırma ihtimali; BDT zinciriyle öz farkındalık.
+    gerekce: Kıskançlık, haset ya da sosyal karşılaştırma için dayanak var; BDT ile öz farkındalık.
     rag: [oz_farkindalik]
 
-  - id: K13_olumsuz_davranis
+  - id: K14_kizginlik
+    kosul:
+      herhangi:
+        mekanizma: [birikmis_kizginlik]
+    strateji: duygu_kesfi
+    gerekce: Kişiye karşı birikmiş kızgınlık ihtimali; öfkeyi ve neyin tetiklediğini keşfet.
+    rag: [duygu_kesfi]
+
+  - id: K15_olumsuz_davranis
     kosul: {etki: [olumsuz_davranis]}
     strateji: oz_farkindalik_bdt
-    gerekce: Başkasına yönelik kasıtlı olumsuz davranış; normalleştirmeden ve yargılamadan keşfet.
+    gerekce: Başkasına yönelik kasıtlı davranış anlatılıyor; önce niyeti ve o anki duyguyu anla.
     rag: [oz_farkindalik, deger_ihtiyac_kesfi]
+    hipotez: false
+    sablon: davranis_kesfi
 
-  - id: K14_carpitma
+  - id: K16_carpitma
     kosul: {carpitma_var: true, yogunluk_degil: [yuksek]}
     strateji: sokratik_sorgulama
     gerekce: Olası bilişsel çarpıtma var ve duygu yönetilebilir düzeyde; düşünceyi birlikte incele.
-    rag: [sokratik_sorgulama, bilissel_yeniden_degerlendirme]
+    rag: [sokratik_sorgulama, bilissel_yeniden_degerlendirme, oz_sefkat]
 
-  - id: K15_duyguyu_anlamak
+  - id: K17_duyguyu_anlamak
     kosul: {amac: [duyguyu_anlamak]}
     strateji: duygu_kesfi
     gerekce: Kullanıcı ne hissettiğini anlamak istiyor; duyguyu adlandırmaya yardım et.
-    rag: [duygu_kesfi]
+    rag: [duygu_kesfi, oz_farkindalik]
 
-  - id: K16_bilgi
+  - id: K18_bilgi
     kosul: {amac: [bilgi_almak]}
     strateji: psikoegitim
     gerekce: Bilgi isteği; kaynaklı, sade ve tanı koymayan bilgi ver.
     rag: [psikoegitim]
 
-  - id: K17_analiz_yok
+  - id: K19_analiz_yok
     kosul: {analiz_yok: true}
     strateji: destekleyici_dinleme
     gerekce: Mesaj analiz edilemedi; en güvenli varsayılan olan destekleyici dinleme.
     rag: []
 
-  - id: K18_varsayilan
+  - id: K20_varsayilan
     kosul: {}
     strateji: destekleyici_dinleme
     gerekce: Özel bir durum yok; dinle, yansıt ve konuşmaya alan bırak.

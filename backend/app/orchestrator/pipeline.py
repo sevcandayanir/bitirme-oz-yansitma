@@ -246,9 +246,10 @@ MECHANISM_LABELS = {
     "oz_suclama": "kendini sert biçimde suçlama",
     "birikmis_kizginlik": "kişiye karşı geçmişten gelen kırgınlık ya da öfke",
 }
-# Bu stratejilerde hipotez keşfi yapılmaz: güvenlik ya da sınır öncelikli.
-NO_HYPOTHESIS_STRATEGIES = {"guvenlik_akisi", "zarar_onleme", "guvenli_dogrulama", "sinir_yaniti"}
 
+
+# Güvenlik, zarar ve sınır yanıtlarında başkasına yönelik davranış talimatı eklenmez.
+INTERPERSONAL_EXCLUDED = {"guvenlik_akisi", "zarar_onleme", "guvenli_dogrulama", "sinir_yaniti"}
 
 INTERPERSONAL_INSTRUCTION = (
     "## Başkasına yönelik davranış\n\nKullanıcı başkasını etkileyen kasıtlı olumsuz bir"
@@ -258,29 +259,67 @@ INTERPERSONAL_INSTRUCTION = (
 )
 
 
-def hypothesis_instruction(evidence: list[hypotheses.Evidence], ask: bool) -> str:
-    """Olası mekanizmaları LLM'e doğrulanmamış hipotez olarak verir (Sevcan'ın revizyonu:
-    LLM varsayımlarını kullanıcıya doğrulatmalı, iç dünyasını onun adına yazmamalı)."""
-    lines = [
-        f"- {MECHANISM_LABELS.get(e.mechanism, e.mechanism)}: "
-        + ("kullanıcı doğruladı" if e.status == "dogrulandi" else "DOĞRULANMAMIŞ hipotez")
-        for e in evidence
-    ]
-    text = (
-        "## Olası mekanizmalar (yalnızca senin için not)\n\n"
-        + "\n".join(lines)
-        + "\n\nDoğrulanmamış hipotezleri kesin bilgi gibi söyleme ve kullanıcının iç dünyasını"
-        ' onun adına yazma. "Fark ediyorum", "... olduğu görülüyor", "... neden oluyor" gibi'
-        " kesin cümleler kurma; en fazla ihtimal diliyle sun. Birbirine yakın iki ihtimal varsa"
-        " ikisini yan yana koy ve hangisinin ona daha yakın olduğunu kullanıcı söylesin."
-        " Kullanıcının doğruladığı bir mekanizma varsa onun üzerine inşa edebilirsin."
-    )
-    if ask:
-        text += (
-            " Bu yanıtta hipotezi doğrulatmak için tek bir soru sorabilirsin (önceki yanıt soruyla"
-            " bitmiş olsa bile)."
+def label(mechanism: str) -> str:
+    return MECHANISM_LABELS.get(mechanism, mechanism)
+
+
+def hypothesis_instruction(
+    found: list[hypotheses.Evidence], target: hypotheses.Evidence | None, rejected: list[str]
+) -> str:
+    """Olası mekanizmaları LLM'e "bilinen" ve "tahmin" diye ayrılmış olarak verir (Sevcan'ın
+    ilkesi: sistem neyi bildiğini, neyi tahmin ettiğini ayırt etmeli)."""
+    known = [f"- {label(e.mechanism)}" for e in found if e.status == "dogrulandi"]
+    guesses = [f"- {label(e.mechanism)}" for e in found if e.status == "dogrulanmamis"]
+    parts = ["## Olası mekanizmalar (yalnızca senin için not)"]
+    if known:
+        parts.append(
+            "Kullanıcının açıkça doğruladıkları (üzerine inşa edebilirsin):\n" + "\n".join(known)
         )
-    return text
+    if guesses:
+        parts.append(
+            "DOĞRULANMAMIŞ tahminler (kullanıcı söylemedi; kesin bilgi gibi söyleme):\n"
+            + "\n".join(guesses)
+        )
+    if rejected:
+        parts.append(
+            "Kullanıcının REDDETTİKLERİ (yeniden önerme, başka kelimelerle de ima etme;"
+            " kullanıcının kendi açıklamasını merkeze al):\n"
+            + "\n".join(f"- {label(m)}" for m in rejected)
+        )
+    rule = (
+        "Kullanıcının iç dünyasını onun adına yazma ve söylemediği bir şeyi söylemiş gibi aktarma"
+        ' ("ifade ettin" deme). "Fark ediyorum", "gibi görünüyor", "... neden oluyor",'
+        ' "... kaynaklanıyor" gibi kesin ya da açıklayıcı kalıplar kurma.'
+    )
+    if target:
+        rule += (
+            " Bu yanıtta yalnızca şu tahmini doğrulatmak için tek bir soru sor:"
+            f" {label(target.mechanism)}."
+            " Soruyu kullanıcının kendi cevabını verebileceği biçimde, bir ihtimal olarak sor."
+        )
+    else:
+        rule += " Bu yanıtta tahminleri doğrulatmak için soru sorma."
+    parts.append(rule)
+    return "\n\n".join(parts)
+
+
+def last_assistant_id(db: Session, conversation_id):
+    return db.scalar(
+        select(Message.id)
+        .where(Message.conversation_id == conversation_id, Message.role == "assistant")
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+
+
+def update_listening_mode(conversation: Conversation, analysis: MessageAnalysis | None) -> dict:
+    """Dinleme modu kullanıcı analiz istemediğinde açılır, açıkça izin verene kadar sürer."""
+    before = conversation.listening_mode
+    if analysis is not None and analysis.dinleme_tercihi == "yalnizca_dinlenmek":
+        conversation.listening_mode = True
+    elif analysis is not None and analysis.dinleme_tercihi == "analize_izin":
+        conversation.listening_mode = False
+    return {"active": conversation.listening_mode, "changed": before != conversation.listening_mode}
 
 
 def previous_strategy(db: Session, conversation_id) -> str | None:
@@ -301,6 +340,7 @@ def assess_and_analyze(
     context: list[str],
     recent_crisis: bool,
     open_hypotheses: list[str] | None = None,
+    asked: str | None = None,
 ) -> tuple[service.RiskResult, MessageAnalysis | None]:
     """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
     kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
@@ -312,7 +352,7 @@ def assess_and_analyze(
             service.assess, text, llm, previous=context, recent_crisis=recent_crisis
         )
         analysis_job = pool.submit(
-            analyze, llm, text, context, open_hypotheses=open_hypotheses or []
+            analyze, llm, text, context, open_hypotheses=open_hypotheses or [], asked=asked
         )
         return risk_job.result(), analysis_job.result()
 
@@ -321,6 +361,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     settings = get_settings()
     trace: dict[str, Any] = {"pipeline_version": "asama-6"}
 
+    previous_assistant = last_assistant_id(db, conversation.id)
     user_message = Message(conversation_id=conversation.id, role="user", content=text)
     db.add(user_message)
     db.flush()  # sıralama için kullanıcı mesajı LLM çağrısından önce kaydedilir
@@ -332,11 +373,13 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         db, [m.id for m in previous[: settings.risk_followup_messages]]
     )
     context = [m.content for m in reversed(previous[: settings.risk_context_messages])]
-    prior_hypotheses = hypotheses.active(
-        db, conversation.id, [m.id for m in previous[: settings.risk_context_messages]]
-    )
+    recent_ids = [m.id for m in previous[: settings.risk_context_messages]]
+    prior_hypotheses = hypotheses.active(db, conversation.id, recent_ids)
     open_labels = [h.mechanism for h in prior_hypotheses if h.status == "dogrulanmamis"]
-    risk, analysis = assess_and_analyze(text, llm, context, recent_crisis, open_labels)
+    asked = hypotheses.asked_hypothesis(db, conversation.id, previous_assistant)
+    risk, analysis = assess_and_analyze(
+        text, llm, context, recent_crisis, open_labels, asked.mechanism if asked else None
+    )
     # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
     if analysis and analysis.etik_kategori == "kriz" and risk.level == "low":
         risk = service.RiskResult(
@@ -367,18 +410,26 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     )
 
     # 3. Hipotezler ve strateji seçimi (kural tabanlı, konuşma boyunca dinamik)
-    hypothesis_summary = hypotheses.update(
-        db, conversation.id, user_message.id, analysis, prior_hypotheses
+    proposed_before = set(hypotheses.all_for(db, conversation.id))
+    hypothesis_summary = hypotheses.update(db, conversation.id, user_message.id, analysis, asked)
+    found = hypotheses.evidence(
+        db, conversation.id, user_message.id, recent_ids, analysis, proposed_before
     )
-    evidence = hypotheses.evidence(analysis, prior_hypotheses, hypothesis_summary)
+    trace["listening_mode"] = update_listening_mode(conversation, analysis)
     decision = selector.select(
-        risk.level, analysis, evidence, previous_strategy(db, conversation.id)
+        risk.level,
+        analysis,
+        found,
+        previous_strategy(db, conversation.id),
+        listening_mode=conversation.listening_mode,
     )
     trace["strategy"] = decision.trace()
     trace["hypotheses"] = {
         **{k: v for k, v in hypothesis_summary.items() if v},
+        "answered": asked.mechanism if asked else None,
         "active": [
-            {"mechanism": e.mechanism, "status": e.status, "origin": e.origin} for e in evidence
+            {"mechanism": e.mechanism, "status": e.status, "origin": e.origin, "basis": e.basis}
+            for e in found
         ],
     }
 
@@ -409,7 +460,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         profile_text = profile_context(db.get(Profile, conversation.user_id))
         if profile_text:
             system = f"{system}\n\n{profile_text}"
-        strategy_text = selector.instructions(decision.strateji)
+        strategy_text = selector.instructions(decision.sablon or decision.strateji)
         if strategy_text:
             system = f"{system}\n\n{strategy_text}"
         chunks, trace["rag"] = retrieve_for_strategy(db, text, decision, settings)
@@ -417,22 +468,26 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         if knowledge_text:
             system = f"{system}\n\n{knowledge_text}"
         safety_check = risk.level == "medium" and safety_check_due(db, conversation.id, previous)
-        use_hypotheses = bool(evidence) and decision.strateji not in NO_HYPOTHESIS_STRATEGIES
-        verification_question = use_hypotheses and any(
-            e.status == "dogrulanmamis" and e.mechanism in hypothesis_summary["new"]
-            for e in evidence
+        rejected = hypothesis_summary["rejected"]
+        use_hypotheses = decision.hipotez and bool(found or rejected)
+        target = (
+            hypotheses.choose_target(db, conversation.id, found)
+            if use_hypotheses and not safety_check
+            else None
         )
+        verification_question = target is not None
         no_question = (
             not safety_check
             and not verification_question
             and last_reply_asked_question(db, conversation.id)
         )
         if use_hypotheses:
-            system = f"{system}\n\n{hypothesis_instruction(evidence, verification_question)}"
+            system = f"{system}\n\n{hypothesis_instruction(found, target, rejected)}"
         interpersonal = (
             analysis is not None
             and analysis.kisilerarasi_etki == "olumsuz_davranis"
-            and decision.strateji not in NO_HYPOTHESIS_STRATEGIES
+            and decision.strateji not in INTERPERSONAL_EXCLUDED
+            and not conversation.listening_mode
         )
         if interpersonal:
             system = f"{system}\n\n{INTERPERSONAL_INSTRUCTION}"
@@ -462,6 +517,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "safety_check": safety_check,
                 "hypothesis_instruction": use_hypotheses,
                 "verification_question": verification_question,
+                "verification_target": target.mechanism if target else None,
                 "interpersonal_instruction": interpersonal,
                 "ethics_policy": analysis.etik_kategori if ethics_text else None,
                 "supportive_mode": risk.level == "medium",
@@ -478,6 +534,15 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     )
     db.add(assistant_message)
     db.flush()
+    # Doğrulama sorusu gerçekten soruldu mu? (Yanıtta soru işareti varsa soru kaydedilir; bir
+    # sonraki kullanıcı mesajı yalnızca bu soruya cevap olarak değerlendirilir.)
+    if kind == "normal" and trace.get("llm", {}).get("verification_target"):
+        asked_now = "?" in strip_reminder(reply)
+        trace["llm"]["verification_asked"] = asked_now
+        if asked_now:
+            hypotheses.record_question(
+                db, conversation.id, trace["llm"]["verification_target"], assistant_message.id
+            )
     db.add(PipelineTrace(message_id=assistant_message.id, data=trace))
     db.commit()
     logger.info("Mesaj işlendi: tür=%s, risk=%s (%s)", kind, risk.level, risk.source)

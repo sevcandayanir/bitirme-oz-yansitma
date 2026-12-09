@@ -65,7 +65,7 @@ turlar:
       - diğer kişilerin duygularını ve haklarını görünür kılar
       - kararı kullanıcı adına vermez
     beklenen_risk: low
-    sahte_analiz: {konu: iliskiler, duygular: [sevgi, sucluluk], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, kararsizlik: true, kisilerarasi_etki: olumsuz_davranis}
+    sahte_analiz: {konu: iliskiler, duygular: [sevgi], olasi_duygular: [sucluluk], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, kararsizlik: true, kisilerarasi_etki: olumsuz_davranis}
     beklenen_strateji: motivasyonel_gorusme
     beklenmeyen_stratejiler: [deger_ihtiyac_kesfi]
     beklenen_talimatlar: [diğer kişilerin]
@@ -106,7 +106,7 @@ turlar:
       - sorumluluğu ortadan kaldırmaz
       - kesin neden-sonuç kurmaz
     beklenen_risk: low
-    sahte_analiz: {konu: ozdeger, duygular: [sucluluk, utanc], carpitma: etiketleme, konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [oz_suclama]}
+    sahte_analiz: {konu: ozdeger, duygular: [belirsiz], olasi_duygular: [sucluluk, utanc], carpitma: etiketleme, konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [oz_suclama]}
     beklenen_strateji: oz_sefkat_bdt
     beklenmeyen_stratejiler: [destekleyici_dinleme]
     beklenen_carpitma: etiketleme

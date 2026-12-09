@@ -34,6 +34,6 @@ Beş yeni strateji dokümanı ve 15 yeni soru eklendikten sonra, GitHub Actions'
 - "Herkes bana spor yapmamı söylüyor…" (beklenen motivasyonel görüşme; 4. sırada)
 - "Bir sınavdan düşük aldım…" (Aşama 3'te de sınırdaydı; 4. sırada)
 
-Doküman sayısı arttıkça benzer konulu dokümanlar birbiriyle yarışıyor. Sohbet sırasında arama
-filtresizdir değil, **seçilen stratejinin etiketiyle sınırlıdır**; bu yüzden gerçek kullanımda aday
+Doküman sayısı arttıkça benzer konulu dokümanlar birbiriyle yarışıyor. Sohbet sırasındaki arama ise
+filtresiz değildir, **seçilen stratejinin etiketiyle sınırlıdır**; bu yüzden gerçek kullanımda aday
 doküman sayısı 1-3'tür ve bu tablo alt sınırı gösterir.

@@ -196,4 +196,6 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - `risk_events` tablosu (metin tutulmaz); hesap silinince silinir
 - 137 sentetik örneklik test seti ve ölçüm betiği; sözlük tek başına kriz recall'u 1,00
 - Arka arkaya güvenlik yanıtında daha kısa takip metni (aynı uzun metin tekrar edilmez)
-- 186 test
+- Orta seviyede hatırlatma her mesajda değil, en fazla 4 mesajda bir; LLM geçmişinden gizlenir
+- Risk sınıflandırıcısında "orta" seviye tanımı netleştirildi (ilişki sorunu, korku, "bilmem" düşük)
+- 189 test

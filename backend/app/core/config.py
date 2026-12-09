@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     # yüksek/kritik riskten sonra seviyenin en az "medium" tutulduğu kullanıcı mesajı sayısı.
     risk_context_messages: int = 3
     risk_followup_messages: int = 3
+    # Orta seviyede destek hatırlatması, son bu kadar asistan mesajında yoksa eklenir.
+    support_reminder_every: int = 3
 
     @field_validator("database_url")
     @classmethod

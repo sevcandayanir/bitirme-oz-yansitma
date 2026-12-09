@@ -55,7 +55,32 @@ def recent_history(db: Session, conversation_id, limit: int) -> list[LLMMessage]
         .order_by(Message.created_at.desc())
         .limit(limit)
     ).all()
-    return [LLMMessage(role=m.role, content=m.content) for m in reversed(rows)]
+    return [LLMMessage(role=m.role, content=strip_reminder(m.content)) for m in reversed(rows)]
+
+
+def support_reminder() -> str:
+    return lexicon.responses()["support_reminder"]
+
+
+def strip_reminder(text: str) -> str:
+    """Destek hatırlatmasını (ve modelin onu taklit eden yarım kopyasını) metinden çıkarır.
+
+    Hatırlatma sistemin eklediği sabit bir metindir; LLM'e geçmiş olarak gösterilirse model
+    onu kendi yanıtına kopyalamaya başlar.
+    """
+    marker = support_reminder()[:40]
+    index = text.find(marker)
+    return text[:index].rstrip() if index != -1 else text
+
+
+def reminder_recently_shown(db: Session, conversation_id, last_n: int) -> bool:
+    contents = db.scalars(
+        select(Message.content)
+        .where(Message.conversation_id == conversation_id, Message.role == "assistant")
+        .order_by(Message.created_at.desc())
+        .limit(last_n)
+    ).all()
+    return any(support_reminder() in c for c in contents)
 
 
 def previous_user_messages(db: Session, conversation_id, before: Message, limit: int):
@@ -141,9 +166,12 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             system = f"{system}\n\n{load_prompt('risk_medium_tr')}"
         try:
             result = llm.generate(system, history)
-            reply, kind = result.text, "normal"
-            if risk.level == "medium":
-                reply = f"{reply}\n\n{lexicon.responses()['support_reminder']}"
+            reply, kind = strip_reminder(result.text), "normal"
+            add_reminder = risk.level == "medium" and not reminder_recently_shown(
+                db, conversation.id, settings.support_reminder_every
+            )
+            if add_reminder:
+                reply = f"{reply}\n\n{support_reminder()}"
             trace["llm"] = {
                 "called": True,
                 "provider": llm.provider,
@@ -151,6 +179,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),
                 "supportive_mode": risk.level == "medium",
+                "support_reminder": add_reminder,
             }
         except LLMError as exc:
             logger.warning("LLM yanıtı alınamadı: %s", exc)

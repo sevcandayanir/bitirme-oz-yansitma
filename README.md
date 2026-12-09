@@ -200,4 +200,6 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Risk sınıflandırıcısında "orta" seviye tanımı netleştirildi (ilişki sorunu, korku, "bilmem" düşük)
 - Duygu ya da kişisel bağ iddiası yasak (romantik sınır)
 - Belirli kişi, plan ya da araç olmadan gruba yönelik ölüm dileği: orta seviye (Sevcan, 2026-12-09)
-- 193 test
+- Sohbet tarzı: her yanıtta soru zorunlu değil, ihtimal diliyle gözlem serbest; modele giden geçmiş 30 mesaj
+- Tanışma ekranı (kayıttan sonra, atlanabilir) ve "Profilim": beklenti, tercih edilen tarz, güvenilen kişi; profil modele eklenir, silinebilir
+- 201 test

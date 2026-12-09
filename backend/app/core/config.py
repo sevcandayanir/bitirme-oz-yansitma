@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     knowledge_base_dir: str = "knowledge_base"
 
     # LLM'e bağlam olarak gönderilecek en fazla geçmiş mesaj sayısı (veri minimizasyonu)
-    chat_history_limit: int = 10
+    chat_history_limit: int = 30
     # Risk sınıflandırıcısına bağlam olarak verilen önceki kullanıcı mesajı sayısı ve
     # yüksek/kritik riskten sonra seviyenin en az "medium" tutulduğu kullanıcı mesajı sayısı.
     risk_context_messages: int = 3

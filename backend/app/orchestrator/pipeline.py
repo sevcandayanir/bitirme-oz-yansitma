@@ -27,10 +27,12 @@ from app.chat.models import Conversation, Message
 from app.core.config import get_settings
 from app.llm.base import LLMClient, LLMError, LLMMessage
 from app.llm.prompt_loader import load_prompt
+from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
 from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
+from app.users.models import Profile
 
 logger = logging.getLogger(__name__)
 
@@ -162,6 +164,9 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)
         system = load_prompt("system_tr")
+        profile_text = profile_context(db.get(Profile, conversation.user_id))
+        if profile_text:
+            system = f"{system}\n\n{profile_text}"
         if risk.level == "medium":
             system = f"{system}\n\n{load_prompt('risk_medium_tr')}"
         try:
@@ -178,6 +183,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "model": result.model,
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),
+                "profile_context": profile_text is not None,
                 "supportive_mode": risk.level == "medium",
                 "support_reminder": add_reminder,
             }

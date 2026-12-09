@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { createConversation, listConversations, listMessages, sendMessage, type Message } from '../api/chat'
 
-type Props = { onLogout: () => void }
+type Props = { onLogout: () => void; onOpenProfile: () => void }
 
-export function ChatScreen({ onLogout }: Props) {
+export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
@@ -74,6 +74,7 @@ export function ChatScreen({ onLogout }: Props) {
         <strong>Öz-Yansıtma Asistanı</strong>
         <div>
           <button onClick={startNew}>Yeni konuşma</button>
+          <button onClick={onOpenProfile}>Profilim</button>
           <button onClick={onLogout}>Çıkış</button>
         </div>
       </header>

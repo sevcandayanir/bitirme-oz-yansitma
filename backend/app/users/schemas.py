@@ -10,6 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 NICKNAME_PATTERN = re.compile(r"^[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-]{3,30}$")
 
 AgeRange = Literal["18-24", "25-34", "35-44", "45-54", "55-64", "65+"]
+# Tanışma ekranındaki seçmeli sorular
+PreferredStyle = Literal["dinleme", "soru", "karisik"]
+TrustedPerson = Literal["evet", "hayir", "emin_degilim"]
 ConsentType = Literal["bilgilendirme", "veri_isleme", "yas_beyani"]
 
 # Kayıt için kabul edilmesi zorunlu metinler.
@@ -72,6 +75,9 @@ class ProfileData(BaseModel):
     life_conditions: str | None = Field(default=None, max_length=2000)
     important_events: str | None = Field(default=None, max_length=2000)
     stated_concerns: str | None = Field(default=None, max_length=2000)
+    goals: str | None = Field(default=None, max_length=2000)
+    preferred_style: PreferredStyle | None = None
+    has_trusted_person: TrustedPerson | None = None
 
     @field_validator(
         "marital_status",
@@ -79,6 +85,7 @@ class ProfileData(BaseModel):
         "life_conditions",
         "important_events",
         "stated_concerns",
+        "goals",
     )
     @classmethod
     def blank_to_none(cls, value: str | None) -> str | None:

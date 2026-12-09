@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     risk_followup_messages: int = 3
     # Orta seviyede destek hatırlatması, son bu kadar asistan mesajında yoksa eklenir.
     support_reminder_every: int = 3
+    # Demo/uzman testi modu: arayüz her yanıtın altında sistemin karar izini gösterir.
+    # Son kullanıcıya kapalıdır; üretimde açılamaz.
+    demo_mode: bool = False
 
     @field_validator("database_url")
     @classmethod
@@ -66,6 +69,8 @@ class Settings(BaseSettings):
         """Üretim ortamında geliştirme anahtarıyla çalışmayı engeller."""
         if self.environment == "production" and self.jwt_secret == DEV_JWT_SECRET:
             raise RuntimeError("Üretim ortamında JWT_SECRET ayarlanmalıdır.")
+        if self.environment == "production" and self.demo_mode:
+            raise RuntimeError("Üretim ortamında DEMO_MODE açılamaz.")
 
 
 @lru_cache

@@ -23,3 +23,35 @@ export const sendMessage = (conversationId: string, content: string) =>
     `/conversations/${conversationId}/messages`,
     { method: 'POST', body: JSON.stringify({ content }) },
   )
+
+// Süreç paneli (yalnızca backend'de DEMO_MODE açıkken)
+export type Trace = {
+  pipeline_version?: string
+  risk?: {
+    level: string
+    source: string
+    signals: string[]
+    lexicon_level: string
+    llm_level: string | null
+    llm_called: boolean
+    llm_error: boolean
+  }
+  llm?: {
+    called: boolean
+    reason?: string
+    safety_text?: string
+    model?: string
+    latency_ms?: number
+    history_messages?: number
+    supportive_mode?: boolean
+    support_reminder?: boolean
+    profile_context?: boolean
+    error?: string
+  }
+}
+
+export const getDemoMode = () =>
+  api<{ demo_mode: boolean }>('/conversations/demo-mode').then((r) => r.demo_mode)
+
+export const getTrace = (conversationId: string, messageId: string) =>
+  api<Trace>(`/conversations/${conversationId}/messages/${messageId}/trace`)

@@ -202,4 +202,5 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Belirli kişi, plan ya da araç olmadan gruba yönelik ölüm dileği: orta seviye (Sevcan, 2026-12-09)
 - Sohbet tarzı: her yanıtta soru zorunlu değil, ihtimal diliyle gözlem serbest; modele giden geçmiş 30 mesaj
 - Tanışma ekranı (kayıttan sonra, atlanabilir) ve "Profilim": beklenti, tercih edilen tarz, güvenilen kişi; profil modele eklenir, silinebilir
-- 201 test
+- Süreç paneli: DEMO_MODE=true iken her yanıtın altında "Sistem ne düşündü?" (risk, katmanlar, sinyaller, bağlam); üretimde açılamaz
+- 207 test

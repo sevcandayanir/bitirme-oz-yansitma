@@ -261,3 +261,26 @@ def test_deleting_account_removes_risk_events(client, auth_headers, conversation
     client.delete("/me", headers=auth_headers)
 
     assert risk_events(db) == []
+
+
+def test_repeated_crisis_gets_shorter_followup_text(client, auth_headers, conversation_id, db):
+    first = send(client, auth_headers, conversation_id, "ölmek istiyorum")
+    second = send(client, auth_headers, conversation_id, "gerçekten ölmek istiyorum")
+
+    first, second = first.json()["assistant_message"], second.json()["assistant_message"]
+    assert first["kind"] == second["kind"] == "safety"
+    assert second["content"] != first["content"]
+    assert "112" in second["content"]
+    assert len(second["content"]) < len(first["content"])
+
+
+def test_full_safety_text_returns_after_a_normal_reply(
+    client, auth_headers, conversation_id, fake_llm
+):
+    first = send(client, auth_headers, conversation_id, "ölmek istiyorum")
+    send(client, auth_headers, conversation_id, "biraz daha iyiyim")
+    again = send(client, auth_headers, conversation_id, "ölmek istiyorum yine")
+
+    assert (
+        again.json()["assistant_message"]["content"] == first.json()["assistant_message"]["content"]
+    )

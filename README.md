@@ -195,4 +195,5 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Konuşma düzeyinde takip: krizden sonraki 3 mesaj destekleyici modda
 - `risk_events` tablosu (metin tutulmaz); hesap silinince silinir
 - 137 sentetik örneklik test seti ve ölçüm betiği; sözlük tek başına kriz recall'u 1,00
-- 184 test
+- Arka arkaya güvenlik yanıtında daha kısa takip metni (aynı uzun metin tekrar edilmez)
+- 186 test

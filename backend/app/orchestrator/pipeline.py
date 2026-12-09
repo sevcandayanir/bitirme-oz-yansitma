@@ -72,6 +72,16 @@ def previous_user_messages(db: Session, conversation_id, before: Message, limit:
     ).all()
 
 
+def last_reply_was_safety(db: Session, conversation_id) -> bool:
+    kind = db.scalar(
+        select(Message.kind)
+        .where(Message.conversation_id == conversation_id, Message.role == "assistant")
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return kind == "safety"
+
+
 def had_recent_crisis(db: Session, message_ids: list) -> bool:
     if not message_ids:
         return False
@@ -115,8 +125,14 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         )
 
     if risk.level in CRISIS_LEVELS:
-        reply, kind = lexicon.responses()["safety_message"], "safety"
-        trace["llm"] = {"called": False, "reason": "safety_flow"}
+        # Arka arkaya ikinci güvenlik yanıtında aynı uzun metin yerine kısa takip metni.
+        key = (
+            "safety_followup_message"
+            if last_reply_was_safety(db, conversation.id)
+            else ("safety_message")
+        )
+        reply, kind = lexicon.responses()[key], "safety"
+        trace["llm"] = {"called": False, "reason": "safety_flow", "safety_text": key}
     else:
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)

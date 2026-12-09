@@ -25,10 +25,19 @@ verisi bulunan kısa bir Markdown dosyasıdır. İçe aktarma: `python -m script
 | `durum` | evet | `taslak` veya `gozden_gecirildi` |
 | `gozden_geciren` | hayır | Gözden geçiren kişinin adı |
 | `surum` | evet | Tam sayı; içerik değişince artırılır |
+| `sablon` | hayır | `1` (varsayılan) veya `2`. Şablon 2'de aşağıdaki bölümler zorunludur |
+| `kunye_dogrulandi` | hayır | Künyeler asıl kaynaktan kontrol edilince `true` yapılır |
+
+## Doküman şablonu 2 (Aşama 6 revizyonu)
+Yeni dokümanlar şu bölümleri içerir (ek bölümler serbesttir):
+- `## Kuramsal tanım`: kavramın literatürdeki tanımı, kendi cümlelerimizle
+- `## Kullanım koşulu`: hangi kullanıcı durumunda ve hangi stratejide kullanılacağı
+- `## Sınırlar`: ne için kullanılmayacağı, güvenlik uyarıları
+- `## Kaynakça`: kısa atıflar (tam künye meta veride). Bu bölüm aramaya girmez.
 
 Strateji adları: `sokratik_sorgulama`, `duygu_kesfi`, `destekleyici_yansitma`, `psikoegitim`,
 `bilissel_yeniden_degerlendirme`, `davranissal_aktivasyon`, `problem_cozme`, `duygusal_dogrulama`,
-`motivasyonel_gorusme`, `deger_ihtiyac_kesfi`, `nefes_gevseme`.
+`motivasyonel_gorusme`, `deger_ihtiyac_kesfi`, `nefes_gevseme`, `oz_sefkat`, `oz_farkindalik`.
 
 Strateji seçici (`app/strategy/rules.yaml`) seçtiği stratejinin `rag` listesindeki etiketlerle
 yalnızca o etiketi taşıyan dokümanlarda arama yapar. Yeni bir strateji eklenirse hem

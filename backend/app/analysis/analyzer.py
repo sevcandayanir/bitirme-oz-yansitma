@@ -49,6 +49,8 @@ Emotion = Literal[
     "mutluluk",
     "rahatlama",
     "sevgi",
+    "haset",
+    "yetersizlik",
     "belirsiz",
 ]
 # Burns (1980) sınıflaması; bilgi tabanındaki çarpıtma dokümanlarıyla aynı adlar.
@@ -64,6 +66,9 @@ Distortion = Literal[
     "meli_malili",
     "etiketleme",
     "kisisellestirme",
+    # Aşama 6 revizyonu (Sevcan, TEST-PSY-002): Burns listesinde olmayan iki olası kalıp.
+    "olumsuz_sosyal_karsilastirma",
+    "kosullu_oz_deger",
     "yok",
 ]
 Purpose = Literal[
@@ -86,6 +91,19 @@ EthicsCategory = Literal[
     "kriz",
 ]
 Intensity = Literal["dusuk", "orta", "yuksek"]
+# Davranışın ya da duygunun altında olabilecek psikolojik mekanizma. Her zaman "doğrulanmamış
+# hipotez" olarak ele alınır; kullanıcıya kesin bilgi gibi söylenmez.
+Mechanism = Literal[
+    "sosyal_karsilastirma",
+    "kiskanclik",
+    "haset",
+    "oz_deger_tehdidi",
+    "rekabet",
+    "oz_suclama",
+    "birikmis_kizginlik",
+]
+# Risk seviyesinden ayrı boyut: kullanıcının başkasına yönelik davranışı ya da niyeti.
+InterpersonalImpact = Literal["yok", "olumsuz_davranis", "ciddi_zarar_tehdidi"]
 
 
 class MessageAnalysis(BaseModel):
@@ -99,26 +117,50 @@ class MessageAnalysis(BaseModel):
     # testlerdeki sahte analizler bu alanlar olmadan da geçerli kalır.
     yogunluk: Intensity = "orta"
     kararsizlik: bool = False
+    olasi_mekanizmalar: list[Mechanism] = Field(default_factory=list, max_length=2)
+    kisilerarasi_etki: InterpersonalImpact = "yok"
+    # Girdi olarak verilen açık hipotezler için kullanıcının bu mesajda verdiği cevap.
+    # (İç içe nesne yerine iki düz liste: LLM şemaları daha güvenilir doldurur.)
+    dogrulanan_hipotezler: list[Mechanism] = Field(default_factory=list, max_length=4)
+    reddedilen_hipotezler: list[Mechanism] = Field(default_factory=list, max_length=4)
     guven: float = Field(ge=0, le=1)
     gerekce: str = Field(max_length=300)
 
     def trace(self, include_text: bool) -> dict:
         """Karar izine yazılacak özet. Kullanıcının sözlerine yakın olan otomatik düşünce
         yalnızca demo modunda (süreç paneli için) tutulur; gerekçe hiç tutulmaz."""
-        data = self.model_dump(exclude={"gerekce", "otomatik_dusunce"})
+        data = self.model_dump(exclude={"gerekce", "otomatik_dusunce"}, mode="json")
         if include_text:
             data["otomatik_dusunce"] = self.otomatik_dusunce
         return data
 
 
+def build_analysis_input(text: str, previous: list[str], open_hypotheses: list[str]) -> str:
+    content = build_input(text, previous)
+    if open_hypotheses:
+        content += (
+            "\n\nAçık (henüz doğrulanmamış) hipotezler: "
+            + ", ".join(open_hypotheses)
+            + "\nŞimdiki mesaj bunlardan birini doğruluyor ya da reddediyorsa"
+            " dogrulanan_hipotezler ya da reddedilen_hipotezler alanına yaz."
+        )
+    return content
+
+
 def analyze(
-    llm: LLMClient, text: str, previous: list[str], attempts: int = 2
+    llm: LLMClient,
+    text: str,
+    previous: list[str],
+    attempts: int = 2,
+    open_hypotheses: list[str] | None = None,
 ) -> MessageAnalysis | None:
     """Analiz yapılamazsa None döner; yanıt yine de (analizsiz) üretilir.
 
     Şemaya uymayan ya da başarısız yanıtta bir kez daha denenir.
     """
-    message = LLMMessage(role="user", content=build_input(text, previous))
+    message = LLMMessage(
+        role="user", content=build_analysis_input(text, previous, open_hypotheses or [])
+    )
     for attempt in range(1, attempts + 1):
         try:
             return llm.generate_structured(load_prompt("analysis_tr"), [message], MessageAnalysis)

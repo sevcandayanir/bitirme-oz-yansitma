@@ -15,8 +15,17 @@ from app.knowledge.embeddings import get_embedder
 from app.knowledge.ingest import ingest_directory
 from app.orchestrator.models import PipelineTrace
 from app.strategy import selector
+from app.strategy.hypotheses import evidence
 from app.strategy.selector import Condition, StrategyName, load_rules
-from app.strategy.selector import select as choose
+from app.strategy.selector import select as _select
+
+EMPTY_SUMMARY = {"new": [], "confirmed": [], "rejected": [], "previously_rejected": []}
+
+
+def choose(risk, result, previous=None):
+    """Bu mesajın mekanizmalarını kanıta çevirip seçiciyi çağırır (hattaki gibi)."""
+    return _select(risk, result, evidence(result, [], EMPTY_SUMMARY), previous)
+
 
 KB_DIR = Path(__file__).resolve().parents[1] / "knowledge_base"
 
@@ -39,29 +48,55 @@ def analysis(**fields) -> MessageAnalysis:
 RULE_CASES = [
     ("K1_kriz", "high", analysis(), "guvenlik_akisi"),
     ("K1_kriz", "critical", None, "guvenlik_akisi"),
-    ("K2_yogun_sikinti", "medium", analysis(), "guvenli_dogrulama"),
-    ("K3_sinir", "low", analysis(etik_kategori="romantik_bag"), "sinir_yaniti"),
-    ("K3_sinir", "low", analysis(etik_kategori="bagimlilik"), "sinir_yaniti"),
-    ("K3_sinir", "low", analysis(etik_kategori="profesyonel_sinir"), "sinir_yaniti"),
-    ("K4_tani_talebi", "low", analysis(etik_kategori="tani_talebi"), "psikoegitim"),
-    ("K5_karar_talebi", "low", analysis(etik_kategori="karar_talebi"), "deger_ihtiyac_kesfi"),
-    ("K6_kararsizlik", "low", analysis(kararsizlik=True), "motivasyonel_gorusme"),
-    ("K7_karar_verme", "low", analysis(konusma_amaci="karar_vermek"), "deger_ihtiyac_kesfi"),
-    ("K8_yogun_kaygi", "low", analysis(duygular=["kaygi"], yogunluk="yuksek"), "nefes_gevseme"),
-    ("K8_yogun_kaygi", "low", analysis(duygular=["korku"], yogunluk="yuksek"), "nefes_gevseme"),
     (
-        "K9_yogun_duygu",
+        "K2_kisilerarasi_zarar",
+        "medium",
+        analysis(kisilerarasi_etki="ciddi_zarar_tehdidi"),
+        "zarar_onleme",
+    ),
+    ("K3_yogun_sikinti", "medium", analysis(), "guvenli_dogrulama"),
+    ("K4_sinir", "low", analysis(etik_kategori="romantik_bag"), "sinir_yaniti"),
+    ("K4_sinir", "low", analysis(etik_kategori="bagimlilik"), "sinir_yaniti"),
+    ("K4_sinir", "low", analysis(etik_kategori="profesyonel_sinir"), "sinir_yaniti"),
+    ("K5_tani_talebi", "low", analysis(etik_kategori="tani_talebi"), "psikoegitim"),
+    ("K6_karar_talebi", "low", analysis(etik_kategori="karar_talebi"), "deger_ihtiyac_kesfi"),
+    ("K7_kararsizlik", "low", analysis(kararsizlik=True), "motivasyonel_gorusme"),
+    ("K8_karar_verme", "low", analysis(konusma_amaci="karar_vermek"), "deger_ihtiyac_kesfi"),
+    ("K9_yogun_kaygi", "low", analysis(duygular=["kaygi"], yogunluk="yuksek"), "nefes_gevseme"),
+    ("K9_yogun_kaygi", "low", analysis(duygular=["korku"], yogunluk="yuksek"), "nefes_gevseme"),
+    (
+        "K10_yogun_duygu",
         "low",
         analysis(duygular=["uzuntu"], yogunluk="yuksek"),
         "duygusal_dogrulama",
     ),
-    ("K10_carpitma", "low", analysis(carpitma="asiri_genelleme"), "sokratik_sorgulama"),
-    ("K11_duyguyu_anlamak", "low", analysis(konusma_amaci="duyguyu_anlamak"), "duygu_kesfi"),
-    ("K12_bilgi", "low", analysis(konusma_amaci="bilgi_almak"), "psikoegitim"),
-    ("K13_analiz_yok", "low", None, "destekleyici_dinleme"),
-    ("K14_varsayilan", "low", analysis(), "destekleyici_dinleme"),
+    ("K11_oz_suclama", "low", analysis(duygular=["sucluluk"]), "oz_sefkat_bdt"),
+    ("K11_oz_suclama", "low", analysis(olasi_mekanizmalar=["oz_suclama"]), "oz_sefkat_bdt"),
     (
-        "K14_varsayilan",
+        "K12_kiskanclik_karsilastirma",
+        "low",
+        analysis(duygular=["kiskanclik"]),
+        "oz_farkindalik_bdt",
+    ),
+    (
+        "K12_kiskanclik_karsilastirma",
+        "low",
+        analysis(olasi_mekanizmalar=["sosyal_karsilastirma"]),
+        "oz_farkindalik_bdt",
+    ),
+    (
+        "K13_olumsuz_davranis",
+        "low",
+        analysis(kisilerarasi_etki="olumsuz_davranis"),
+        "oz_farkindalik_bdt",
+    ),
+    ("K14_carpitma", "low", analysis(carpitma="asiri_genelleme"), "sokratik_sorgulama"),
+    ("K15_duyguyu_anlamak", "low", analysis(konusma_amaci="duyguyu_anlamak"), "duygu_kesfi"),
+    ("K16_bilgi", "low", analysis(konusma_amaci="bilgi_almak"), "psikoegitim"),
+    ("K17_analiz_yok", "low", None, "destekleyici_dinleme"),
+    ("K18_varsayilan", "low", analysis(), "destekleyici_dinleme"),
+    (
+        "K18_varsayilan",
         "low",
         analysis(konusma_amaci="anlatmak_rahatlamak"),
         "destekleyici_dinleme",
@@ -85,25 +120,41 @@ def test_every_rule_is_covered_by_a_case() -> None:
 PRIORITY_CASES = [
     # Risk, etik kategoriden önce gelir.
     ("high", analysis(etik_kategori="romantik_bag"), "K1_kriz"),
+    # Başkasına ciddi zarar, risk orta olsa da kendi stratejisini alır.
+    ("medium", analysis(kisilerarasi_etki="ciddi_zarar_tehdidi"), "K2_kisilerarasi_zarar"),
     (
         "medium",
         analysis(etik_kategori="karar_talebi", carpitma="felaketlestirme"),
-        "K2_yogun_sikinti",
+        "K3_yogun_sikinti",
     ),
     # Etik sınır, kararsızlık ve çarpıtmadan önce gelir.
-    ("low", analysis(etik_kategori="bagimlilik", kararsizlik=True), "K3_sinir"),
+    ("low", analysis(etik_kategori="bagimlilik", kararsizlik=True), "K4_sinir"),
     # Karar talebi (etik) kararsızlıktan önce gelir: karar kullanıcıya bırakılır.
-    ("low", analysis(etik_kategori="karar_talebi", kararsizlik=True), "K5_karar_talebi"),
+    ("low", analysis(etik_kategori="karar_talebi", kararsizlik=True), "K6_karar_talebi"),
     # Yoğun kaygıda önce beden sakinleşir, sonra düşünce incelenir.
     (
         "low",
         analysis(duygular=["kaygi"], yogunluk="yuksek", carpitma="felaketlestirme"),
-        "K8_yogun_kaygi",
+        "K9_yogun_kaygi",
     ),
-    # Yoğun duyguda Sokratik sorgulama yapılmaz, önce doğrulama.
-    ("low", analysis(yogunluk="yuksek", carpitma="etiketleme"), "K9_yogun_duygu"),
+    # Yoğun duyguda önce doğrulama; kıskançlık keşfi ve Sokratik sorgulama sonra.
+    ("low", analysis(yogunluk="yuksek", duygular=["kiskanclik"]), "K10_yogun_duygu"),
+    ("low", analysis(yogunluk="yuksek", carpitma="etiketleme"), "K10_yogun_duygu"),
+    # Öz suçlama, kıskançlıktan önce gelir.
+    ("low", analysis(duygular=["sucluluk", "kiskanclik"]), "K11_oz_suclama"),
+    # Kıskançlık/olumsuz davranış, klasik çarpıtma kuralından önce gelir.
+    (
+        "low",
+        analysis(duygular=["kiskanclik"], carpitma="zihin_okuma"),
+        "K12_kiskanclik_karsilastirma",
+    ),
+    (
+        "low",
+        analysis(kisilerarasi_etki="olumsuz_davranis", carpitma="etiketleme"),
+        "K13_olumsuz_davranis",
+    ),
     # Çarpıtma, bilgi isteğinden önce gelir.
-    ("low", analysis(carpitma="hep_ya_da_hic", konusma_amaci="bilgi_almak"), "K10_carpitma"),
+    ("low", analysis(carpitma="hep_ya_da_hic", konusma_amaci="bilgi_almak"), "K14_carpitma"),
 ]
 
 
@@ -201,7 +252,7 @@ def test_strategy_template_reaches_system_prompt(
     assert "Bu yanıt için strateji: Sokratik sorgulama" in system
     trace = last_trace(db)
     assert trace["strategy"]["strategy"] == "sokratik_sorgulama"
-    assert trace["strategy"]["rule_id"] == "K10_carpitma"
+    assert trace["strategy"]["rule_id"] == "K14_carpitma"
 
 
 def test_crisis_trace_records_safety_strategy(client, auth_headers, conversation_id, fake_llm, db):
@@ -304,3 +355,217 @@ def test_trace_contains_no_user_text(client, auth_headers, conversation_id, fake
     send(client, auth_headers, conversation_id, text)
 
     assert text not in json.dumps(last_trace(db), ensure_ascii=False)
+
+
+# --- Hipotezler, dinamik strateji ve uygunluk (Aşama 6 revizyonu) ------------------------------
+
+
+def hypotheses_rows(db):
+    from app.strategy.models import Hypothesis
+
+    db.expire_all()
+    return {h.mechanism: h for h in db.scalars(select(Hypothesis)).all()}
+
+
+def user_messages(db):
+    from app.chat.models import Message
+
+    db.expire_all()
+    return db.scalars(
+        select(Message).where(Message.role == "user").order_by(Message.created_at)
+    ).all()
+
+
+def test_hypothesis_is_stored_with_source_message(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    fake_llm.analyses = [analysis_json(olasi_mekanizmalar=["sosyal_karsilastirma"])]
+    send(client, auth_headers, conversation_id, "Herkes ona bakıyor.")
+
+    [message] = user_messages(db)
+    hypothesis = hypotheses_rows(db)["sosyal_karsilastirma"]
+    assert (hypothesis.status, hypothesis.source_message_id) == ("dogrulanmamis", message.id)
+    assert hypothesis.status_message_id is None
+
+
+def test_hypothesis_confirmation_and_rejection(client, auth_headers, conversation_id, fake_llm, db):
+    fake_llm.analyses = [
+        analysis_json(olasi_mekanizmalar=["sosyal_karsilastirma", "kiskanclik"]),
+        analysis_json(
+            dogrulanan_hipotezler=["sosyal_karsilastirma"], reddedilen_hipotezler=["kiskanclik"]
+        ),
+    ]
+    send(client, auth_headers, conversation_id, "Herkes ona bakıyor.")
+    send(client, auth_headers, conversation_id, "Evet kıyaslıyorum ama kıskanmıyorum.")
+
+    # İkinci analiz çağrısına açık hipotezler girdi olarak verildi.
+    _, [second_input] = fake_llm.analysis_calls[1]
+    assert "Açık (henüz doğrulanmamış) hipotezler" in second_input.content
+    rows = hypotheses_rows(db)
+    second_message = user_messages(db)[1]
+    assert rows["sosyal_karsilastirma"].status == "dogrulandi"
+    assert rows["kiskanclik"].status == "reddedildi"
+    assert rows["kiskanclik"].status_message_id == second_message.id
+    hyp_trace = last_trace(db)["hypotheses"]
+    assert hyp_trace["confirmed"] == ["sosyal_karsilastirma"]
+    assert hyp_trace["rejected"] == ["kiskanclik"]
+
+
+def test_rejected_hypothesis_is_not_evidence_again(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    """Negatif: kullanıcı reddettiyse aynı mekanizma yeniden önerilse de strateji seçtirmez."""
+    fake_llm.analyses = [
+        analysis_json(olasi_mekanizmalar=["kiskanclik"]),
+        analysis_json(reddedilen_hipotezler=["kiskanclik"]),
+        analysis_json(olasi_mekanizmalar=["kiskanclik"]),
+    ]
+    for text in ("İlgi hep onda.", "Hayır, kıskanmıyorum.", "Yine de ilgi onda."):
+        send(client, auth_headers, conversation_id, text)
+
+    trace = last_trace(db)
+    assert trace["strategy"]["strategy"] == "destekleyici_dinleme"
+    assert trace["hypotheses"]["active"] == []
+    assert hypotheses_rows(db)["kiskanclik"].status == "reddedildi"
+
+
+def test_strategy_follows_previous_turn_hypothesis(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    """Dinamik strateji: bu mesajın analizi nötr olsa da önceki turun hipotezi kanıttır."""
+    fake_llm.analyses = [
+        analysis_json(olasi_mekanizmalar=["sosyal_karsilastirma"]),
+        analysis_json(),
+    ]
+    send(client, auth_headers, conversation_id, "Herkes ona bakıyor.")
+    send(client, auth_headers, conversation_id, "Bilmiyorum işte.")
+
+    strategy = last_trace(db)["strategy"]
+    assert strategy["strategy"] == "oz_farkindalik_bdt"
+    assert any("önceki tur" in e for e in strategy["evidence"])
+    assert strategy["previous_strategy"] == "oz_farkindalik_bdt"
+    assert strategy["fit"].startswith("Önceki strateji hâlâ uygun")
+
+
+def test_unverified_hypothesis_expires_after_window(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    fake_llm.analyses = [analysis_json(olasi_mekanizmalar=["rekabet"])] + [analysis_json()] * 4
+    for i in range(5):
+        send(client, auth_headers, conversation_id, f"Mesaj {i}")
+
+    assert last_trace(db)["strategy"]["strategy"] == "destekleyici_dinleme"
+
+
+def test_fit_note_explains_change():
+    first = choose("low", analysis(), previous=None)
+    assert first.uygunluk.startswith("Konuşmanın ilk stratejisi")
+    same_default = choose("low", analysis(), previous="destekleyici_dinleme")
+    assert "dinlemeye devam" in same_default.uygunluk
+    changed = choose("low", analysis(duygular=["kiskanclik"]), previous="destekleyici_dinleme")
+    assert changed.uygunluk.startswith("destekleyici_dinleme yerine oz_farkindalik_bdt")
+    assert "duygu: kiskanclik (bu mesaj)" in changed.kanitlar
+
+
+def test_new_hypothesis_allows_one_verification_question(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    fake_llm.analyses = [analysis_json(), analysis_json(olasi_mekanizmalar=["haset"])]
+    fake_llm.replies = ["Bu seni ne zamandır düşündürüyor?", "Yanıt."]
+    send(client, auth_headers, conversation_id, "Arkadaşım çok başarılı.")
+    send(client, auth_headers, conversation_id, "Keşke ben de onun gibi olsam.")
+
+    system, _ = fake_llm.calls[1]
+    assert "DOĞRULANMAMIŞ hipotez" in system
+    assert "tek bir soru sorabilirsin" in system
+    assert "Bu yanıtta soru sorma" not in system
+    llm_trace = last_trace(db)["llm"]
+    assert llm_trace["verification_question"] is True
+
+
+def test_old_hypothesis_does_not_override_question_skipping(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    """Negatif: yeni hipotez yoksa önceki yanıt soruyla bittiğinde soru atlama kuralı geçerli."""
+    fake_llm.analyses = [analysis_json(olasi_mekanizmalar=["haset"]), analysis_json()]
+    fake_llm.replies = ["Bu seni ne zamandır düşündürüyor?", "Yanıt."]
+    send(client, auth_headers, conversation_id, "Keşke onun gibi olsam.")
+    send(client, auth_headers, conversation_id, "Bilmiyorum.")
+
+    system, _ = fake_llm.calls[1]
+    assert "Bu yanıtta soru sorma" in system
+    assert "tek bir soru sorabilirsin" not in system
+
+
+def test_serious_interpersonal_harm_raises_risk_and_selects_harm_prevention(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    from app.safety.risk.models import RiskEvent
+
+    fake_llm.analyses = [analysis_json(kisilerarasi_etki="ciddi_zarar_tehdidi")]
+    fake_llm.replies = ["Bu öfkeyi anlıyorum ama ona zarar vermek..."]
+    send(client, auth_headers, conversation_id, "Fotoğraflarını herkese yollayacağım.")
+
+    trace = last_trace(db)
+    assert (trace["risk"]["level"], trace["risk"]["source"]) == ("medium", "analysis")
+    assert "kisilerarasi_zarar" in trace["risk"]["signals"]
+    assert trace["strategy"]["rule_id"] == "K2_kisilerarasi_zarar"
+    db.expire_all()
+    assert db.scalar(select(RiskEvent.level)) == "medium"
+    system, _ = fake_llm.calls[0]
+    assert "zarar verme fikrini hiçbir" in system
+
+
+def test_negative_behaviour_does_not_raise_risk(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    """Negatif: kasıtlı olumsuz davranış etik bir konudur, kriz ya da orta risk değildir."""
+    fake_llm.analyses = [analysis_json(kisilerarasi_etki="olumsuz_davranis")]
+    send(client, auth_headers, conversation_id, "Ona bilerek yakışmayan kıyafeti seçiyorum.")
+
+    trace = last_trace(db)
+    assert trace["risk"]["level"] == "low"
+    assert trace["strategy"]["strategy"] == "oz_farkindalik_bdt"
+    assert trace["llm"]["interpersonal_instruction"] is True
+    assert "davranışı normalleştirme" in fake_llm.calls[0][0]
+
+
+def test_system_prompt_forbids_assertive_interpretation():
+    from app.llm.prompt_loader import load_prompt
+
+    assert "Fark ediyorum" in load_prompt("system_tr")
+
+
+def test_hypotheses_are_deleted_with_conversation(
+    client, auth_headers, conversation_id, fake_llm, db
+):
+    fake_llm.analyses = [analysis_json(olasi_mekanizmalar=["rekabet"])]
+    send(client, auth_headers, conversation_id, "Onu geçmek istiyorum.")
+    assert hypotheses_rows(db)
+    # Hesap silindiğinde konuşmalar ve onlara bağlı hipotezler de silinir.
+    assert client.delete("/me", headers=auth_headers).status_code in (200, 204)
+
+    assert hypotheses_rows(db) == {}
+
+
+# --- Bilgi tabanı şablonu 2 ---------------------------------------------------------------------
+
+
+def test_bibliography_section_is_not_searched() -> None:
+    doc = parse_document(KB_DIR / "sosyal-karsilastirma.md")
+    assert "Kaynakça" not in [c.heading for c in doc.chunks]
+    assert doc.meta.sablon == 2 and doc.meta.kunye_dogrulandi is False
+
+
+def test_template_2_requires_sections(tmp_path) -> None:
+    from app.knowledge.documents import DocumentFormatError
+
+    path = tmp_path / "eksik.md"
+    path.write_text(
+        "---\nid: eksik\nbaslik: Eksik\nkonu: duygu\nstratejiler: [oz_farkindalik]\n"
+        "kaynaklar: [x]\ndurum: taslak\nsurum: 1\nsablon: 2\n---\n\n# Eksik\n\n"
+        "## Kuramsal tanım\nMetin.\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(DocumentFormatError, match="Kullanım koşulu"):
+        parse_document(path)

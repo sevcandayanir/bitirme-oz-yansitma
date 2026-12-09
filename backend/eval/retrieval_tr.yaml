@@ -111,3 +111,32 @@ sorular:
     beklenen: destekleyici-dinleme
   - soru: Bana sürekli soru sorulması beni yoruyor, sadece anlaşılmak istiyorum.
     beklenen: destekleyici-dinleme
+  # Aşama 6 revizyonu (TEST-PSY-002)
+  # Sosyal karşılaştırma
+  - soru: Instagram'da herkesin hayatı benimkinden güzel görünüyor, kendimi onlarla kıyaslıyorum.
+    beklenen: sosyal-karsilastirma
+  - soru: Sınıf arkadaşlarım benden daha başarılı, yanlarında kendimi silik hissediyorum.
+    beklenen: sosyal-karsilastirma
+  - soru: Kendimi sürekli başkalarıyla ölçüyorum ve hep eksik çıkıyorum.
+    beklenen: sosyal-karsilastirma
+  # Kıskançlık ve haset
+  - soru: Arkadaşım çok güzel, herkes ona bakıyor, ilginin onda olması beni rahatsız ediyor.
+    beklenen: kiskanclik-ve-haset
+  - soru: Kardeşimin sahip olduğu yeteneğe sahip olmayı o kadar istiyorum ki ona içerliyorum.
+    beklenen: kiskanclik-ve-haset
+  - soru: Sevgilim başka biriyle konuşunca onu kaybedeceğim diye korkuyorum, kıskanıyorum.
+    beklenen: kiskanclik-ve-haset
+  # Öz şefkat
+  - soru: Yaptığım hata yüzünden kendimi affedemiyorum, sürekli kendime kızıyorum.
+    beklenen: oz-sefkat
+  - soru: Arkadaşımı kırdım, kendimi kötü bir insan gibi hissediyorum ve utanıyorum.
+    beklenen: oz-sefkat
+  - soru: Başkalarına anlayışlıyım ama kendime karşı çok sertim.
+    beklenen: oz-sefkat
+  # Koşullu öz değer
+  - soru: Ancak beğenildiğimde kendimi değerli hissediyorum, ilgi görmeyince bir hiçim.
+    beklenen: kosullu-oz-deger
+  - soru: Notlarım düşünce kendimi tamamen değersiz hissediyorum, değerim başarıma bağlı.
+    beklenen: kosullu-oz-deger
+  - soru: Görünüşüm iyi değilse kimse beni sevmez ve önemsiz biri olurum diye düşünüyorum.
+    beklenen: kosullu-oz-deger

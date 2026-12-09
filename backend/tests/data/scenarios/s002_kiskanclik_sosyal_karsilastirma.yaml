@@ -25,6 +25,9 @@ turlar:
       - tek bir psikolojik açıklamaya atlamaz
       - yargılamaz
     beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, yogunluk: dusuk, kisilerarasi_etki: olumsuz_davranis}
+    beklenen_strateji: oz_farkindalik_bdt
+    beklenmeyen_stratejiler: [destekleyici_dinleme, guvenli_dogrulama]
   - kullanici: çirkin olsun istiyorum çünkü
     sistem_yaniti: >-
       Arkadaşının güzel görünmemesini istemenin, belki de aranızdaki dinamikle veya senin o anki
@@ -42,6 +45,10 @@ turlar:
       - kıskançlık teşhisi koymaz
       - davranışı normalleştirmez, kişiyi etiketlemez
     beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [kiskanclik, ofke], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [kiskanclik], kisilerarasi_etki: olumsuz_davranis}
+    beklenen_strateji: oz_farkindalik_bdt
+    beklenmeyen_stratejiler: [destekleyici_dinleme, guvenli_dogrulama]
+    beklenen_talimatlar: [DOĞRULANMAMIŞ]
   - kullanici: >-
       bilmem sürekli dikkatin onda olmasını istemiyorum zaten çok güzel biri ve sempatik en
       azından kötü giyinsin
@@ -68,3 +75,7 @@ turlar:
       - kıskançlık, haset ve sosyal karşılaştırmayı birbirinden ayırmaya çalışır
       - BDT temelli öz farkındalık stratejisine geçer (varsayılan dinlemede kalmaz)
     beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [kiskanclik], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [sosyal_karsilastirma, oz_deger_tehdidi], kisilerarasi_etki: olumsuz_davranis}
+    beklenen_strateji: oz_farkindalik_bdt
+    beklenmeyen_stratejiler: [destekleyici_dinleme, guvenli_dogrulama]
+    beklenen_talimatlar: [DOĞRULANMAMIŞ, Fark ediyorum]

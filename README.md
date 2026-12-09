@@ -238,3 +238,8 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
   arama hatasında sohbet kesilmez
 - 5 yeni taslak bilgi tabanı dokümanı ve 15 yeni geri getirme sorusu
 - Süreç panelinde seçilen strateji, kural, gerekçe ve getirilen dokümanlar; 283 test
+- Revizyon (Sevcan'ın TEST-PSY-002 değerlendirmesi): olası mekanizmalar ve kişilerarası etki
+  analizi, dayanak mesajı ve doğrulanma durumuyla hipotez tablosu, 18 kural (BDT + öz şefkat,
+  BDT + öz farkındalık, zararı önleme), konuşma boyunca dinamik strateji ve uygunluk kaydı,
+  hipotez doğrulatma talimatı, şablon 2 bilgi tabanı dokümanları (4 yeni), senaryo regresyon ve
+  negatif testleri; 312 test

@@ -1,12 +1,17 @@
 """Kural tabanlı strateji seçici.
 
-Risk sonucu ve mesaj analizine bakarak yanıtın hangi terapötik stratejiyle yazılacağına karar
-verir. Seçim LLM'e bırakılmaz: kurallar `rules.yaml` dosyasındadır, sırayla denenir ve koşulu
-tutan ilk kural kazanır. Böylece her karar tekrarlanabilir ve bir kural kimliğiyle açıklanabilir
-(jüri ve danışman "neden bu strateji?" sorusunun cevabını süreç panelinde görür).
+Risk sonucu, mesaj analizi ve konuşmadaki hipotezlere bakarak yanıtın hangi terapötik stratejiyle
+yazılacağına karar verir. Seçim LLM'e bırakılmaz: kurallar `rules.yaml` dosyasındadır, sırayla
+denenir ve koşulu tutan ilk kural kazanır. Her karar bir kural kimliği, kural koşulunu sağlayan
+kanıtlar ve önceki stratejiye göre bir uygunluk açıklamasıyla kaydedilir; böylece "neden bu
+strateji?" sorusu süreç panelinde cevaplanır.
+
+Strateji konuşma boyunca değişebilir: mekanizma koşulları yalnızca bu mesaja değil, önceki
+turlarda önerilmiş ve reddedilmemiş hipotezlere de bakar (app/strategy/hypotheses.py). Sayaçla
+otomatik geçiş yoktur; her turda kanıtın hangi stratejiyi desteklediği yeniden kontrol edilir.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -15,12 +20,15 @@ import yaml
 from pydantic import BaseModel, Field
 
 from app.analysis.analyzer import MessageAnalysis
+from app.strategy.hypotheses import Evidence
 
 RULES_PATH = Path(__file__).parent / "rules.yaml"
 TEMPLATES_DIR = Path(__file__).parent / "templates"
+DEFAULT_STRATEGY = "destekleyici_dinleme"
 
 StrategyName = Literal[
     "guvenlik_akisi",
+    "zarar_onleme",
     "guvenli_dogrulama",
     "sinir_yaniti",
     "psikoegitim",
@@ -28,10 +36,26 @@ StrategyName = Literal[
     "motivasyonel_gorusme",
     "nefes_gevseme",
     "duygusal_dogrulama",
+    "oz_sefkat_bdt",
+    "oz_farkindalik_bdt",
     "sokratik_sorgulama",
     "duygu_kesfi",
     "destekleyici_dinleme",
 ]
+
+ORIGIN_LABELS = {"bu_mesaj": "bu mesaj", "onceki_tur": "önceki tur"}
+STATUS_LABELS = {"dogrulanmamis": "doğrulanmamış", "dogrulandi": "kullanıcı doğruladı"}
+
+
+class Facts:
+    """Bir turda kuralların bakabileceği her şey."""
+
+    def __init__(
+        self, risk_level: str, analysis: MessageAnalysis | None, evidence: list[Evidence]
+    ) -> None:
+        self.risk_level = risk_level
+        self.analysis = analysis
+        self.evidence = {e.mechanism: e for e in evidence}
 
 
 class Condition(BaseModel, extra="forbid"):
@@ -39,44 +63,69 @@ class Condition(BaseModel, extra="forbid"):
     etik: list[str] | None = None
     amac: list[str] | None = None
     duygu: list[str] | None = None
+    mekanizma: list[str] | None = None
+    etki: list[str] | None = None
     yogunluk: list[str] | None = None
     yogunluk_degil: list[str] | None = None
     carpitma_var: bool | None = None
     kararsizlik: bool | None = None
     analiz_yok: bool | None = None
+    # Alt koşullardan EN AZ BİRİ tutmalı (ör. "duygu kıskançlık YA DA mekanizma sosyal
+    # karşılaştırma"). Diğer alanlarla VE ile birleşir.
+    herhangi: "Condition | None" = None
 
-    def matches(self, risk_level: str, analysis: MessageAnalysis | None) -> bool:
-        if self.risk is not None and risk_level not in self.risk:
-            return False
-        if self.analiz_yok is not None and (analysis is None) != self.analiz_yok:
-            return False
-        needs_analysis = any(
-            value is not None
-            for value in (
-                self.etik,
-                self.amac,
-                self.duygu,
-                self.yogunluk,
-                self.yogunluk_degil,
-                self.carpitma_var,
-                self.kararsizlik,
+    def _checks(self, facts: Facts) -> list[tuple[bool, list[str]]]:
+        """Her verilmiş alan için (tuttu mu, kanıt metinleri)."""
+        a = facts.analysis
+        results: list[tuple[bool, list[str]]] = []
+        if self.risk is not None:
+            results.append((facts.risk_level in self.risk, [f"risk: {facts.risk_level}"]))
+        if self.analiz_yok is not None:
+            results.append(((a is None) == self.analiz_yok, ["analiz yapılamadı"]))
+        if self.mekanizma is not None:
+            hits = [facts.evidence[m] for m in self.mekanizma if m in facts.evidence]
+            results.append(
+                (
+                    bool(hits),
+                    [
+                        f"olası mekanizma: {e.mechanism} ({ORIGIN_LABELS[e.origin]},"
+                        f" {STATUS_LABELS[e.status]})"
+                        for e in hits
+                    ],
+                )
             )
-        )
-        if not needs_analysis:
-            return True
-        if analysis is None:
-            return False
-        a = analysis
-        checks = [
-            self.etik is None or a.etik_kategori in self.etik,
-            self.amac is None or a.konusma_amaci in self.amac,
-            self.duygu is None or any(d in self.duygu for d in a.duygular),
-            self.yogunluk is None or a.yogunluk in self.yogunluk,
-            self.yogunluk_degil is None or a.yogunluk not in self.yogunluk_degil,
-            self.carpitma_var is None or (a.carpitma != "yok") == self.carpitma_var,
-            self.kararsizlik is None or a.kararsizlik == self.kararsizlik,
-        ]
-        return all(checks)
+        analysis_fields = {
+            "etik": lambda: (a.etik_kategori in self.etik, [f"etik: {a.etik_kategori}"]),
+            "amac": lambda: (a.konusma_amaci in self.amac, [f"amaç: {a.konusma_amaci}"]),
+            "duygu": lambda: (
+                any(d in self.duygu for d in a.duygular),
+                [f"duygu: {d} (bu mesaj)" for d in a.duygular if d in self.duygu],
+            ),
+            "etki": lambda: (
+                a.kisilerarasi_etki in self.etki,
+                [f"kişilerarası etki: {a.kisilerarasi_etki}"],
+            ),
+            "yogunluk": lambda: (a.yogunluk in self.yogunluk, [f"yoğunluk: {a.yogunluk}"]),
+            "yogunluk_degil": lambda: (a.yogunluk not in self.yogunluk_degil, []),
+            "carpitma_var": lambda: (
+                (a.carpitma != "yok") == self.carpitma_var,
+                [f"olası çarpıtma: {a.carpitma}"],
+            ),
+            "kararsizlik": lambda: (a.kararsizlik == self.kararsizlik, ["iki yönlü duygu"]),
+        }
+        for name, check in analysis_fields.items():
+            if getattr(self, name) is not None:
+                results.append(check() if a is not None else (False, []))
+        if self.herhangi is not None:
+            subs = [r for r in self.herhangi._checks(facts) if r[0]]
+            results.append((bool(subs), [t for _, texts in subs for t in texts]))
+        return results
+
+    def evaluate(self, facts: Facts) -> tuple[bool, list[str]]:
+        checks = self._checks(facts)
+        if not all(ok for ok, _ in checks):
+            return False, []
+        return True, [t for _, texts in checks for t in texts]
 
 
 class Rule(BaseModel, extra="forbid"):
@@ -97,6 +146,9 @@ class StrategyDecision:
     kural_id: str
     gerekce: str
     rag_filtreleri: list[str]
+    kanitlar: list[str] = field(default_factory=list)
+    onceki_strateji: str | None = None
+    uygunluk: str = ""
 
     def trace(self) -> dict:
         return {
@@ -104,6 +156,9 @@ class StrategyDecision:
             "rule_id": self.kural_id,
             "rationale": self.gerekce,
             "rag_filters": self.rag_filtreleri,
+            "evidence": self.kanitlar,
+            "previous_strategy": self.onceki_strateji,
+            "fit": self.uygunluk,
         }
 
 
@@ -115,11 +170,38 @@ def load_rules(path: Path = RULES_PATH) -> list[Rule]:
     return rules
 
 
-def select(risk_level: str, analysis: MessageAnalysis | None) -> StrategyDecision:
+def fit_note(strategy: str, previous: str | None, evidence: list[str]) -> str:
+    """Seçilen stratejinin önceki tura göre uygunluk açıklaması."""
+    basis = "; ".join(evidence) if evidence else "özel bir kanıt yok"
+    if previous is None:
+        return f"Konuşmanın ilk stratejisi. Dayanak: {basis}."
+    if previous == strategy:
+        if strategy == DEFAULT_STRATEGY:
+            return "Başka bir strateji için yeterli kanıt yok; dinlemeye devam."
+        return f"Önceki strateji hâlâ uygun. Dayanak: {basis}."
+    return f"{previous} yerine {strategy}: yeni kanıt ({basis})."
+
+
+def select(
+    risk_level: str,
+    analysis: MessageAnalysis | None,
+    evidence: list[Evidence] | None = None,
+    previous_strategy: str | None = None,
+) -> StrategyDecision:
     """Koşulu tutan ilk kuralın stratejisini döndürür (son kural her zaman tutar)."""
+    facts = Facts(risk_level, analysis, evidence or [])
     for rule in load_rules():
-        if rule.kosul.matches(risk_level, analysis):
-            return StrategyDecision(rule.strateji, rule.id, rule.gerekce, list(rule.rag))
+        matched, found = rule.kosul.evaluate(facts)
+        if matched:
+            return StrategyDecision(
+                strateji=rule.strateji,
+                kural_id=rule.id,
+                gerekce=rule.gerekce,
+                rag_filtreleri=list(rule.rag),
+                kanitlar=found,
+                onceki_strateji=previous_strategy,
+                uygunluk=fit_note(rule.strateji, previous_strategy, found),
+            )
     raise AssertionError("Varsayılan kural her zaman tutmalı.")  # pragma: no cover
 
 

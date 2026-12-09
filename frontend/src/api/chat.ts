@@ -47,6 +47,8 @@ export type Trace = {
     etik_kategori?: string
     yogunluk?: string
     kararsizlik?: boolean
+    olasi_mekanizmalar?: string[]
+    kisilerarasi_etki?: string
     guven?: number
   }
   strategy?: {
@@ -54,6 +56,16 @@ export type Trace = {
     rule_id: string
     rationale: string
     rag_filters: string[]
+    evidence?: string[]
+    previous_strategy?: string | null
+    fit?: string
+  }
+  hypotheses?: {
+    new?: string[]
+    confirmed?: string[]
+    rejected?: string[]
+    previously_rejected?: string[]
+    active: { mechanism: string; status: string; origin: string }[]
   }
   rag?: {
     used: boolean
@@ -74,6 +86,9 @@ export type Trace = {
     profile_context?: boolean
     ethics_policy?: string | null
     safety_check?: boolean
+    verification_question?: boolean
+    interpersonal_instruction?: boolean
+    hypothesis_instruction?: boolean
     no_question_turn?: boolean
     error?: string
   }

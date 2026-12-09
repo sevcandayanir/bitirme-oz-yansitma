@@ -73,6 +73,8 @@ const EMOTIONS: Record<string, string> = {
   mutluluk: 'mutluluk',
   rahatlama: 'rahatlama',
   sevgi: 'sevgi',
+  haset: 'haset',
+  yetersizlik: 'yetersizlik',
   belirsiz: 'belirsiz',
 }
 
@@ -88,6 +90,8 @@ const DISTORTIONS: Record<string, string> = {
   meli_malili: '-meli/-malı düşünceleri',
   etiketleme: 'etiketleme',
   kisisellestirme: 'kişiselleştirme',
+  olumsuz_sosyal_karsilastirma: 'olumsuz sosyal karşılaştırma',
+  kosullu_oz_deger: 'koşullu öz değer',
   yok: 'belirgin değil',
 }
 
@@ -117,8 +121,32 @@ const INTENSITIES: Record<string, string> = {
   yuksek: 'yüksek',
 }
 
+const MECHANISMS: Record<string, string> = {
+  sosyal_karsilastirma: 'sosyal karşılaştırma',
+  kiskanclik: 'kıskançlık',
+  haset: 'haset',
+  oz_deger_tehdidi: 'öz değer tehdidi',
+  rekabet: 'rekabet',
+  oz_suclama: 'öz suçlama',
+  birikmis_kizginlik: 'birikmiş kızgınlık',
+}
+
+const IMPACTS: Record<string, string> = {
+  yok: 'yok',
+  olumsuz_davranis: 'kasıtlı olumsuz davranış (fiziksel zarar değil)',
+  ciddi_zarar_tehdidi: 'ciddi zarar tehdidi',
+}
+
+const HYPOTHESIS_STATUS: Record<string, string> = {
+  dogrulanmamis: 'doğrulanmamış',
+  dogrulandi: 'kullanıcı doğruladı',
+}
+
 const STRATEGIES: Record<string, string> = {
   guvenlik_akisi: 'güvenlik akışı',
+  zarar_onleme: 'zararı önleme',
+  oz_sefkat_bdt: 'BDT + öz şefkat',
+  oz_farkindalik_bdt: 'BDT + öz farkındalık',
   guvenli_dogrulama: 'duygusal doğrulama ve güvenlik',
   sinir_yaniti: 'sınır yanıtı',
   psikoegitim: 'psikoeğitim',
@@ -224,6 +252,7 @@ export function TracePanel({ conversationId, messageId }: Props) {
                     {trace.llm.support_reminder ? ', destek hatırlatması eklendi' : ''}
                     {trace.llm.safety_check ? ', nazik güvenlik sorusu istendi' : ''}
                     {trace.llm.no_question_turn ? ', bu yanıtta soru sorulmadı (yansıtma)' : ''}
+                    {trace.llm.interpersonal_instruction ? ', başkasına yönelik davranış talimatı eklendi' : ''}
                   </dd>
                 </>
               )}
@@ -255,6 +284,8 @@ export function TracePanel({ conversationId, messageId }: Props) {
                 {INTENSITIES[trace.analysis.yogunluk ?? ''] ?? trace.analysis.yogunluk}
                 {trace.analysis.kararsizlik ? ', iki yönlü duygu (kararsızlık) var' : ''}
               </dd>
+              <dt>Kişilerarası etki</dt>
+              <dd>{IMPACTS[trace.analysis.kisilerarasi_etki ?? 'yok'] ?? trace.analysis.kisilerarasi_etki}</dd>
               <dt>Analiz güveni</dt>
               <dd>{Math.round((trace.analysis.guven ?? 0) * 100)}%</dd>
             </>
@@ -273,6 +304,37 @@ export function TracePanel({ conversationId, messageId }: Props) {
               </dd>
               <dt>Strateji gerekçesi</dt>
               <dd>{trace.strategy.rationale}</dd>
+              {trace.strategy.evidence && trace.strategy.evidence.length > 0 && (
+                <>
+                  <dt>Kanıtlar</dt>
+                  <dd>{trace.strategy.evidence.join('; ')}</dd>
+                </>
+              )}
+              {trace.strategy.fit && (
+                <>
+                  <dt>Uygunluk kontrolü</dt>
+                  <dd>{trace.strategy.fit}</dd>
+                </>
+              )}
+            </>
+          )}
+          {trace.hypotheses && (
+            <>
+              <dt>Olası mekanizmalar (hipotez)</dt>
+              <dd>
+                {trace.hypotheses.active.length
+                  ? trace.hypotheses.active
+                      .map(
+                        (h) =>
+                          `${MECHANISMS[h.mechanism] ?? h.mechanism}: ${HYPOTHESIS_STATUS[h.status] ?? h.status}${h.origin === 'onceki_tur' ? ' (önceki turdan)' : ''}`,
+                      )
+                      .join('; ')
+                  : 'yok'}
+                {trace.hypotheses.rejected?.length
+                  ? `; kullanıcı reddetti: ${trace.hypotheses.rejected.map((m) => MECHANISMS[m] ?? m).join(', ')}`
+                  : ''}
+                {trace.llm?.verification_question ? ' (doğrulama sorusu istendi)' : ''}
+              </dd>
             </>
           )}
           {trace.rag && (

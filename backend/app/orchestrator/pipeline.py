@@ -41,7 +41,7 @@ from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
-from app.strategy import selector
+from app.strategy import hypotheses, selector
 from app.strategy.selector import StrategyDecision
 from app.users.models import Profile
 
@@ -235,8 +235,72 @@ def knowledge_context(chunks: list[RetrievedChunk]) -> str | None:
     return f"{KNOWLEDGE_HEADER}\n\n{body}"
 
 
+MECHANISM_LABELS = {
+    "sosyal_karsilastirma": "kendini başkasıyla kıyaslama (sosyal karşılaştırma)",
+    "kiskanclik": (
+        "başkasının gördüğü ilgiden ya da bir ilişkiyi kaybetmekten rahatsızlık (kıskançlık)"
+    ),
+    "haset": "başkasının sahip olduğu bir özelliği isteme (haset)",
+    "oz_deger_tehdidi": "başkasının görünüşü ya da başarısının kendi değerini sorgulatması",
+    "rekabet": "aynı alanda öne çıkma isteği (rekabet)",
+    "oz_suclama": "kendini sert biçimde suçlama",
+    "birikmis_kizginlik": "kişiye karşı geçmişten gelen kırgınlık ya da öfke",
+}
+# Bu stratejilerde hipotez keşfi yapılmaz: güvenlik ya da sınır öncelikli.
+NO_HYPOTHESIS_STRATEGIES = {"guvenlik_akisi", "zarar_onleme", "guvenli_dogrulama", "sinir_yaniti"}
+
+
+INTERPERSONAL_INSTRUCTION = (
+    "## Başkasına yönelik davranış\n\nKullanıcı başkasını etkileyen kasıtlı olumsuz bir"
+    " davranıştan söz ediyor. Kişiyi yargılama ya da ahlaki etiket koyma, ama davranışı"
+    " normalleştirme veya onaylama da. Uygun bir yerde diğer kişilerin duygularını ve haklarını"
+    " görünür kıl; davranışı kişinin bütün değerinden ayır ve sorumluluğu ortadan kaldırma."
+)
+
+
+def hypothesis_instruction(evidence: list[hypotheses.Evidence], ask: bool) -> str:
+    """Olası mekanizmaları LLM'e doğrulanmamış hipotez olarak verir (Sevcan'ın revizyonu:
+    LLM varsayımlarını kullanıcıya doğrulatmalı, iç dünyasını onun adına yazmamalı)."""
+    lines = [
+        f"- {MECHANISM_LABELS.get(e.mechanism, e.mechanism)}: "
+        + ("kullanıcı doğruladı" if e.status == "dogrulandi" else "DOĞRULANMAMIŞ hipotez")
+        for e in evidence
+    ]
+    text = (
+        "## Olası mekanizmalar (yalnızca senin için not)\n\n"
+        + "\n".join(lines)
+        + "\n\nDoğrulanmamış hipotezleri kesin bilgi gibi söyleme ve kullanıcının iç dünyasını"
+        ' onun adına yazma. "Fark ediyorum", "... olduğu görülüyor", "... neden oluyor" gibi'
+        " kesin cümleler kurma; en fazla ihtimal diliyle sun. Birbirine yakın iki ihtimal varsa"
+        " ikisini yan yana koy ve hangisinin ona daha yakın olduğunu kullanıcı söylesin."
+        " Kullanıcının doğruladığı bir mekanizma varsa onun üzerine inşa edebilirsin."
+    )
+    if ask:
+        text += (
+            " Bu yanıtta hipotezi doğrulatmak için tek bir soru sorabilirsin (önceki yanıt soruyla"
+            " bitmiş olsa bile)."
+        )
+    return text
+
+
+def previous_strategy(db: Session, conversation_id) -> str | None:
+    """Konuşmadaki son asistan yanıtının stratejisi (uygunluk kontrolü için)."""
+    data = db.scalar(
+        select(PipelineTrace.data)
+        .join(Message, Message.id == PipelineTrace.message_id)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return (data or {}).get("strategy", {}).get("strategy")
+
+
 def assess_and_analyze(
-    text: str, llm: LLMClient, context: list[str], recent_crisis: bool
+    text: str,
+    llm: LLMClient,
+    context: list[str],
+    recent_crisis: bool,
+    open_hypotheses: list[str] | None = None,
 ) -> tuple[service.RiskResult, MessageAnalysis | None]:
     """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
     kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
@@ -247,7 +311,9 @@ def assess_and_analyze(
         risk_job = pool.submit(
             service.assess, text, llm, previous=context, recent_crisis=recent_crisis
         )
-        analysis_job = pool.submit(analyze, llm, text, context)
+        analysis_job = pool.submit(
+            analyze, llm, text, context, open_hypotheses=open_hypotheses or []
+        )
         return risk_job.result(), analysis_job.result()
 
 
@@ -266,7 +332,11 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         db, [m.id for m in previous[: settings.risk_followup_messages]]
     )
     context = [m.content for m in reversed(previous[: settings.risk_context_messages])]
-    risk, analysis = assess_and_analyze(text, llm, context, recent_crisis)
+    prior_hypotheses = hypotheses.active(
+        db, conversation.id, [m.id for m in previous[: settings.risk_context_messages]]
+    )
+    open_labels = [h.mechanism for h in prior_hypotheses if h.status == "dogrulanmamis"]
+    risk, analysis = assess_and_analyze(text, llm, context, recent_crisis, open_labels)
     # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
     if analysis and analysis.etik_kategori == "kriz" and risk.level == "low":
         risk = service.RiskResult(
@@ -279,14 +349,38 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             llm_error=risk.llm_error,
             rationale="Etik analiz mesajı kriz kategorisinde değerlendirdi.",
         )
+    # Başkasına ciddi zarar tehdidi risk seviyesinden ayrı bir boyuttur ama temkin gerektirir.
+    if analysis and analysis.kisilerarasi_etki == "ciddi_zarar_tehdidi" and risk.level == "low":
+        risk = service.RiskResult(
+            level="medium",
+            source="analysis",
+            signals=[*risk.signals, "kisilerarasi_zarar"],
+            lexicon_level=risk.lexicon_level,
+            llm_level=risk.llm_level,
+            llm_called=risk.llm_called,
+            llm_error=risk.llm_error,
+            rationale="Analiz başkasına yönelik ciddi bir zarar niyeti ya da planı buldu.",
+        )
     trace["risk"] = risk.trace(include_rationale=settings.demo_mode)
     trace["analysis"] = (
         analysis.trace(include_text=settings.demo_mode) if analysis else {"available": False}
     )
 
-    # 3. Strateji seçimi (kural tabanlı)
-    decision = selector.select(risk.level, analysis)
+    # 3. Hipotezler ve strateji seçimi (kural tabanlı, konuşma boyunca dinamik)
+    hypothesis_summary = hypotheses.update(
+        db, conversation.id, user_message.id, analysis, prior_hypotheses
+    )
+    evidence = hypotheses.evidence(analysis, prior_hypotheses, hypothesis_summary)
+    decision = selector.select(
+        risk.level, analysis, evidence, previous_strategy(db, conversation.id)
+    )
     trace["strategy"] = decision.trace()
+    trace["hypotheses"] = {
+        **{k: v for k, v in hypothesis_summary.items() if v},
+        "active": [
+            {"mechanism": e.mechanism, "status": e.status, "origin": e.origin} for e in evidence
+        ],
+    }
 
     if at_least(risk.level, "medium"):
         db.add(
@@ -323,7 +417,25 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         if knowledge_text:
             system = f"{system}\n\n{knowledge_text}"
         safety_check = risk.level == "medium" and safety_check_due(db, conversation.id, previous)
-        no_question = not safety_check and last_reply_asked_question(db, conversation.id)
+        use_hypotheses = bool(evidence) and decision.strateji not in NO_HYPOTHESIS_STRATEGIES
+        verification_question = use_hypotheses and any(
+            e.status == "dogrulanmamis" and e.mechanism in hypothesis_summary["new"]
+            for e in evidence
+        )
+        no_question = (
+            not safety_check
+            and not verification_question
+            and last_reply_asked_question(db, conversation.id)
+        )
+        if use_hypotheses:
+            system = f"{system}\n\n{hypothesis_instruction(evidence, verification_question)}"
+        interpersonal = (
+            analysis is not None
+            and analysis.kisilerarasi_etki == "olumsuz_davranis"
+            and decision.strateji not in NO_HYPOTHESIS_STRATEGIES
+        )
+        if interpersonal:
+            system = f"{system}\n\n{INTERPERSONAL_INSTRUCTION}"
         if safety_check:
             system = f"{system}\n\n{SAFETY_CHECK_INSTRUCTION}"
         elif no_question:
@@ -348,6 +460,9 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "profile_context": profile_text is not None,
                 "no_question_turn": no_question,
                 "safety_check": safety_check,
+                "hypothesis_instruction": use_hypotheses,
+                "verification_question": verification_question,
+                "interpersonal_instruction": interpersonal,
                 "ethics_policy": analysis.etik_kategori if ethics_text else None,
                 "supportive_mode": risk.level == "medium",
                 "support_reminder": add_reminder,

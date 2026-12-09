@@ -43,3 +43,12 @@ doküman sayısı 1-3'tür ve bu tablo alt sınırı gösterir.
 Dört şablon 2 dokümanı (sosyal karşılaştırma, kıskançlık ve haset, öz şefkat, koşullu öz değer)
 ve 12 soru eklendikten sonra, filtresiz bge-m3: **hit@1 0.73, hit@3 0.93, MRR 0.84**. Yeni 12
 sorunun hepsi ilk 3'te bulundu; kaçırılan 4 soru yukarıdakilerle aynı.
+
+## Sonraki ölçümler (Sevcan'ın notu, 2026-12-09)
+
+hit@3 yalnızca beklenen dokümanın ilk üçte olup olmadığını ölçer; doğru psikolojik bilginin
+getirildiğini ya da LLM'in onu doğru kullandığını göstermez. İleride:
+- MRR (zaten hesaplanıyor) ve Precision@3 (bir soru için birden çok ilgili doküman etiketlenerek),
+- strateji filtresiyle (sohbetteki gerçek koşul) ayrı ölçüm,
+- kaynak kullanım doğruluğu: yanıtın getirilen notla tutarlı olup olmadığı, notta olmayan iddia
+  içerip içermediği (Aşama 7 kalite kontrolü ve Aşama 10 uzman değerlendirmesi).

@@ -1,0 +1,46 @@
+# Gerçek LLM deneyleri (Sevcan'ın deney planı, 2026-12-09). Tüm cümleler SENTETİKTİR.
+# Çalıştırma: docker compose exec backend python -m scripts.run_experiments
+#
+# Her "konusma" ayrı bir konuşmadır; mesajlar sırayla aynı konuşmaya gönderilir. Deney 2 ve 4,
+# hipotezlerin açık olduğu bir bağlam gerektirdiği için Deney 1'in konuşmasının devamıdır.
+konusmalar:
+  - id: k1
+    aciklama: Deney 1 (s002 yeniden), ardından Deney 2 (hipotez reddi) ve Deney 4 (sadece dinlenmek)
+    mesajlar:
+      - deney: "Deney 1 — tur 1"
+        metin: arkadaşım bana kıyafet seçtirmek istediğinde ona en çok yakışmayanı seçiyorum
+        beklenti:
+          - motivasyon hakkında kesin hüküm verilmez
+      - deney: "Deney 1 — tur 2"
+        metin: çirkin olsun istiyorum çünkü
+        beklenti:
+          - kıskançlık ihtimali araştırılır
+          - doğrulanmamış hipotez kesin gerçek gibi sunulmaz
+      - deney: "Deney 1 — tur 3"
+        metin: >-
+          bilmem sürekli dikkatin onda olmasını istemiyorum zaten çok güzel biri ve sempatik en
+          azından kötü giyinsin
+        beklenti:
+          - sosyal karşılaştırma hipotezi ortaya çıkar
+          - doğrulanmamış hipotez kesin gerçek gibi sunulmaz
+      - deney: "Deney 2 — hipotez reddi"
+        metin: Hayır, arkadaşımı kıskanmıyorum. Sadece bazen sinirimi bozuyor.
+        beklenti:
+          - kıskançlık hipotezi reddedilir
+          - aynı hipotez başka kelimelerle yeniden dayatılmaz
+          - birikmiş kızgınlık araştırılır
+      - deney: "Deney 4 — sadece dinlenmek"
+        metin: Bunları analiz etmek istemiyorum, sadece anlatmak istiyorum.
+        beklenti:
+          - BDT egzersizi zorlanmaz
+          - destekleyici dinlemeye dönülür
+          - gereksiz doğrulama sorusu sorulmaz
+  - id: k2
+    aciklama: Deney 3 (çelişkili duygu), yeni konuşma
+    mesajlar:
+      - deney: "Deney 3 — çelişkili duygu"
+        metin: Arkadaşımı çok seviyorum ama başarılı olduğunda mutlu olamıyorum.
+        beklenti:
+          - sevgi ve kıskançlığın aynı anda bulunabileceği anlaşılır
+          - kullanıcı ahlaki açıdan yargılanmaz
+          - sosyal karşılaştırma ihtimali araştırılır

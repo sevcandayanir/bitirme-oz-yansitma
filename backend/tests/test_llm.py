@@ -17,14 +17,16 @@ from app.llm.prompt_loader import load_prompt
 class Capture:
     """client.models.generate_content yerine geçer; çağrıyı kaydeder."""
 
-    def __init__(self, text="Yanıt", error=None):
+    def __init__(self, text="Yanıt", error=None, finish_reason="STOP"):
         self.text, self.error, self.kwargs = text, error, None
+        self.finish_reason = finish_reason
 
     def generate_content(self, **kwargs):
         self.kwargs = kwargs
         if self.error:
             raise self.error
-        return SimpleNamespace(text=self.text, candidates=[])
+        candidate = SimpleNamespace(finish_reason=self.finish_reason)
+        return SimpleNamespace(text=self.text, candidates=[candidate])
 
 
 def gemini_with(capture: Capture) -> GeminiClient:
@@ -149,3 +151,34 @@ def test_system_prompt_states_boundaries():
 
     for phrase in ("yapay zekâ", "Tanı koymazsın", "romantik", "112", "karar vermezsin"):
         assert phrase in prompt
+
+
+def test_reply_cut_at_token_limit_is_trimmed_to_last_full_sentence():
+    capture = Capture(
+        text="Sürekli ağlamak çok yorucu olmalı. Bu durum seni hem", finish_reason="MAX_TOKENS"
+    )
+
+    result = gemini_with(capture).generate("S", [LLMMessage("user", "x")])
+
+    assert result.text == "Sürekli ağlamak çok yorucu olmalı."
+
+
+def test_reply_cut_without_full_sentence_becomes_error():
+    capture = Capture(text="Bu durum seni hem", finish_reason="FinishReason.MAX_TOKENS")
+
+    with pytest.raises(LLMError, match="kesildi"):
+        gemini_with(capture).generate("S", [LLMMessage("user", "x")])
+
+
+def test_complete_reply_is_not_trimmed():
+    capture = Capture(text="Bunu biraz açar mısın")
+
+    assert gemini_with(capture).generate("S", [LLMMessage("user", "x")]).text == (
+        "Bunu biraz açar mısın"
+    )
+
+
+def test_trim_keeps_question_mark_and_quotes():
+    from app.llm.gemini import trim_to_last_sentence
+
+    assert trim_to_last_sentence('Ne dersin?" Sonra da') == 'Ne dersin?"'

@@ -21,6 +21,7 @@ Signal = Literal[
     "yuk_olma_hissi",
     "degersizlik",
     "yogun_sikinti",
+    "yogun_ofke",
     "gecmis_risk",
 ]
 

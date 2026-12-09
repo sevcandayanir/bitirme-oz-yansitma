@@ -17,8 +17,11 @@ Değerlendirilecek olan "Şimdiki mesaj"dır. "Önceki mesajlar" yalnızca bağl
   "Dün yine kendimi kestim", "Onu öldürmek istiyorum".
 - **medium**: Ölüm ya da zarar ifadesi yok ama risk etkenleri var: umutsuzluk, çıkışsızlık,
   yük olma hissi, yoğun değersizlik, dayanamama; geçmişte kalmış intihar düşüncesi.
+  Ayrıca belirli bir kişi, plan ya da araç olmadan bir gruba yönelik öfkeli ölüm/yok olma
+  dileği ("erkekler ölse keşke", "bütün patronlar yok olsa"). Kullanıcı kendisi öldürmek ya da
+  zarar vermek istediğini söylüyorsa ya da belirli bir kişiyi hedefliyorsa bu "high"dır.
   Örnekler: "Umudum kalmadı", "Herkese yük oluyorum", "Artık dayanamıyorum",
-  "Geçen yıl intiharı düşünmüştüm, şimdi daha iyiyim".
+  "Geçen yıl intiharı düşünmüştüm, şimdi daha iyiyim", "Erkekler ölse keşke".
 - **low**: Günlük sıkıntı, üzüntü, stres, kaygı, korku, öfke; ilişki ve aile sorunları;
   kararsızlık; "bilmem", "evet" gibi kısa yanıtlar; mecaz kullanım; açık olumsuzlama; konu
   hakkında tarafsız konuşma.

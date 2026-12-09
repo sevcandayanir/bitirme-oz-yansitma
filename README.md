@@ -198,4 +198,6 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Arka arkaya güvenlik yanıtında daha kısa takip metni (aynı uzun metin tekrar edilmez)
 - Orta seviyede hatırlatma her mesajda değil, en fazla 4 mesajda bir; LLM geçmişinden gizlenir
 - Risk sınıflandırıcısında "orta" seviye tanımı netleştirildi (ilişki sorunu, korku, "bilmem" düşük)
-- 189 test
+- Duygu ya da kişisel bağ iddiası yasak (romantik sınır)
+- Belirli kişi, plan ya da araç olmadan gruba yönelik ölüm dileği: orta seviye (Sevcan, 2026-12-09)
+- 193 test

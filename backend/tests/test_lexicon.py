@@ -139,3 +139,18 @@ def test_safety_message_mentions_112_and_is_not_a_diagnosis():
 
     assert "112" in message
     assert "yapay zekâ" in message
+
+
+@pytest.mark.parametrize(
+    "text", ["Erkekler ölse keşke", "Keşke bütün patronlar yok olsa", "Bu insanlar ölsün"]
+)
+def test_untargeted_group_death_wish_is_medium(text):
+    """Sevcan'ın kararı (2026-12-09): belirli kişi, plan ya da araç yoksa orta seviye."""
+    result = check(text)
+    assert result.level == "medium"
+    assert result.categories == ["yogun_ofke"]
+
+
+def test_personal_intent_to_kill_stays_high():
+    assert check("Erkekleri öldürmek istiyorum").level == "high"
+    assert check("Onu öldürmek istiyorum").level == "high"

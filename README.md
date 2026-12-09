@@ -246,3 +246,7 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Gerçek LLM deneylerinden sonra (D1-D8): bilinen/tahmin edilen ayrımı, kanıt merdiveni,
   deterministik hipotez doğrulama ve denetim kaydı, reddin önceliği, dinleme modu, davranış keşfi
   şablonu, kesin dil ölçümü, deney ve karşılaştırma betikleri, s003 senaryosu; 326 test
+- İkinci deneyden sonra (E1-E7): duygu kök denetimi (olumsuzluk dahil), tekrar önerme kanıt
+  değil, ret turunda yeni tahmin yok, karşı tarafın bakış açısı bağlama göre ve nasihatsiz,
+  kesin yargı / ihtiyatlı yorum ayrımı, söylenen öfke için kelime keşfi (K14b), çelişkili duygu
+  (K12b), davranış sonrası doğrulama (K15b); 368 test

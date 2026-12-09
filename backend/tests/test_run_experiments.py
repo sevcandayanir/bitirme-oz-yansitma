@@ -54,5 +54,6 @@ def test_compare_reports_side_by_side(tmp_path, monkeypatch, fake_llm, db):
     report = out.read_text(encoding="utf-8")
     assert "## Deney 1 — tur 1" in report and "## Deney 3 — çelişkili duygu" in report
     assert "| Söylenen duygular **≠** | haset, kiskanclik |" in report
-    assert "| Kesin dil işaretleri **≠** | gibi görünüyor | yok |" in report
+    assert "| İhtiyatlı ifadeler **≠** | gibi görünüyor | yok |" in report
+    assert "| Kesin dil işaretleri | yok | yok |" in report
     assert old.read_text(encoding="utf-8") == original

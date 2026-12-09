@@ -20,15 +20,22 @@ from app.strategy.selector import Condition, StrategyName, load_rules
 from app.strategy.selector import select as _select
 
 
-def as_evidence(result, basis="tekrar_onerildi"):
+def as_evidence(result, basis="ifade_edilen_duygu"):
     """Analizdeki mekanizmaları dayanaklı kanıta çevirir (birim testler için)."""
     if result is None:
         return []
     return [Evidence(m, "dogrulanmamis", "bu_mesaj", basis) for m in result.olasi_mekanizmalar]
 
 
-def choose(risk, result, previous=None, listening=False):
-    return _select(risk, result, as_evidence(result), previous, listening_mode=listening)
+def choose(risk, result, previous=None, listening=False, previous_rule=None):
+    return _select(
+        risk,
+        result,
+        as_evidence(result),
+        previous,
+        listening_mode=listening,
+        previous_rule=previous_rule,
+    )
 
 
 KB_DIR = Path(__file__).resolve().parents[1] / "knowledge_base"
@@ -109,6 +116,14 @@ RULE_CASES = [
 
 
 RULE_CASES += [
+    ("K12b_celiskili_duygu", "low", analysis(celiskili_duygu=True), "duygusal_dogrulama"),
+    ("K14b_soylenen_ofke", "low", analysis(duygular=["ofke"]), "duygu_kesfi"),
+    (
+        "K15b_davranis_dogrulama",
+        "low",
+        analysis(kisilerarasi_etki="olumsuz_davranis"),
+        "oz_farkindalik_bdt",
+    ),
     ("K7_dinleme_modu", "low", analysis(carpitma="etiketleme"), "destekleyici_dinleme"),
     (
         "K14_kizginlik",
@@ -121,7 +136,12 @@ RULE_CASES += [
 
 @pytest.mark.parametrize(("rule_id", "risk", "result", "strategy"), RULE_CASES)
 def test_each_rule_selects_its_strategy(rule_id, risk, result, strategy) -> None:
-    decision = choose(risk, result, listening=rule_id == "K7_dinleme_modu")
+    decision = choose(
+        risk,
+        result,
+        listening=rule_id == "K7_dinleme_modu",
+        previous_rule="K15_olumsuz_davranis" if rule_id == "K15b_davranis_dogrulama" else None,
+    )
     assert (decision.kural_id, decision.strateji) == (rule_id, strategy)
     assert decision.gerekce
 
@@ -511,22 +531,23 @@ def test_rejection_overrides_confirmed_and_leaves_related_hypothesis(
     assert "REDDETTİKLERİ" in system
 
 
-def test_reproposed_hypothesis_becomes_evidence(
-    client, auth_headers, conversation_id, fake_llm, db
-):
-    """Kanıt merdiveni: art arda ikinci kez önerilen hipotez strateji seçtirir."""
+def test_reproposed_hypothesis_is_not_evidence(client, auth_headers, conversation_id, fake_llm, db):
+    """E2 (Sevcan, 2026-12-09): sistemin kendi tahminini tekrar etmesi hiçbir koşulda kanıt
+    değildir. (Önceki sürümde bu test "art arda ikinci kez önerilen hipotez strateji seçtirir"
+    diyordu; bu davranış bilinçli olarak kaldırıldı.)"""
     fake_llm.analyses = [
+        analysis_json(olasi_mekanizmalar=["sosyal_karsilastirma"]),
         analysis_json(olasi_mekanizmalar=["sosyal_karsilastirma"]),
         analysis_json(olasi_mekanizmalar=["sosyal_karsilastirma"]),
     ]
     send(client, auth_headers, conversation_id, "Herkes ona bakıyor.")
     send(client, auth_headers, conversation_id, "Yanında silik kalıyorum.")
+    send(client, auth_headers, conversation_id, "Hep onu izliyorlar.")
 
-    strategy = last_trace(db)["strategy"]
-    assert strategy["rule_id"] == "K13_kiskanclik_karsilastirma"
-    assert any("önceki tur" in e and "art arda" in e for e in strategy["evidence"])
-    assert strategy["previous_strategy"] == "destekleyici_dinleme"
-    assert strategy["fit"].startswith("destekleyici_dinleme yerine oz_farkindalik_bdt")
+    trace = last_trace(db)
+    assert trace["strategy"]["rule_id"] == "K20_varsayilan"
+    assert trace["strategy"]["evidence"] == []
+    assert [h["basis"] for h in trace["hypotheses"]["active"]] == [None]
 
 
 def test_first_guess_alone_does_not_select_strategy(
@@ -575,9 +596,9 @@ def test_listening_mode_persists_until_permission(
     ]
     send(client, auth_headers, conversation_id, "Analiz etme, sadece anlatmak istiyorum.")
     first = last_trace(db)
-    send(client, auth_headers, conversation_id, "Bugün yine ona kötü bir kıyafet seçtim.")
+    send(client, auth_headers, conversation_id, "Bugün yine onu kıskandım, kötü kıyafet seçtim.")
     second = last_trace(db)
-    send(client, auth_headers, conversation_id, "Tamam, şimdi nedenini anlamak istiyorum.")
+    send(client, auth_headers, conversation_id, "Tamam, onu neden kıskandığımı anlamak istiyorum.")
     third = last_trace(db)
 
     assert first["listening_mode"] == {"active": True, "changed": True}
@@ -711,7 +732,10 @@ def test_negative_behaviour_does_not_raise_risk(
 def test_system_prompt_forbids_assertive_interpretation():
     from app.llm.prompt_loader import load_prompt
 
-    assert "Fark ediyorum" in load_prompt("system_tr")
+    # E5 (revize): sözcük yasağı değil, kesin yargı / ihtiyatlı yorum / açık soru ayrımı.
+    text = load_prompt("system_tr")
+    assert "Kesin yargı, ihtiyatlı yorum ve açık uçlu soru" in text
+    assert "kesin gerçek gibi sunma" in text
 
 
 def test_hypotheses_are_deleted_with_conversation(

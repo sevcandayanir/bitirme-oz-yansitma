@@ -12,7 +12,8 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
 
 - **duygular**: Yalnızca kullanıcının adını koyduğu ya da sözleriyle açıkça ifade ettiği en fazla
   3 duygu ("çok kızgınım" → ofke, "seviyorum" → sevgi, "kıskanıyorum" → kiskanclik). Duygu
-  söylenmemişse ["belirsiz"].
+  söylenmemişse ["belirsiz"]. Olumsuz kullanılan duygu o duygu değildir: "kıskanmıyorum" yazan
+  kullanıcının duygularına kiskanclik yazma (olasi_duygular'a da yazma).
 - **olasi_duygular**: Söylenmemiş ama metinden tahmin ettiğin en fazla 3 duygu. Bunlar
   tahmindir; kullanıcıya ait değildir.
 - **otomatik_dusunce**: Kullanıcının kendi cümlelerinde görünen düşünce, birinci tekil şahısla ve
@@ -49,6 +50,10 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
   kötüyüm"). Emin değilsen "orta".
 - **kararsizlik**: Kullanıcı bir değişiklik ya da seçim konusunda iki yönlü hissediyorsa true
   ("bırakmak istiyorum ama yapamıyorum", "hem gitmek hem kalmak istiyorum"). Değilse false.
+- **celiskili_duygu**: Kullanıcı aynı kişiye ya da duruma karşı aynı anda iki zıt duygu
+  anlatıyorsa true ("onu çok seviyorum ama başarılı olduğunda mutlu olamıyorum", "hem özlüyorum
+  hem kızıyorum"). Bir değişiklik ya da seçim konusunda kararsızlık ise kararsizlik alanına yazılır.
+  İki duygunun birlikte olması olağandır; bunu sorun ya da tutarsızlık olarak değerlendirme.
 - **olasi_mekanizmalar**: Duygunun ya da davranışın altında olabilecek en fazla 2 psikolojik
   mekanizma. Bunlar doğrulanmamış hipotezlerdir; yalnızca metinde dayanağı varsa yaz, yoksa boş
   liste. Birbirine yakın kavramları ayır:
@@ -78,7 +83,9 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
   - yanit_yok: hipoteze değinmiyor ya da doğrulatılan hipotez verilmemiş
 - **reddedilen_hipotezler**: Kullanıcının açık hipotezlerden birini kendiliğinden ve açıkça
   reddettiği durumlar ("ben kıskanç değilim"). Emin değilsen boş bırak. Bir hipotezin reddi,
-  yakın başka bir hipotezi (ör. haset) reddetmez ya da doğrulamaz.
+  yakın başka bir hipotezi (ör. haset) reddetmez ya da doğrulamaz. Kullanıcı bir hipotezi
+  reddettiyse bu mesajda reddedilenin yerine yeni bir mekanizma önerme; kullanıcının kendi
+  ifadesi ("beni kızdırıyor" → duygular: [ofke]) bilinen alanlara yazılır, mekanizma çıkarılmaz.
 - **dinleme_tercihi**:
   - yalnizca_dinlenmek: kullanıcı analiz, yorum ya da soru istemediğini, sadece anlatmak ya da
     dinlenmek istediğini açıkça söylüyor ("analiz etme, sadece dinle")
@@ -102,3 +109,9 @@ kisilerarasi_etki: yok
 → duygular: [belirsiz], olasi_duygular: [kiskanclik], otomatik_dusunce: null, carpitma: yok,
 olasi_mekanizmalar: [kiskanclik, sosyal_karsilastirma], kisilerarasi_etki: olumsuz_davranis,
 davranis_beyani: true
+
+Şimdiki mesaj (açık hipotez: rekabet): "Hayır, onunla yarışmıyorum. Sadece bazen beni kızdırıyor."
+→ duygular: [ofke], olasi_duygular: [], olasi_mekanizmalar: [], reddedilen_hipotezler: [rekabet]
+
+Şimdiki mesaj: "Kardeşimi seviyorum ama yanındayken çok çabuk kızıyorum."
+→ duygular: [sevgi, ofke], celiskili_duygu: true, kararsizlik: false

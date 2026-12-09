@@ -68,7 +68,8 @@ turlar:
     sahte_analiz: {konu: iliskiler, duygular: [sevgi], olasi_duygular: [sucluluk], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, kararsizlik: true, kisilerarasi_etki: olumsuz_davranis}
     beklenen_strateji: motivasyonel_gorusme
     beklenmeyen_stratejiler: [deger_ihtiyac_kesfi]
-    beklenen_talimatlar: [diğer kişilerin]
+    # E4 (2026-12-09): karşı tarafın bakış açısı uyarı/nasihat değil, bağlama göre soru olarak.
+    beklenen_talimatlar: [karşı tarafın bakış açısını tek bir açık soru olarak]
   - kullanici: biri şefkat biri arzu
     sistem_yaniti: >-
       Şefkat ve arzu gibi iki farklı ihtiyacı ayrı kişilerden karşılamaya çalışmak, dışarıdan

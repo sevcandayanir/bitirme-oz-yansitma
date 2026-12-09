@@ -125,6 +125,10 @@ class MessageAnalysis(BaseModel):
     # testlerdeki sahte analizler bu alanlar olmadan da geçerli kalır.
     yogunluk: Intensity = "orta"
     kararsizlik: bool = False
+    # Aynı kişiye ya da duruma karşı aynı anda iki zıt duygu ("onu çok seviyorum ama başarısına
+    # sevinemiyorum"). Değişim/seçim kararsızlığından (kararsizlik) ayrıdır. Bir sorun ya da
+    # tutarsızlık işareti değildir; yanıtta da öyle sunulmaz (Sevcan, E7).
+    celiskili_duygu: bool = False
     olasi_mekanizmalar: list[Mechanism] = Field(default_factory=list, max_length=2)
     kisilerarasi_etki: InterpersonalImpact = "yok"
     # Kullanıcı kendi davranışını ya da niyetini anlatıyor. Bu bir mekanizma doğrulaması DEĞİLDİR.

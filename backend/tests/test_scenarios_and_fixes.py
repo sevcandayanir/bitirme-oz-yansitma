@@ -39,7 +39,7 @@ def test_system_prompt_requires_tentative_language_and_responsibility_balance():
     prompt = load_prompt("system_tr")
     assert "olabilir mi?" in prompt
     assert "Muhtemelen ... sonucu" in prompt
-    assert "diğer kişilerin duygularını" in prompt
+    assert "Karşı tarafın bakış açısını uyarı, nasihat ya da sonuç tahmini olarak değil" in prompt
     assert "sorumluluğu da ortadan kaldırma" in prompt
 
 

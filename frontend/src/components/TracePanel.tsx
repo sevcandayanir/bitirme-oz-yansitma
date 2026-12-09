@@ -145,7 +145,8 @@ const HYPOTHESIS_STATUS: Record<string, string> = {
 const BASIS: Record<string, string> = {
   dogrulandi: 'kullanıcı doğruladı',
   ifade_edilen_duygu: 'söylenen duygu destekliyor',
-  tekrar_onerildi: 'art arda önerildi',
+  // Eski kayıtlar için (E2'den sonra kanıt sayılmıyor).
+  tekrar_onerildi: 'art arda önerildi (eski kayıt)',
 }
 
 const ANSWERS: Record<string, string> = {
@@ -284,6 +285,28 @@ export function TracePanel({ conversationId, messageId }: Props) {
                   : 'yok'}
                 {trace.analysis.davranis_beyani ? '; davranış beyanı (doğrulama değildir)' : ''}
               </dd>
+              {(trace.emotion_guard?.moved_to_guess.length ||
+                trace.emotion_guard?.dropped_negated.length) ? (
+                <>
+                  <dt>Duygu denetimi</dt>
+                  <dd>
+                    {[
+                      trace.emotion_guard.moved_to_guess.length
+                        ? `mesajda geçmediği için tahmine taşındı: ${trace.emotion_guard.moved_to_guess
+                            .map((e) => EMOTIONS[e] ?? e)
+                            .join(', ')}`
+                        : '',
+                      trace.emotion_guard.dropped_negated.length
+                        ? `olumsuz kullanıldığı için çıkarıldı: ${trace.emotion_guard.dropped_negated
+                            .map((e) => EMOTIONS[e] ?? e)
+                            .join(', ')}`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join('; ')}
+                  </dd>
+                </>
+              ) : null}
               {trace.analysis.otomatik_dusunce && (
                 <>
                   <dt>Olası otomatik düşünce</dt>
@@ -303,6 +326,7 @@ export function TracePanel({ conversationId, messageId }: Props) {
               <dd>
                 {INTENSITIES[trace.analysis.yogunluk ?? ''] ?? trace.analysis.yogunluk}
                 {trace.analysis.kararsizlik ? ', iki yönlü duygu (kararsızlık) var' : ''}
+                {trace.analysis.celiskili_duygu ? ', aynı anda iki farklı duygu var' : ''}
               </dd>
               <dt>Kişilerarası etki</dt>
               <dd>{IMPACTS[trace.analysis.kisilerarasi_etki ?? 'yok'] ?? trace.analysis.kisilerarasi_etki}</dd>

@@ -47,6 +47,7 @@ export type Trace = {
     etik_kategori?: string
     yogunluk?: string
     kararsizlik?: boolean
+    celiskili_duygu?: boolean
     olasi_mekanizmalar?: string[]
     olasi_duygular?: string[]
     davranis_beyani?: boolean
@@ -66,6 +67,7 @@ export type Trace = {
     template?: string
   }
   listening_mode?: { active: boolean; changed: boolean }
+  emotion_guard?: { moved_to_guess: string[]; dropped_negated: string[] }
   hypotheses?: {
     new?: string[]
     confirmed?: string[]

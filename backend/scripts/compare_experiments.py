@@ -4,10 +4,12 @@ Kullanım (Docker):
   docker compose exec backend python -m scripts.compare_experiments \\
       eval/sonuclar/deney_20261209_1816.md eval/sonuclar/deney_<yeni>.md
 
-Her tur için eski ve yeni raporda: söylenen / tahmin edilen duygular, otomatik düşünce, olası
+Her tur için eski ve yeni raporda: analizin ham söylenen / tahmin edilen duygular, kök
+denetiminin (E1) bunlara yaptığı düzeltme, otomatik düşünce, olası
 mekanizmalar, doğrulama ve ret alanları, strateji ve kural, hipotez durumları, getirilen
-dokümanlar, yanıt ve yanıttaki kesin dil işaretleri yan yana yazılır. Sonuç ekrana basılır ve
-eval/sonuclar/karsilastirma_<tarih-saat>.md dosyasına kaydedilir. Raporlar değiştirilmez.
+dokümanlar, yanıt ve yanıttaki kesin dil / ihtiyatlı ifade işaretleri yan yana yazılır.
+Sonuç ekrana basılır ve eval/sonuclar/karsilastirma_<tarih-saat>.md dosyasına kaydedilir.
+Raporlar değiştirilmez.
 
 Beklentilerin karşılanıp karşılanmadığına insan karar verir; betik yalnızca farkları görünür kılar.
 """
@@ -18,7 +20,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from app.evaluation.language import assertive_phrases
+from app.evaluation.language import assertive_phrases, tentative_phrases
 
 
 def parse(path: Path) -> dict[str, dict]:
@@ -37,6 +39,7 @@ def parse(path: Path) -> dict[str, dict]:
             line[2:] for line in body.splitlines() if line.startswith("> ") or line == ">"
         ).strip()
         docs = re.search(r"\*\*4\. Bilgi tabanından gelen dokümanlar:\*\* (.*)", body)
+        guard = re.search(r"- Duygu denetimi \(E1[^:]*: (.*)", body)
         turns[title.strip()] = {
             "analysis": analysis,
             "strategy": strategy.group(1) if strategy else "?",
@@ -44,6 +47,7 @@ def parse(path: Path) -> dict[str, dict]:
             "hypotheses": json.loads(hyp_match.group(1)) if hyp_match else {},
             "reply": reply,
             "docs": docs.group(1) if docs else "",
+            "guard": guard.group(1) if guard else "—",
         }
     return turns
 
@@ -70,6 +74,7 @@ def field(analysis: dict, name: str) -> str:
 ROWS = [
     ("Söylenen duygular", lambda t: field(t["analysis"], "duygular")),
     ("Tahmin edilen duygular", lambda t: field(t["analysis"], "olasi_duygular")),
+    ("Duygu denetimi (E1)", lambda t: t["guard"]),
     ("Otomatik düşünce", lambda t: field(t["analysis"], "otomatik_dusunce")),
     ("Olası mekanizmalar", lambda t: field(t["analysis"], "olasi_mekanizmalar")),
     ("Davranış beyanı", lambda t: field(t["analysis"], "davranis_beyani")),
@@ -84,6 +89,7 @@ ROWS = [
     ("Hipotez durumları", lambda t: statuses(t["hypotheses"])),
     ("Getirilen dokümanlar", lambda t: t["docs"]),
     ("Kesin dil işaretleri", lambda t: ", ".join(assertive_phrases(t["reply"])) or "yok"),
+    ("İhtiyatlı ifadeler", lambda t: ", ".join(tentative_phrases(t["reply"])) or "yok"),
 ]
 
 

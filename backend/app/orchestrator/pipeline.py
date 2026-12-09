@@ -29,6 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.analysis.analyzer import MessageAnalysis, analyze
+from app.analysis.emotion_guard import check_stated_emotions
 from app.chat.models import Conversation, Message
 from app.core.config import Settings, get_settings
 from app.knowledge.embeddings import get_embedder
@@ -86,9 +87,11 @@ def strip_reminder(text: str) -> str:
     return text[:index].rstrip() if index != -1 else text
 
 
+# E3 (Sevcan, 2026-12-09): "gözlem paylaş" ifadesi modeli yeni bir yorum eklemeye itiyordu.
 NO_QUESTION_INSTRUCTION = (
-    "## Bu yanıt için tarz\n\nBu yanıtta soru sorma. Duyduğunu yansıt, özetle ya da ihtimal"
-    " diliyle kısa bir gözlem paylaş ve kullanıcının devam etmesine alan bırak."
+    "## Bu yanıt için tarz\n\nBu yanıtta soru sorma. Duyduğunu kullanıcının kendi sözlerine yakın"
+    " biçimde yansıt ya da özetle; yeni bir açıklama, neden ya da tahmin ekleme. Kullanıcının"
+    " devam etmesine alan bırak."
 )
 
 
@@ -251,12 +254,21 @@ MECHANISM_LABELS = {
 # Güvenlik, zarar ve sınır yanıtlarında başkasına yönelik davranış talimatı eklenmez.
 INTERPERSONAL_EXCLUDED = {"guvenlik_akisi", "zarar_onleme", "guvenli_dogrulama", "sinir_yaniti"}
 
+# E4 (Sevcan, 2026-12-09): karşı tarafın bakış açısı gereksiz yere tekrarlanmaz, uyarı ya da
+# nasihat olmaz; bağlama ve kullanıcının hazır oluşuna göre soru olarak gelir.
 INTERPERSONAL_INSTRUCTION = (
     "## Başkasına yönelik davranış\n\nKullanıcı başkasını etkileyen kasıtlı olumsuz bir"
     " davranıştan söz ediyor. Kişiyi yargılama ya da ahlaki etiket koyma, ama davranışı"
-    " normalleştirme veya onaylama da. Uygun bir yerde diğer kişilerin duygularını ve haklarını"
-    " görünür kıl; davranışı kişinin bütün değerinden ayır ve sorumluluğu ortadan kaldırma."
+    " normalleştirme veya onaylama da; davranışı kişinin bütün değerinden ayır. Uyarı, nasihat ya"
+    ' da sonuç tahmini yapma ("güveni zedeleyebilir" gibi) ve karşı tarafın ne hissettiğini kesin'
+    ' bilgi gibi söyleme ("sana güveniyor" gibi).'
 )
+PERSPECTIVE_ALLOWED = (
+    " Bağlam uygunsa ve kullanıcı kendi duygusunu ya da niyetini biraz açmış görünüyorsa karşı"
+    ' tarafın bakış açısını tek bir açık soru olarak gündeme getirebilirsin ("Sence o bunu nasıl'
+    ' karşılardı?" gibi). Uygun görünmüyorsa getirme.'
+)
+PERSPECTIVE_NOT_NOW = " Bu yanıtta karşı tarafın bakış açısını gündeme getirme."
 
 
 def label(mechanism: str) -> str:
@@ -264,12 +276,21 @@ def label(mechanism: str) -> str:
 
 
 def hypothesis_instruction(
-    found: list[hypotheses.Evidence], target: hypotheses.Evidence | None, rejected: list[str]
+    found: list[hypotheses.Evidence],
+    target: hypotheses.Evidence | None,
+    rejected: list[str],
+    open_question: bool = True,
 ) -> str:
     """Olası mekanizmaları LLM'e "bilinen" ve "tahmin" diye ayrılmış olarak verir (Sevcan'ın
     ilkesi: sistem neyi bildiğini, neyi tahmin ettiğini ayırt etmeli)."""
     known = [f"- {label(e.mechanism)}" for e in found if e.status == "dogrulandi"]
-    guesses = [f"- {label(e.mechanism)}" for e in found if e.status == "dogrulanmamis"]
+    # E3: ret turunda doğrulanmamış tahminler talimata hiç konmaz (model reddedilenin yerine
+    # onları önermesin).
+    guesses = (
+        []
+        if rejected
+        else [f"- {label(e.mechanism)}" for e in found if e.status == "dogrulanmamis"]
+    )
     parts = ["## Olası mekanizmalar (yalnızca senin için not)"]
     if known:
         parts.append(
@@ -286,12 +307,20 @@ def hypothesis_instruction(
             " kullanıcının kendi açıklamasını merkeze al):\n"
             + "\n".join(f"- {label(m)}" for m in rejected)
         )
+    # E5 (revize): sözcük yasağı değil; doğrulanmamış olan bilinen gibi sunulmaz.
     rule = (
-        "Kullanıcının iç dünyasını onun adına yazma ve söylemediği bir şeyi söylemiş gibi aktarma"
-        ' ("ifade ettin" deme). "Fark ediyorum", "gibi görünüyor", "... neden oluyor",'
-        ' "... kaynaklanıyor" gibi kesin ya da açıklayıcı kalıplar kurma.'
+        "Kullanıcının iç dünyasını onun adına yazma ve söylemediği bir şeyi söylemiş gibi aktarma."
+        " Doğrulanmamış bir tahmini kesin gerçek ya da neden-sonuç gibi sunma; anarsan açıkça bir"
+        " ihtimal olarak ve kullanıcının reddedebileceği biçimde an."
     )
-    if target:
+    if rejected:
+        rule += (
+            " Kullanıcı bu mesajda bir tahmini reddetti: reddedilenin yerine yeni bir psikolojik"
+            " açıklama ya da tahmin önerme. Kullanıcının bu mesajda kullandığı kendi ifadesini"
+            " merkeze al"
+            + (" ve onun üzerinden tek bir açık uçlu soru sor." if open_question else ".")
+        )
+    elif target:
         rule += (
             " Bu yanıtta yalnızca şu tahmini doğrulatmak için tek bir soru sor:"
             f" {label(target.mechanism)}."
@@ -322,8 +351,8 @@ def update_listening_mode(conversation: Conversation, analysis: MessageAnalysis 
     return {"active": conversation.listening_mode, "changed": before != conversation.listening_mode}
 
 
-def previous_strategy(db: Session, conversation_id) -> str | None:
-    """Konuşmadaki son asistan yanıtının stratejisi (uygunluk kontrolü için)."""
+def previous_trace(db: Session, conversation_id) -> dict:
+    """Konuşmadaki son asistan yanıtının karar izi (yoksa boş sözlük)."""
     data = db.scalar(
         select(PipelineTrace.data)
         .join(Message, Message.id == PipelineTrace.message_id)
@@ -331,7 +360,7 @@ def previous_strategy(db: Session, conversation_id) -> str | None:
         .order_by(Message.created_at.desc())
         .limit(1)
     )
-    return (data or {}).get("strategy", {}).get("strategy")
+    return data or {}
 
 
 def assess_and_analyze(
@@ -405,23 +434,30 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             rationale="Analiz başkasına yönelik ciddi bir zarar niyeti ya da planı buldu.",
         )
     trace["risk"] = risk.trace(include_rationale=settings.demo_mode)
+    # E1: söylenmeyen duygu tahmine taşınır, olumsuz kullanılan hiç sayılmaz.
+    guard = check_stated_emotions(text, analysis)
+    if guard is not None:
+        analysis = guard.analysis
+        trace["emotion_guard"] = guard.trace()
     trace["analysis"] = (
         analysis.trace(include_text=settings.demo_mode) if analysis else {"available": False}
     )
 
     # 3. Hipotezler ve strateji seçimi (kural tabanlı, konuşma boyunca dinamik)
-    proposed_before = set(hypotheses.all_for(db, conversation.id))
     hypothesis_summary = hypotheses.update(db, conversation.id, user_message.id, analysis, asked)
+    rejection_turn = bool(hypothesis_summary["rejected"])
     found = hypotheses.evidence(
-        db, conversation.id, user_message.id, recent_ids, analysis, proposed_before
+        db, conversation.id, user_message.id, recent_ids, analysis, rejection_turn
     )
     trace["listening_mode"] = update_listening_mode(conversation, analysis)
+    before = previous_trace(db, conversation.id)
     decision = selector.select(
         risk.level,
         analysis,
         found,
-        previous_strategy(db, conversation.id),
+        before.get("strategy", {}).get("strategy"),
         listening_mode=conversation.listening_mode,
+        previous_rule=before.get("strategy", {}).get("rule_id"),
     )
     trace["strategy"] = decision.trace()
     trace["hypotheses"] = {
@@ -472,25 +508,45 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         use_hypotheses = decision.hipotez and bool(found or rejected)
         target = (
             hypotheses.choose_target(db, conversation.id, found)
-            if use_hypotheses and not safety_check
+            if use_hypotheses and not safety_check and not rejection_turn
             else None
         )
         verification_question = target is not None
+        # E3: ret turunda kullanıcının kendi kelimesi üzerinden tek açık soruya izin verilir.
         no_question = (
             not safety_check
             and not verification_question
+            and not (rejection_turn and not conversation.listening_mode)
             and last_reply_asked_question(db, conversation.id)
         )
-        if use_hypotheses:
-            system = f"{system}\n\n{hypothesis_instruction(found, target, rejected)}"
+        # Ret bilgisi, kural hipotezleri kapatsa bile (ör. K14b) modele iletilir: reddedilen
+        # tahmin hiçbir stratejide yeniden önerilmemeli.
+        if use_hypotheses or rejection_turn:
+            text_h = hypothesis_instruction(
+                found if use_hypotheses else [],
+                target,
+                rejected,
+                open_question=not conversation.listening_mode and not safety_check,
+            )
+            system = f"{system}\n\n{text_h}"
         interpersonal = (
             analysis is not None
             and analysis.kisilerarasi_etki == "olumsuz_davranis"
             and decision.strateji not in INTERPERSONAL_EXCLUDED
             and not conversation.listening_mode
         )
+        # E4: bakış açısı sorusu doğrulama ya da ret turunda, davranışın ilk anlatıldığı turda
+        # (önce niyet anlaşılır) ve önceki yanıtta izin verildiyse (tekrar olmasın) verilmez.
+        perspective = (
+            interpersonal
+            and not verification_question
+            and not rejection_turn
+            and decision.kural_id != "K15_olumsuz_davranis"
+            and not before.get("llm", {}).get("perspective_allowed", False)
+        )
         if interpersonal:
-            system = f"{system}\n\n{INTERPERSONAL_INSTRUCTION}"
+            extra = PERSPECTIVE_ALLOWED if perspective else PERSPECTIVE_NOT_NOW
+            system = f"{system}\n\n{INTERPERSONAL_INSTRUCTION}{extra}"
         if safety_check:
             system = f"{system}\n\n{SAFETY_CHECK_INSTRUCTION}"
         elif no_question:
@@ -515,10 +571,12 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "profile_context": profile_text is not None,
                 "no_question_turn": no_question,
                 "safety_check": safety_check,
-                "hypothesis_instruction": use_hypotheses,
+                "hypothesis_instruction": use_hypotheses or rejection_turn,
                 "verification_question": verification_question,
                 "verification_target": target.mechanism if target else None,
                 "interpersonal_instruction": interpersonal,
+                "perspective_allowed": perspective,
+                "rejection_turn": rejection_turn,
                 "ethics_policy": analysis.etik_kategori if ethics_text else None,
                 "supportive_mode": risk.level == "medium",
                 "support_reminder": add_reminder,

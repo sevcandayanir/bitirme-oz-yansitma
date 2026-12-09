@@ -17,11 +17,16 @@
 #   etki:          kişilerarası etki listesi (yok, olumsuz_davranis, ciddi_zarar_tehdidi)
 #   carpitma:      olası çarpıtma listesi
 #   dinleme_modu:  true ise kullanıcı yalnızca dinlenmek istemiş ve henüz analize izin vermemiş
+#   celiskili_duygu: true ise aynı kişiye/duruma karşı aynı anda iki zıt duygu anlatılmış
+#   onceki_kural:  önceki asistan yanıtını seçen kural bu listede olmalı
 #   herhangi:      alt koşullardan en az biri tutmalı (VEYA)
 # Duygu koşulları yalnızca kullanıcının SÖYLEDİĞİ duygulara bakar (tahmin edilenlere değil).
-# Mekanizma koşulları yalnızca dayanağı olan hipotezlere bakar: kullanıcı doğruladı, söylediği
-# bir duygu destekliyor ya da art arda ikinci kez önerildi. İlk kez ve yalnızca tahminle önerilen
-# hipotez gözlemdir, strateji seçtirmez (app/strategy/hypotheses.py).
+# Duygu alanı, analizden sonra kök denetiminden geçer: mesajda kökü geçmeyen duygu tahmine taşınır,
+# olumsuz kullanılan ("kıskanmıyorum") hiç sayılmaz (app/analysis/emotion_guard.py).
+# Mekanizma koşulları yalnızca dayanağı olan hipotezlere bakar: kullanıcı doğruladı ya da
+# söylediği bir duygu destekliyor. Sistemin kendi tahminini tekrar etmesi kanıt değildir;
+# dayanaksız hipotez gözlemdir, strateji seçtirmez (app/strategy/hypotheses.py).
+# Yeni kurallar mevcut kimlikler değişmesin diye "b" ekiyle numaralandı (K12b, K14b, K15b).
 # hipotez: false ise hipotezler yanıta taşınmaz ve doğrulama sorusu sorulmaz.
 # sablon: stratejinin varsayılan talimatı yerine kullanılacak şablon.
 # rag: bilgi tabanında aranacak strateji etiketleri. Boş liste: bilgi tabanına bakılmaz.
@@ -108,6 +113,15 @@ kurallar:
     gerekce: Suçluluk, kendini suçlama ya da olumsuz öz değerlendirme; sorumluluğu silmeden öz şefkat.
     rag: [oz_sefkat, duygusal_dogrulama]
 
+  - id: K12b_celiskili_duygu
+    kosul: {celiskili_duygu: true}
+    strateji: duygusal_dogrulama
+    gerekce: >-
+      Aynı kişiye karşı aynı anda iki zıt duygu; ikisinin birlikte olabileceğini olağan kabul et,
+      sonra duyguyu keşfet.
+    rag: [duygusal_dogrulama, duygu_kesfi]
+    sablon: celiskili_duygu
+
   - id: K13_kiskanclik_karsilastirma
     kosul:
       herhangi:
@@ -124,6 +138,24 @@ kurallar:
     strateji: duygu_kesfi
     gerekce: Kişiye karşı birikmiş kızgınlık ihtimali; öfkeyi ve neyin tetiklediğini keşfet.
     rag: [duygu_kesfi]
+
+  - id: K14b_soylenen_ofke
+    kosul: {duygu: [ofke], carpitma_var: false}
+    strateji: duygu_kesfi
+    gerekce: >-
+      Kullanıcı öfke ya da sinirlenmeyi kendi sözüyle söyledi; onun kelimesi üzerinden keşfet,
+      buradan başka bir mekanizma çıkarma.
+    rag: [duygu_kesfi]
+    hipotez: false
+    sablon: kelime_kesfi
+
+  - id: K15b_davranis_dogrulama
+    kosul: {etki: [olumsuz_davranis], onceki_kural: [K15_olumsuz_davranis, K15b_davranis_dogrulama]}
+    strateji: oz_farkindalik_bdt
+    gerekce: >-
+      Davranışın niyeti bir önceki yanıtta soruldu; şimdi bir tahmini (ör. kıskançlık) kesin
+      söylemeden, tek bir soruyla doğrulatabilirsin.
+    rag: [oz_farkindalik]
 
   - id: K15_olumsuz_davranis
     kosul: {etki: [olumsuz_davranis]}

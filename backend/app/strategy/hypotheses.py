@@ -11,10 +11,13 @@ Kurallar (Sevcan'ın kararları, 2026-12-09):
   kıskançlık ile haset gibi yakın hipotezler ayrı kalır.
 - Her öneri, soru, cevap ve durum değişikliği `hypothesis_events` tablosuna yazılır.
 
+- **Ret turunda yeni tahmin yok** (E3): kullanıcı bu mesajda bir hipotezi reddettiyse analizin
+  bu mesajdaki mekanizma önerileri kaydedilmez; reddedilenin yerine yeni bir tahmin konmaz.
+
 Kanıt merdiveni (strateji seçimi için): bir hipotez yalnızca şu dayanaklardan biri varsa kanıt
-sayılır: kullanıcı doğruladı > kullanıcının söylediği bir duygu onu destekliyor > analiz onu
-art arda ikinci kez öneriyor. İlk kez ve yalnızca tahminle önerilen hipotez "gözlem"dir:
-kaydedilir, doğrulatılabilir ama strateji seçtirmez.
+sayılır: kullanıcı doğruladı > kullanıcının söylediği bir duygu onu destekliyor. Sistemin kendi
+tahminini tekrar etmesi hiçbir koşulda kanıt değildir (E2, Sevcan 2026-12-09). Dayanağı olmayan
+hipotez "gözlem"dir: kaydedilir, doğrulatılabilir ama strateji seçtirmez.
 """
 
 import uuid
@@ -39,7 +42,6 @@ SUPPORTING_EMOTIONS = {
 BASIS_LABELS = {
     "dogrulandi": "kullanıcı doğruladı",
     "ifade_edilen_duygu": "kullanıcının söylediği duygu destekliyor",
-    "tekrar_onerildi": "art arda ikinci kez önerildi",
 }
 
 
@@ -177,7 +179,15 @@ def update(
             set_status(db, hypothesis, "reddedildi", user_message_id, "ret")
             summary["rejected"].append(mechanism)
 
-    # 3. Yeni öneriler
+    # 3. Yeni öneriler. Ret turunda reddedilenin yerine yeni tahmin konmaz (E3).
+    if summary["rejected"]:
+        for mechanism in analysis.olasi_mekanizmalar:
+            hypothesis = existing.get(mechanism)
+            if hypothesis is not None:
+                log(db, hypothesis, "yok_sayildi", user_message_id)
+            summary["ignored"].append(f"öneri: {mechanism} (ret turunda yeni tahmin kaydedilmez)")
+        db.flush()
+        return summary
     for mechanism in analysis.olasi_mekanizmalar:
         hypothesis = existing.get(mechanism)
         if hypothesis is None:
@@ -204,14 +214,15 @@ def evidence(
     user_message_id: uuid.UUID,
     recent_message_ids: list[uuid.UUID],
     analysis: MessageAnalysis | None,
-    proposed_before: set[str],
+    rejection_turn: bool = False,
 ) -> list[Evidence]:
     """Bu turdaki aktif hipotezler ve kanıt dayanakları.
 
-    proposed_before: bu mesajdan önce de önerilmiş (tabloda var olan) mekanizmalar.
+    rejection_turn: kullanıcı bu mesajda bir hipotezi reddetti; analizin bu mesajdaki önerileri
+    hiçbir hipotezi yeniden etkinleştirmez.
     """
     stated = set(analysis.duygular) if analysis else set()
-    proposed_now = set(analysis.olasi_mekanizmalar) if analysis else set()
+    proposed_now = set(analysis.olasi_mekanizmalar) if analysis and not rejection_turn else set()
     found = []
     current = active(db, conversation_id, [*recent_message_ids, user_message_id])
     # Pencerenin dışında kalmış ama bu mesajda yeniden önerilen hipotez de aktiftir.
@@ -226,8 +237,6 @@ def evidence(
             basis = "dogrulandi"
         elif SUPPORTING_EMOTIONS.get(h.mechanism, set()) & stated:
             basis = "ifade_edilen_duygu"
-        elif h.mechanism in proposed_now and h.mechanism in proposed_before:
-            basis = "tekrar_onerildi"
         else:
             basis = None
         origin = "bu_mesaj" if h.source_message_id == user_message_id else "onceki_tur"

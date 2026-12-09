@@ -28,7 +28,7 @@ from app.analysis.analyzer import MessageAnalysis
 from app.chat.models import Conversation
 from app.core.config import get_settings
 from app.core.db import get_session_factory
-from app.evaluation.language import assertive_phrases
+from app.evaluation.language import assertive_phrases, tentative_phrases
 from app.llm.base import LLMClient, LLMMessage, LLMResult
 from app.llm.factory import get_llm
 from app.orchestrator.models import PipelineTrace
@@ -58,6 +58,19 @@ class RecordingLLM(LLMClient):
         return result
 
 
+def guard_note(guard: dict | None) -> str:
+    """Kök denetiminin analize yaptığı düzeltme (tahmine taşınan ya da olumsuz kullanıldığı
+    için çıkarılan duygular)."""
+    if not guard or not (guard.get("moved_to_guess") or guard.get("dropped_negated")):
+        return "değişiklik yok"
+    parts = []
+    if guard.get("moved_to_guess"):
+        parts.append("tahmine taşındı: " + ", ".join(guard["moved_to_guess"]))
+    if guard.get("dropped_negated"):
+        parts.append("olumsuz kullanıldığı için çıkarıldı: " + ", ".join(guard["dropped_negated"]))
+    return "; ".join(parts)
+
+
 def describe_turn(step: dict, trace: dict, analysis: MessageAnalysis | None, reply: str) -> str:
     strategy = trace.get("strategy", {})
     rag = trace.get("rag", {})
@@ -70,6 +83,8 @@ def describe_turn(step: dict, trace: dict, analysis: MessageAnalysis | None, rep
             "verification_question",
             "interpersonal_instruction",
             "no_question_turn",
+            "rejection_turn",
+            "perspective_allowed",
             "safety_check",
             "support_reminder",
         )
@@ -112,6 +127,8 @@ def describe_turn(step: dict, trace: dict, analysis: MessageAnalysis | None, rep
             else ""
         ),
         f"- Dinleme modu: {json.dumps(trace.get('listening_mode'), ensure_ascii=False)}",
+        "- Duygu denetimi (E1, analizin ham çıktısı üstte): "
+        + guard_note(trace.get("emotion_guard")),
         f"- Eklenen talimatlar: {', '.join(flags) or 'yok'}",
         "",
         "**3. LLM yanıtı**",
@@ -122,6 +139,9 @@ def describe_turn(step: dict, trace: dict, analysis: MessageAnalysis | None, rep
         "",
         "**Kesin dil işaretleri (yalnızca ölçüm):** "
         + (", ".join(assertive_phrases(reply)) or "yok"),
+        "",
+        "**İhtiyatlı ifadeler (yalnızca ölçüm; bağlama göre insan değerlendirir):** "
+        + (", ".join(tentative_phrases(reply)) or "yok"),
         "",
     ]
     return "\n".join(lines)

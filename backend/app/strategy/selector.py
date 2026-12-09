@@ -49,8 +49,8 @@ ORIGIN_LABELS = {"bu_mesaj": "bu mesaj", "onceki_tur": "önceki tur"}
 class Facts:
     """Bir turda kuralların bakabileceği her şey.
 
-    Hipotezlerden yalnızca dayanağı olanlar (doğrulanmış, söylenen duyguyla desteklenen ya da
-    art arda önerilen) kanıt sayılır; yalnızca tahmin olanlar strateji seçtirmez.
+    Hipotezlerden yalnızca dayanağı olanlar (kullanıcının doğruladığı ya da söylediği bir duyguyla
+    desteklenen) kanıt sayılır; yalnızca tahmin olanlar strateji seçtirmez.
     """
 
     def __init__(
@@ -59,11 +59,13 @@ class Facts:
         analysis: MessageAnalysis | None,
         evidence: list[Evidence],
         listening_mode: bool = False,
+        previous_rule: str | None = None,
     ) -> None:
         self.risk_level = risk_level
         self.analysis = analysis
         self.evidence = {e.mechanism: e for e in evidence if e.basis is not None}
         self.listening_mode = listening_mode
+        self.previous_rule = previous_rule
 
 
 class Condition(BaseModel, extra="forbid"):
@@ -80,6 +82,9 @@ class Condition(BaseModel, extra="forbid"):
     analiz_yok: bool | None = None
     carpitma: list[str] | None = None
     dinleme_modu: bool | None = None
+    celiskili_duygu: bool | None = None
+    # Önceki yanıtı seçen kural bu listedeyse (ör. davranış önce anlaşıldıysa doğrulamaya geç).
+    onceki_kural: list[str] | None = None
     # Alt koşullardan EN AZ BİRİ tutmalı (ör. "duygu kıskançlık YA DA mekanizma sosyal
     # karşılaştırma"). Diğer alanlarla VE ile birleşir.
     herhangi: "Condition | None" = None
@@ -95,6 +100,13 @@ class Condition(BaseModel, extra="forbid"):
                 (
                     facts.listening_mode == self.dinleme_modu,
                     ["kullanıcı yalnızca dinlenmek istiyor"],
+                )
+            )
+        if self.onceki_kural is not None:
+            results.append(
+                (
+                    facts.previous_rule in self.onceki_kural,
+                    [f"önceki kural: {facts.previous_rule}"],
                 )
             )
         if self.analiz_yok is not None:
@@ -126,10 +138,14 @@ class Condition(BaseModel, extra="forbid"):
             "yogunluk_degil": lambda: (a.yogunluk not in self.yogunluk_degil, []),
             "carpitma_var": lambda: (
                 (a.carpitma != "yok") == self.carpitma_var,
-                [f"olası çarpıtma: {a.carpitma}"],
+                [f"olası çarpıtma: {a.carpitma}" if a.carpitma != "yok" else "çarpıtma yok"],
             ),
             "kararsizlik": lambda: (a.kararsizlik == self.kararsizlik, ["iki yönlü duygu"]),
             "carpitma": lambda: (a.carpitma in self.carpitma, [f"olası çarpıtma: {a.carpitma}"]),
+            "celiskili_duygu": lambda: (
+                a.celiskili_duygu == self.celiskili_duygu,
+                ["aynı anda iki zıt duygu"],
+            ),
         }
         for name, check in analysis_fields.items():
             if getattr(self, name) is not None:
@@ -214,9 +230,10 @@ def select(
     evidence: list[Evidence] | None = None,
     previous_strategy: str | None = None,
     listening_mode: bool = False,
+    previous_rule: str | None = None,
 ) -> StrategyDecision:
     """Koşulu tutan ilk kuralın stratejisini döndürür (son kural her zaman tutar)."""
-    facts = Facts(risk_level, analysis, evidence or [], listening_mode)
+    facts = Facts(risk_level, analysis, evidence or [], listening_mode, previous_rule)
     for rule in load_rules():
         matched, found = rule.kosul.evaluate(facts)
         if matched:

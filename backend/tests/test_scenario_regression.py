@@ -105,10 +105,11 @@ def test_s002_never_falls_back_to_default_listening(client, auth_headers, fake_l
             headers=auth_headers,
         )
     rule_ids = [t["strategy"]["rule_id"] for t in traces(db)]
-    assert "K18_varsayilan" not in rule_ids
-    # Üçüncü turda önceki turun hipotezi de kanıt olarak görünür.
+    assert "K20_varsayilan" not in rule_ids
+    # Üçüncü turda strateji önceki turla bağlantılı kalır (E2'den sonra tahminin tekrarı değil,
+    # davranışın niyetinin önceki turda sorulmuş olması kanıttır).
     third = traces(db)[2]
-    assert any("önceki tur" in e for e in third["strategy"]["evidence"])
+    assert any("önceki kural" in e for e in third["strategy"]["evidence"])
     assert third["strategy"]["previous_strategy"] == "oz_farkindalik_bdt"
 
 

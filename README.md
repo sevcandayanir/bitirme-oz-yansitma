@@ -132,6 +132,18 @@ docker compose exec backend python -m scripts.eval_risk --layer combined   # sö
 Sentetik test seti: `backend/tests/data/risk_cases_tr.jsonl` (137 örnek). Son rapor:
 [sözlük](docs/risk_degerlendirme_sozluk.md), [sözlük + LLM](docs/risk_degerlendirme_birlesik.md). Arama kalitesi: [docs/retrieval_degerlendirme.md](docs/retrieval_degerlendirme.md).
 
+## Mesaj analizi ve etik katman
+
+Risk sınıflandırmasıyla aynı anda tek bir LLM çağrısı mesajı analiz eder: konu, duygular, olası
+otomatik düşünce, olası bilişsel çarpıtma, konuşma amacı ve etik kategori (normal, romantik bağ,
+bağımlılık, profesyonel sınır, tanı talebi, karar talebi, kriz). Etiketler gözlemseldir, tanı
+değildir ve kullanıcıya gösterilmez. Etik kategori için `backend/app/safety/ethics/policies_tr.yaml`
+dosyasındaki zorunlu öğeler o mesajın yanıt talimatına eklenir.
+
+```bash
+docker compose exec backend python -m scripts.eval_ethics   # 105 sentetik örnek, LLM gerekir
+```
+
 ## API (şu ana kadar)
 
 | Uç nokta | Açıklama |
@@ -204,3 +216,12 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Tanışma ekranı (kayıttan sonra, atlanabilir) ve "Profilim": beklenti, tercih edilen tarz, güvenilen kişi; profil modele eklenir, silinebilir
 - Süreç paneli: DEMO_MODE=true iken her yanıtın altında "Sistem ne düşündü?" (risk, katmanlar, sinyaller, bağlam); üretimde açılamaz
 - 207 test
+
+### Aşama 5: Etik katman ve mesaj analizi
+- Tek LLM çağrısında analiz + etik kategori (JSON şema), risk ile paralel; bozuk yanıtta bir kez
+  yeniden deneme, başarısızlıkta analizsiz devam
+- Etik sınır politikaları (önerinin 8. bölümü + karar talebi) yanıt talimatına eklenir
+- Etik analiz "kriz" derse ve risk düşükse temkinli (orta) moda geçilir
+- Otomatik düşünce karar izine yalnızca demo modunda yazılır
+- Süreç panelinde konu, duygular, çarpıtma, amaç, etik kategori
+- 105 örneklik etik test seti ve ölçüm betiği; 225 test

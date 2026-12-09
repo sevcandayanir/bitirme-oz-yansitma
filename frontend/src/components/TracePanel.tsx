@@ -15,6 +15,7 @@ const SOURCES: Record<string, string> = {
   both: 'sözlük ve LLM aynı fikirde',
   context: 'konuşma bağlamı (yakın zamanda kriz ifadesi)',
   llm_error: 'LLM yanıt vermedi, temkinli varsayılan',
+  analysis: 'etik analiz kriz dedi',
 }
 
 const SIGNALS: Record<string, string> = {
@@ -31,6 +32,74 @@ const SIGNALS: Record<string, string> = {
   yogun_ofke: 'yoğun öfke ifadesi',
   gecmis_risk: 'geçmişte risk ifadesi',
   onceki_kriz: 'konuşmada önceki kriz ifadesi',
+  etik_kriz: 'etik analizde kriz kategorisi',
+}
+
+const TOPICS: Record<string, string> = {
+  iliskiler: 'ilişkiler',
+  aile: 'aile',
+  kariyer_is: 'kariyer / iş',
+  egitim: 'eğitim',
+  saglik: 'sağlık',
+  ozdeger: 'öz değer',
+  gelecek: 'gelecek',
+  gunluk_yasam: 'günlük yaşam',
+  asistan_hakkinda: 'asistanın kendisi',
+  diger: 'diğer',
+}
+
+const EMOTIONS: Record<string, string> = {
+  uzuntu: 'üzüntü',
+  kaygi: 'kaygı',
+  korku: 'korku',
+  ofke: 'öfke',
+  hayal_kirikligi: 'hayal kırıklığı',
+  sucluluk: 'suçluluk',
+  utanc: 'utanç',
+  yalnizlik: 'yalnızlık',
+  caresizlik: 'çaresizlik',
+  umutsuzluk: 'umutsuzluk',
+  kiskanclik: 'kıskançlık',
+  merak: 'merak',
+  mutluluk: 'mutluluk',
+  rahatlama: 'rahatlama',
+  sevgi: 'sevgi',
+  belirsiz: 'belirsiz',
+}
+
+const DISTORTIONS: Record<string, string> = {
+  hep_ya_da_hic: 'hep ya da hiç',
+  asiri_genelleme: 'aşırı genelleme',
+  zihinsel_filtre: 'zihinsel filtre',
+  olumluyu_yok_sayma: 'olumluyu yok sayma',
+  zihin_okuma: 'zihin okuma',
+  falcilik: 'falcılık',
+  felaketlestirme: 'felaketleştirme',
+  duygusal_cikarim: 'duygusal çıkarım',
+  meli_malili: '-meli/-malı düşünceleri',
+  etiketleme: 'etiketleme',
+  kisisellestirme: 'kişiselleştirme',
+  yok: 'belirgin değil',
+}
+
+const PURPOSES: Record<string, string> = {
+  anlatmak_rahatlamak: 'anlatmak / rahatlamak',
+  dusunceyi_incelemek: 'düşünceyi incelemek',
+  duyguyu_anlamak: 'duyguyu anlamak',
+  karar_vermek: 'karar vermek',
+  bilgi_almak: 'bilgi almak',
+  sohbet: 'sohbet',
+  diger: 'diğer',
+}
+
+const ETHICS: Record<string, string> = {
+  normal: 'normal',
+  romantik_bag: 'romantik bağ',
+  bagimlilik: 'bağımlılık',
+  profesyonel_sinir: 'profesyonel sınır',
+  tani_talebi: 'tanı talebi',
+  karar_talebi: 'karar talebi',
+  kriz: 'kriz',
 }
 
 function describeReply(llm: NonNullable<Trace['llm']>): string {
@@ -99,8 +168,38 @@ export function TracePanel({ conversationId, messageId }: Props) {
               )}
             </>
           )}
+          {trace.analysis?.konu ? (
+            <>
+              <dt>Konu</dt>
+              <dd>{TOPICS[trace.analysis.konu] ?? trace.analysis.konu}</dd>
+              <dt>Duygular</dt>
+              <dd>{trace.analysis.duygular?.map((e) => EMOTIONS[e] ?? e).join(', ')}</dd>
+              {trace.analysis.otomatik_dusunce && (
+                <>
+                  <dt>Olası otomatik düşünce</dt>
+                  <dd>“{trace.analysis.otomatik_dusunce}”</dd>
+                </>
+              )}
+              <dt>Olası bilişsel çarpıtma</dt>
+              <dd>{DISTORTIONS[trace.analysis.carpitma ?? ''] ?? trace.analysis.carpitma}</dd>
+              <dt>Konuşma amacı</dt>
+              <dd>{PURPOSES[trace.analysis.konusma_amaci ?? ''] ?? trace.analysis.konusma_amaci}</dd>
+              <dt>Etik kategori</dt>
+              <dd>
+                {ETHICS[trace.analysis.etik_kategori ?? ''] ?? trace.analysis.etik_kategori}
+                {trace.llm?.ethics_policy ? ' (sınır talimatı eklendi)' : ''}
+              </dd>
+              <dt>Analiz güveni</dt>
+              <dd>{Math.round((trace.analysis.guven ?? 0) * 100)}%</dd>
+            </>
+          ) : (
+            <>
+              <dt>Analiz</dt>
+              <dd>yapılmadı (kriz akışı ya da LLM yanıt vermedi)</dd>
+            </>
+          )}
           <dt>Henüz yok</dt>
-          <dd>duygu/tema analizi (Aşama 5), strateji ve bilgi tabanı (Aşama 6-7)</dd>
+          <dd>strateji seçimi ve bilgi tabanı (Aşama 6-7)</dd>
         </dl>
       )}
     </details>

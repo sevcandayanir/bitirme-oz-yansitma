@@ -36,6 +36,16 @@ export type Trace = {
     llm_called: boolean
     llm_error: boolean
   }
+  analysis?: {
+    available?: false
+    konu?: string
+    duygular?: string[]
+    otomatik_dusunce?: string | null
+    carpitma?: string
+    konusma_amaci?: string
+    etik_kategori?: string
+    guven?: number
+  }
   llm?: {
     called: boolean
     reason?: string
@@ -46,6 +56,7 @@ export type Trace = {
     supportive_mode?: boolean
     support_reminder?: boolean
     profile_context?: boolean
+    ethics_policy?: string | null
     error?: string
   }
 }

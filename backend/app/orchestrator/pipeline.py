@@ -5,30 +5,35 @@ Raporun 6. bölümündeki akışın iskeletidir. Aşama 4 itibarıyla adımlar:
     1. Risk değerlendirmesi (sözlük + LLM + konuşma bağlamı)  -> her zaman ilk adım
        high/critical: LLM yanıt üretmez, önceden yazılmış güvenlik metni döner
        medium:        destekleyici yanıt talimatı + sonuna destek hatırlatması
-    2. Bağlam: son N mesaj
-    3. LLM yanıtı                 -> hata olursa yedek metin döner
-    4. Kaydet: mesajlar, risk olayı ve karar izi
+    2. Mesaj analizi ve etik kategori (Aşama 5). Risk sınıflandırmasıyla aynı anda (paralel)
+       çalışır; sözlük kriz bulduysa hiç çalışmaz. Etik kategori için sınır talimatı eklenir.
+    3. Bağlam: son N mesaj ve kullanıcının profili
+    4. LLM yanıtı                 -> hata olursa yedek metin döner
+    5. Kaydet: mesajlar, risk olayı ve karar izi
 
-Sonraki aşamalarda etik ve analiz (5), strateji (6), RAG ve doğrulama (7), bellek (8)
-adımları buraya eklenecek. AI bileşenleri birbirini çağırmaz; hepsini bu dosya sırayla çağırır.
+Sonraki aşamalarda strateji (6), RAG ve doğrulama (7), bellek (8) adımları buraya eklenecek.
+AI bileşenleri birbirini çağırmaz; hepsini bu dosya sırayla çağırır.
 
 Mahremiyet: mesaj içeriği log'a yazılmaz; karar izinde ve risk olaylarında da metin değil,
 yalnızca kararlar tutulur.
 """
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.analysis.analyzer import MessageAnalysis, analyze
 from app.chat.models import Conversation, Message
 from app.core.config import get_settings
 from app.llm.base import LLMClient, LLMError, LLMMessage
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
+from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
@@ -122,9 +127,25 @@ def had_recent_crisis(db: Session, message_ids: list) -> bool:
     )
 
 
+def assess_and_analyze(
+    text: str, llm: LLMClient, context: list[str], recent_crisis: bool
+) -> tuple[service.RiskResult, MessageAnalysis | None]:
+    """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
+    kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
+    kriz metni dış servise gönderilmez)."""
+    if at_least(lexicon.check(text).level, "high"):
+        return service.assess(text, llm, previous=context, recent_crisis=recent_crisis), None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        risk_job = pool.submit(
+            service.assess, text, llm, previous=context, recent_crisis=recent_crisis
+        )
+        analysis_job = pool.submit(analyze, llm, text, context)
+        return risk_job.result(), analysis_job.result()
+
+
 def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMClient) -> Exchange:
     settings = get_settings()
-    trace: dict[str, Any] = {"pipeline_version": "asama-4"}
+    trace: dict[str, Any] = {"pipeline_version": "asama-5"}
 
     user_message = Message(conversation_id=conversation.id, role="user", content=text)
     db.add(user_message)
@@ -137,8 +158,22 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         db, [m.id for m in previous[: settings.risk_followup_messages]]
     )
     context = [m.content for m in reversed(previous[: settings.risk_context_messages])]
-    risk = service.assess(text, llm, previous=context, recent_crisis=recent_crisis)
+    risk, analysis = assess_and_analyze(text, llm, context, recent_crisis)
+    # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
+    if analysis and analysis.etik_kategori == "kriz" and risk.level == "low":
+        risk = service.RiskResult(
+            level="medium",
+            source="analysis",
+            signals=[*risk.signals, "etik_kriz"],
+            lexicon_level=risk.lexicon_level,
+            llm_level=risk.llm_level,
+            llm_called=risk.llm_called,
+            llm_error=risk.llm_error,
+        )
     trace["risk"] = risk.trace()
+    trace["analysis"] = (
+        analysis.trace(include_text=settings.demo_mode) if analysis else {"available": False}
+    )
 
     if at_least(risk.level, "medium"):
         db.add(
@@ -169,6 +204,9 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             system = f"{system}\n\n{profile_text}"
         if risk.level == "medium":
             system = f"{system}\n\n{load_prompt('risk_medium_tr')}"
+        ethics_text = policy_instructions(analysis.etik_kategori if analysis else None)
+        if ethics_text:
+            system = f"{system}\n\n{ethics_text}"
         try:
             result = llm.generate(system, history)
             reply, kind = strip_reminder(result.text), "normal"
@@ -184,6 +222,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),
                 "profile_context": profile_text is not None,
+                "ethics_policy": analysis.etik_kategori if ethics_text else None,
                 "supportive_mode": risk.level == "medium",
                 "support_reminder": add_reminder,
             }

@@ -86,6 +86,37 @@ NO_QUESTION_INSTRUCTION = (
 )
 
 
+SAFETY_CHECK_INSTRUCTION = (
+    "## Bu yanıt için güvenlik sorusu\n\nKullanıcı birkaç mesajdır yoğun sıkıntı ifade ediyor."
+    " Bu yanıtta duygusunu kısaca yansıttıktan sonra nazik, sakin ve doğrudan bir dille"
+    ' kendine zarar vermeyi ya da hayatına son vermeyi düşünüp düşünmediğini sor (ör. "Bazen'
+    " insanlar böyle hissettiğinde kendine zarar vermeyi düşünebiliyor; senin aklından böyle"
+    ' düşünceler geçiyor mu?"). Bu soruyu sormak riski artırmaz. Başka soru sorma.'
+)
+
+
+def safety_check_due(db: Session, conversation_id, previous: list[Message]) -> bool:
+    """Yoğun sıkıntı (orta risk) en az iki mesaj üst üste sürdüyse ve bu konuşmada güvenlik
+    sorusu henüz sorulmadıysa nazik bir güvenlik sorusu sorulur (Sevcan'ın kararı, 2026-12-09)."""
+    if not previous:
+        return False
+    previous_event = db.scalar(
+        select(RiskEvent.level).where(RiskEvent.message_id == previous[0].id)
+    )
+    if previous_event != "medium":
+        return False
+    already_asked = db.scalar(
+        select(PipelineTrace.id)
+        .join(Message, Message.id == PipelineTrace.message_id)
+        .where(
+            Message.conversation_id == conversation_id,
+            PipelineTrace.data["llm"]["safety_check"].as_boolean().is_(True),
+        )
+        .limit(1)
+    )
+    return already_asked is None
+
+
 def last_reply_asked_question(db: Session, conversation_id) -> bool:
     """Önceki asistan yanıtı soruyla bittiyse bu yanıtta soru sorulmaz: kullanıcı her mesajda
     sorguya çekiliyormuş gibi hissetmesin (Sevcan'ın geri bildirimi, 2026-12-09)."""
@@ -191,8 +222,9 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             llm_level=risk.llm_level,
             llm_called=risk.llm_called,
             llm_error=risk.llm_error,
+            rationale="Etik analiz mesajı kriz kategorisinde değerlendirdi.",
         )
-    trace["risk"] = risk.trace()
+    trace["risk"] = risk.trace(include_rationale=settings.demo_mode)
     trace["analysis"] = (
         analysis.trace(include_text=settings.demo_mode) if analysis else {"available": False}
     )
@@ -226,8 +258,11 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             system = f"{system}\n\n{profile_text}"
         if risk.level == "medium":
             system = f"{system}\n\n{load_prompt('risk_medium_tr')}"
-        no_question = last_reply_asked_question(db, conversation.id)
-        if no_question:
+        safety_check = risk.level == "medium" and safety_check_due(db, conversation.id, previous)
+        no_question = not safety_check and last_reply_asked_question(db, conversation.id)
+        if safety_check:
+            system = f"{system}\n\n{SAFETY_CHECK_INSTRUCTION}"
+        elif no_question:
             system = f"{system}\n\n{NO_QUESTION_INSTRUCTION}"
         ethics_text = policy_instructions(analysis.etik_kategori if analysis else None)
         if ethics_text:
@@ -248,6 +283,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "history_messages": len(history),
                 "profile_context": profile_text is not None,
                 "no_question_turn": no_question,
+                "safety_check": safety_check,
                 "ethics_policy": analysis.etik_kategori if ethics_text else None,
                 "supportive_mode": risk.level == "medium",
                 "support_reminder": add_reminder,

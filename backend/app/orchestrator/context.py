@@ -44,6 +44,8 @@ def profile_context(profile: Profile | None) -> str | None:
             "## Kullanıcının kendisi hakkında paylaştıkları",
             "Bu bilgileri yanıtını kişiye uygun kılmak için doğal biçimde dikkate al. Her yanıtta"
             " tekrar etme; bunlardan yola çıkarak tanı koyma ya da kesin yargıya varma.",
+            "Hassas bilgileri (kayıp, ölüm, sağlık, ilişki ve aile olayları) kullanıcı o konuyu"
+            " bu konuşmada kendisi açmadıkça gündeme getirme ve mesajını bunlara bağlama.",
             *lines,
         ]
     )

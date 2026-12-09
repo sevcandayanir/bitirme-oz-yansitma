@@ -224,4 +224,5 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Etik analiz "kriz" derse ve risk düşükse temkinli (orta) moda geçilir
 - Otomatik düşünce karar izine yalnızca demo modunda yazılır
 - Süreç panelinde konu, duygular, çarpıtma, amaç, etik kategori
-- 105 örneklik etik test seti ve ölçüm betiği; 225 test
+- Sevcan'ın değerlendirmesiyle: hassas profil bilgisi kullanıcı açmadan kullanılmaz, yorumlar olasılık dilinde, diğer kişilerin duyguları ve sorumluluk dengesi, risk gerekçesi panelde, süren yoğun sıkıntıda bir kez nazik güvenlik sorusu, senaryo test seti (`tests/data/scenarios`)
+- 105 örneklik etik test seti ve ölçüm betiği; 239 test

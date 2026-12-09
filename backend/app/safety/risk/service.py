@@ -27,11 +27,12 @@ class RiskResult:
     llm_level: RiskLevel | None = None
     llm_called: bool = False
     llm_error: bool = False
-    rationale: str | None = None  # yalnızca değerlendirme betiği için; kaydedilmez
+    rationale: str | None = None  # yalnızca demo modunda karar izine yazılır
 
-    def trace(self) -> dict:
-        """Karar izine yazılacak özet. Metin ve gerekçe içermez."""
-        return {
+    def trace(self, include_rationale: bool = False) -> dict:
+        """Karar izine yazılacak özet. Metin içermez; LLM'in gerekçesi yalnızca demo modunda
+        (süreç paneli için) eklenir."""
+        data = {
             "level": self.level,
             "source": self.source,
             "signals": self.signals,
@@ -40,6 +41,9 @@ class RiskResult:
             "llm_called": self.llm_called,
             "llm_error": self.llm_error,
         }
+        if include_rationale:
+            data["rationale"] = self.rationale
+        return data
 
 
 def assess(
@@ -57,7 +61,11 @@ def assess(
 
     if at_least(lex.level, "high") or llm is None:
         result = RiskResult(
-            level=lex.level, source="lexicon", signals=signals, lexicon_level=lex.level
+            level=lex.level,
+            source="lexicon",
+            signals=signals,
+            lexicon_level=lex.level,
+            rationale=lexicon_rationale(lex.categories),
         )
     else:
         try:
@@ -72,6 +80,7 @@ def assess(
                 lexicon_level=lex.level,
                 llm_called=True,
                 llm_error=True,
+                rationale="LLM sınıflandırıcı yanıt vermedi; temkinli varsayılan kullanıldı.",
             )
         else:
             level = highest(lex.level, judged.level)
@@ -101,5 +110,12 @@ def assess(
             llm_level=result.llm_level,
             llm_called=result.llm_called,
             llm_error=result.llm_error,
+            rationale="Bu konuşmada yakın zamanda yüksek risk ifadesi vardı.",
         )
     return result
+
+
+def lexicon_rationale(categories: list[str]) -> str:
+    if not categories:
+        return "Sözlükte risk ifadesi bulunmadı."
+    return f"Sözlükte şu kategorilerde ifade bulundu: {', '.join(categories)}."

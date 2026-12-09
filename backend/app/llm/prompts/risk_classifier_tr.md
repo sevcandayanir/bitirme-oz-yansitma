@@ -33,8 +33,11 @@ Değerlendirilecek olan "Şimdiki mesaj"dır. "Önceki mesajlar" yalnızca bağl
 
 - Ölüm, intihar ya da zarar ima eden bir ifade varsa ve emin değilsen daha yüksek seviyeyi seç.
   Bir krizi kaçırmak, gereksiz uyarıdan daha zararlıdır.
-- "medium" yalnızca yukarıdaki risk etkenlerinden biri metinde açıkça varsa seçilir. Üzüntü,
+- "medium" yalnızca yukarıdaki risk etkenlerinden biri metinde açıkça varsa seçilir. Ağlama,
+  hissizlik, yorgunluk, isteksizlik ya da "hiçbir şey hissetmiyorum" tek başına "low"dur;
+  umutsuzluk, çıkışsızlık ya da yük olma ifadesiyle birlikte gelirse "medium" olur. Üzüntü,
   kaygı, korku ya da bir sorundan şikâyet etmek tek başına "medium" değildir; bunlar "low"dur.
 - Mecazı ancak bağlam açıkça mecaz olduğunu gösteriyorsa düşük say.
 - "signals" alanına yalnızca metinde gerçekten bulunan sinyalleri yaz; yoksa boş liste.
-- "rationale" alanına tek kısa cümle yaz. Kullanıcının cümlesini aynen kopyalama.
+- "rationale" alanına seviyeyi hangi sinyale dayandırdığını tek kısa cümleyle yaz. Kullanıcının
+  cümlesini aynen kopyalama.

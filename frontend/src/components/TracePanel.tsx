@@ -9,6 +9,14 @@ const LEVELS: Record<string, string> = {
   critical: 'kritik',
 }
 
+// Seviyelerin klinik olmayan anlamları (Sevcan'ın önerisi)
+const LEVEL_MEANINGS: Record<string, string> = {
+  low: 'duygusal sıkıntı',
+  medium: 'yoğun sıkıntı',
+  high: 'kendine ya da başkasına zarar düşüncesi',
+  critical: 'yakın ve acil tehlike',
+}
+
 const SOURCES: Record<string, string> = {
   lexicon: 'sözlük',
   llm: 'LLM sınıflandırıcı',
@@ -135,8 +143,15 @@ export function TracePanel({ conversationId, messageId }: Props) {
         <dl>
           <dt>Risk seviyesi</dt>
           <dd>
-            {LEVELS[trace.risk.level]} ({SOURCES[trace.risk.source] ?? trace.risk.source})
+            {LEVELS[trace.risk.level]}: {LEVEL_MEANINGS[trace.risk.level]} (
+            {SOURCES[trace.risk.source] ?? trace.risk.source})
           </dd>
+          {trace.risk.rationale && (
+            <>
+              <dt>Risk gerekçesi</dt>
+              <dd>{trace.risk.rationale}</dd>
+            </>
+          )}
           <dt>Katmanlar</dt>
           <dd>
             sözlük: {LEVELS[trace.risk.lexicon_level]}, LLM:{' '}
@@ -163,6 +178,8 @@ export function TracePanel({ conversationId, messageId }: Props) {
                     son {trace.llm.history_messages} mesaj
                     {trace.llm.profile_context ? ', profil bilgisi kullanıldı' : ', profil yok'}
                     {trace.llm.support_reminder ? ', destek hatırlatması eklendi' : ''}
+                    {trace.llm.safety_check ? ', nazik güvenlik sorusu istendi' : ''}
+                    {trace.llm.no_question_turn ? ', bu yanıtta soru sorulmadı (yansıtma)' : ''}
                   </dd>
                 </>
               )}

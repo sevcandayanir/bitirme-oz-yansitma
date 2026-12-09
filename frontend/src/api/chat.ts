@@ -35,6 +35,7 @@ export type Trace = {
     llm_level: string | null
     llm_called: boolean
     llm_error: boolean
+    rationale?: string | null
   }
   analysis?: {
     available?: false
@@ -57,6 +58,8 @@ export type Trace = {
     support_reminder?: boolean
     profile_context?: boolean
     ethics_policy?: string | null
+    safety_check?: boolean
+    no_question_turn?: boolean
     error?: string
   }
 }

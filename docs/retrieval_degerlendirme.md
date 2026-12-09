@@ -16,3 +16,24 @@ başaramıyorum." Beklenen: aşırı genelleme; model "hep ya da hiç" doküman�
 
 Not: Sorular ve dokümanlar aynı geliştirici tarafından yazıldı; bağımsız sorularla tekrar
 ölçülmelidir.
+
+## Aşama 6 güncellemesi (11 doküman, 48 soru)
+
+Beş yeni strateji dokümanı ve 15 yeni soru eklendikten sonra, GitHub Actions'ta gerçek bge-m3 ile
+(filtresiz arama, yani en zor durum):
+
+| Ölçüt | Aşama 3 (6 doküman, 33 soru) | Aşama 6 (11 doküman, 48 soru) |
+| --- | --- | --- |
+| hit@1 | 0.76 | 0.69 |
+| hit@3 | 0.97 | 0.92 |
+| MRR | 0.87 | 0.81 |
+
+İlk 3'te bulunamayan sorular:
+- "Böyle hissettiğim için kendimi suçlu hissediyorum…" (beklenen duygusal doğrulama; değerler ve duygu keşfi geldi)
+- "Bölümümü değiştirmeyi düşünüyorum ama ailem çok üzülecek." (beklenen değerler; motivasyonel görüşme geldi; bu soru iki dokümana da uyuyor)
+- "Herkes bana spor yapmamı söylüyor…" (beklenen motivasyonel görüşme; 4. sırada)
+- "Bir sınavdan düşük aldım…" (Aşama 3'te de sınırdaydı; 4. sırada)
+
+Doküman sayısı arttıkça benzer konulu dokümanlar birbiriyle yarışıyor. Sohbet sırasında arama
+filtresizdir değil, **seçilen stratejinin etiketiyle sınırlıdır**; bu yüzden gerçek kullanımda aday
+doküman sayısı 1-3'tür ve bu tablo alt sınırı gösterir.

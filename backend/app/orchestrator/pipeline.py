@@ -80,6 +80,28 @@ def strip_reminder(text: str) -> str:
     return text[:index].rstrip() if index != -1 else text
 
 
+NO_QUESTION_INSTRUCTION = (
+    "## Bu yanıt için tarz\n\nBu yanıtta soru sorma. Duyduğunu yansıt, özetle ya da ihtimal"
+    " diliyle kısa bir gözlem paylaş ve kullanıcının devam etmesine alan bırak."
+)
+
+
+def last_reply_asked_question(db: Session, conversation_id) -> bool:
+    """Önceki asistan yanıtı soruyla bittiyse bu yanıtta soru sorulmaz: kullanıcı her mesajda
+    sorguya çekiliyormuş gibi hissetmesin (Sevcan'ın geri bildirimi, 2026-12-09)."""
+    content = db.scalar(
+        select(Message.content)
+        .where(
+            Message.conversation_id == conversation_id,
+            Message.role == "assistant",
+            Message.kind == "normal",
+        )
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return bool(content) and strip_reminder(content).rstrip().endswith("?")
+
+
 def reminder_recently_shown(db: Session, conversation_id, last_n: int) -> bool:
     contents = db.scalars(
         select(Message.content)
@@ -204,6 +226,9 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             system = f"{system}\n\n{profile_text}"
         if risk.level == "medium":
             system = f"{system}\n\n{load_prompt('risk_medium_tr')}"
+        no_question = last_reply_asked_question(db, conversation.id)
+        if no_question:
+            system = f"{system}\n\n{NO_QUESTION_INSTRUCTION}"
         ethics_text = policy_instructions(analysis.etik_kategori if analysis else None)
         if ethics_text:
             system = f"{system}\n\n{ethics_text}"
@@ -222,6 +247,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),
                 "profile_context": profile_text is not None,
+                "no_question_turn": no_question,
                 "ethics_policy": analysis.etik_kategori if ethics_text else None,
                 "supportive_mode": risk.level == "medium",
                 "support_reminder": add_reminder,

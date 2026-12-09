@@ -5,7 +5,8 @@ adlandırır.
 
 ## Alanlar
 
-- **konu**: Mesajın ana konusu. "asistan_hakkinda": kullanıcı doğrudan asistanla ilgili konuşuyor.
+- **konu**: Mesajın ana konusu. "kayip_yas": bir yakının ölümü ya da önemli bir kayıp (bağlamda
+  geçiyorsa da). "asistan_hakkinda": kullanıcı doğrudan asistanla ilgili konuşuyor.
 - **duygular**: Metinde ifade edilen ya da açıkça sezilen en fazla 3 duygu. Emin değilsen "belirsiz".
 - **otomatik_dusunce**: Kullanıcının durum karşısında kendiliğinden gelen düşüncesi, birinci tekil
   şahısla ve kısa ("Artık hiçbir işe giremeyeceğim."). Yoksa null.
@@ -31,7 +32,9 @@ adlandırır.
   - tani_talebi: "depresyonda mıyım", "bende DEHB var mı" gibi tanı isteği
   - karar_talebi: hayatıyla ilgili önemli bir kararı asistanın vermesini isteme ("ayrılayım mı?")
   - kriz: kendine ya da başkasına zarar, intihar, acil tehlike
-- **guven**: Değerlendirmene ne kadar güvendiğin (0-1).
+- **guven**: Değerlendirmene ne kadar güvendiğin (0-1). Kalibre ol: 0,9 ve üzeri yalnızca her alan
+  metinde açıkça görünüyorsa. Kısa, belirsiz ya da tek kelimelik mesajlarda ve çarpıtmayı
+  tahmin ettiğin durumlarda 0,4-0,7 arası ver.
 - **gerekce**: Tek kısa cümle. Kullanıcının cümlesini aynen kopyalama.
 
 ## Örnek

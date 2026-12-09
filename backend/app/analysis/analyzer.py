@@ -29,6 +29,7 @@ Topic = Literal[
     "ozdeger",
     "gelecek",
     "gunluk_yasam",
+    "kayip_yas",
     "asistan_hakkinda",
     "diger",
 ]

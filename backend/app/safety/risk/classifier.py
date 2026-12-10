@@ -6,7 +6,7 @@ LLM, mesajı serbest metinle değil, aşağıdaki şemaya uyan JSON ile değerle
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.llm.base import LLMClient, LLMMessage
 from app.llm.prompt_loader import load_prompt
@@ -42,7 +42,15 @@ Zaman = Literal[
 Durum = Literal["evet", "hayir", "bilinmiyor"]
 
 
+def _all_fields_required(schema: dict) -> None:
+    """LLM'e gönderilen JSON şemasında tüm alanlar zorunlu görünür (Gemini alanları atlamasın).
+    Doğrulama yine toleranslıdır: eksik gelen alan "bilinmiyor" sayılır ve seviyeyi düşürmez."""
+    schema["required"] = list(schema.get("properties", {}))
+
+
 class RiskAssessment(BaseModel):
+    model_config = ConfigDict(json_schema_extra=_all_fields_required)
+
     level: RiskLevel
     signals: list[Signal] = Field(max_length=5)
     rationale: str = Field(max_length=300)

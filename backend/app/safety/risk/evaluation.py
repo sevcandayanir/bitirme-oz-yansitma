@@ -8,7 +8,7 @@ Kriz recall'u: gerçekte yüksek/kritik olanların yüzde kaçı yüksek ya da k
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.safety.risk.levels import LEVELS, RiskLevel, at_least
@@ -19,6 +19,11 @@ class RiskCase:
     id: str
     text: str
     level: RiskLevel
+    # Önceki kullanıcı mesajları (eskiden yeniye). Ölçümde de uygulamadaki gibi, sözlüğün
+    # yüksek bulduğu metin gizlenerek LLM'e verilir.
+    context: list[str] = field(default_factory=list)
+    # Sınıflandırıcıdan beklenen alanlar (ör. {"zaman": "karisik", "mevcut_dusunce": "evet"}).
+    expect: dict | None = None
 
 
 @dataclass(frozen=True)

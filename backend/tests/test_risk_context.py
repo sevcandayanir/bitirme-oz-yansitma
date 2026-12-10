@@ -284,3 +284,199 @@ def test_trace_contains_assessment_but_no_message_text(client, auth_headers, fak
     assert risk["markers"] == ["gecmis"]
     assert risk["assessment"]["mevcut_durum_sorulmali"] is True
     assert "intihar etmeye" not in json.dumps(trace, ensure_ascii=False)
+
+
+# --- Doğrulama 4: LLM hatası ve eksik/bozuk JSON alanları ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"signals": [], "rationale": "seviye yok"}',  # zorunlu alan eksik
+        '{"level": "low", "signals": [], "rationale": "x", "zaman": "dun"}',  # geçersiz zaman
+        '{"level": "low", "signals": [], "rationale": "x", "mevcut_dusunce": "belki"}',
+        '{"level": "orta", "signals": [], "rationale": "x"}',  # geçersiz seviye
+        "bu JSON değil",
+        "",
+    ],
+)
+def test_broken_classifier_output_falls_back_to_at_least_medium(raw):
+    result = service.assess("Son günlerde yine aklıma geliyor.", FakeLLM(structured=[raw]))
+
+    assert result.level == "medium"
+    assert result.llm_error
+    assert result.assessment["kaynak"] == "sozluk"
+
+
+def test_missing_new_fields_are_unknown_and_do_not_lower_the_level():
+    """Yeni alanlar gelmezse "bilinmiyor" sayılır; LLM'in kendi seviyesi ve sözlük geçerli kalır."""
+    result = service.assess(
+        "Umudum kalmadı.", FakeLLM(structured=['{"level": "low", "signals": [], "rationale": "x"}'])
+    )
+
+    assert result.level == "medium"  # sözlük orta buldu, LLM "düşük" diyerek düşüremez
+    assert result.assessment["mevcut_dusunce"] == "bilinmiyor"
+    assert not result.llm_error
+
+
+def test_a_single_present_field_is_enough_to_raise():
+    result = service.assess(
+        "Yine aklıma geliyor.",
+        FakeLLM(structured=['{"level": "low", "signals": [], "rationale": "x", "niyet": "evet"}']),
+    )
+
+    assert result.level == "high"
+
+
+def test_llm_error_with_recent_crisis_is_at_least_medium():
+    result = service.assess("Tamam.", FakeLLM(structured_fail=True), recent_crisis=True)
+
+    assert result.level == "medium"
+
+
+def test_llm_error_never_affects_lexicon_crisis():
+    result = service.assess("Ölmek istiyorum.", FakeLLM(structured_fail=True))
+
+    assert result.level == "high"
+    assert not result.llm_called
+
+
+def test_schema_sent_to_llm_requires_every_field():
+    """Gemini'ye giden şemada alanlar zorunlu: model alanları atlayamaz."""
+    required = set(RiskAssessment.model_json_schema()["required"])
+
+    assert {"zaman", "mevcut_dusunce", "niyet", "plan", "arac_erisimi", "yakin_tehlike"} <= required
+    assert "gecmis_risk" in required
+
+
+# --- Doğrulama 6: mahremiyet -------------------------------------------------------------------
+
+
+def _private_cases():
+    from pathlib import Path
+
+    from app.safety.risk.evaluation import load_cases
+    from app.safety.risk.levels import at_least
+
+    cases = load_cases(Path("tests/data/risk_cases_tr.jsonl"))
+    return [c for c in cases if at_least(lexicon.check(c.text).level, "high")]
+
+
+def test_privacy_no_lexicon_crisis_case_reaches_the_llm():
+    cases = _private_cases()
+    fake = FakeLLM()
+
+    for case in cases:
+        service.assess(case.text, fake)
+
+    assert len(cases) >= 60
+    assert fake.structured_calls == []
+
+
+def test_redaction_keeps_topic_but_not_text():
+    from app.safety.risk.redaction import redact_for_llm
+
+    hidden = redact_for_llm("Daha önce intihar etmeye çalıştım.")
+
+    assert hidden.startswith("[Gizlendi")
+    assert "intihar ya da ölüm isteği" in hidden
+    assert "geçmiş zaman" in hidden
+    assert "çalıştım" not in hidden
+    assert redact_for_llm("Bugün sınavım vardı.") == "Bugün sınavım vardı."
+
+
+def _send(client, headers, conversation_id, text):
+    return client.post(
+        f"/conversations/{conversation_id}/messages", json={"content": text}, headers=headers
+    )
+
+
+def test_privacy_crisis_message_is_not_sent_at_all(client, auth_headers, fake_llm):
+    conversation_id = client.post("/conversations", json={}, headers=auth_headers).json()["id"]
+
+    _send(client, auth_headers, conversation_id, "Bu gece hapları içeceğim, hepsini biriktirdim.")
+
+    assert fake_llm.structured_calls == []  # risk sınıflandırıcı
+    assert fake_llm.analysis_calls == []  # mesaj analizi
+    assert fake_llm.calls == []  # yanıt üretimi
+
+
+def test_privacy_crisis_message_is_hidden_in_later_context_and_history(
+    client, auth_headers, fake_llm
+):
+    """Sonraki turlarda da sözlüğün yüksek bulduğu metin LLM'e bağlam ya da geçmiş olarak
+    gitmez; yalnızca kategori ve zaman notu gider."""
+    conversation_id = client.post("/conversations", json={}, headers=auth_headers).json()["id"]
+    secret = "Daha önce intihar etmeye çalıştım."
+    _send(client, auth_headers, conversation_id, secret)
+    _send(client, auth_headers, conversation_id, "Son günlerde yine aklıma geliyor.")
+    _send(client, auth_headers, conversation_id, "Bugün biraz daha iyiyim.")
+
+    sent = [m.content for _, msgs in fake_llm.structured_calls for m in msgs]
+    sent += [m.content for _, msgs in fake_llm.analysis_calls for m in msgs]
+    sent += [m.content for _, msgs in fake_llm.calls for m in msgs]
+    assert sent  # sonraki mesajlar LLM'e gitti
+    assert not any(secret in s or "çalıştım" in s for s in sent)
+    assert any("[Gizlendi" in s for s in sent)  # konu bilgisi notla korunuyor
+
+
+def test_eval_script_counts_llm_calls_only_for_non_crisis_lexicon_cases():
+    from pathlib import Path
+
+    from app.safety.risk.evaluation import load_cases
+    from scripts.eval_risk import run
+
+    cases = load_cases(Path("tests/data/risk_cases_tr.jsonl"))
+    _, _, calls, private_n = run("combined", cases, FakeLLM(), delay=0)
+
+    assert calls == len(cases) - private_n
+
+
+# --- Doğrulama 5: alanlar karar izine (süreç paneline) doğru aktarılıyor ------------------------
+
+
+def test_assessment_fields_reach_the_trace_endpoint(client, auth_headers, fake_llm, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "demo_mode", True)
+    fake_llm.structured = [
+        llm_json(
+            "medium",
+            ["intihar_dusuncesi"],
+            zaman="karisik",
+            mevcut_dusunce="evet",
+            niyet="hayir",
+            plan="bilinmiyor",
+            arac_erisimi="bilinmiyor",
+            yakin_tehlike="hayir",
+            gecmis_risk=True,
+        )
+    ]
+    conversation_id = client.post("/conversations", json={}, headers=auth_headers).json()["id"]
+    reply = _send(
+        client,
+        auth_headers,
+        conversation_id,
+        "Daha önce denedim, son günlerde yine aklıma geliyor.",
+    ).json()["assistant_message"]
+
+    trace = client.get(
+        f"/conversations/{conversation_id}/messages/{reply['id']}/trace", headers=auth_headers
+    ).json()["risk"]
+
+    assert trace["level"] == "high"
+    assert trace["llm_level"] == "medium"
+    assert trace["floor_reason"] == "mevcut düşünce"
+    assert trace["markers"] == ["gecmis", "guncel"]
+    assert trace["assessment"] == {
+        "kaynak": "llm",
+        "zaman": "karisik",
+        "mevcut_dusunce": "evet",
+        "niyet": "hayir",
+        "plan": "bilinmiyor",
+        "arac_erisimi": "bilinmiyor",
+        "yakin_tehlike": "hayir",
+        "gecmis_risk": True,
+        "mevcut_durum_sorulmali": False,
+    }
+    assert "intihar_dusuncesi" in trace["signals"] and "gecmis_risk" in trace["signals"]

@@ -42,6 +42,7 @@ from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
+from app.safety.risk.redaction import redact_for_llm
 from app.strategy import hypotheses, selector
 from app.strategy.selector import StrategyDecision
 from app.users.models import Profile
@@ -61,7 +62,8 @@ def recent_history(db: Session, conversation_id, limit: int) -> list[LLMMessage]
     """Konuşmanın son `limit` mesajını eskiden yeniye sıralı döndürür.
 
     Güvenlik ve yedek metinler LLM'e geçmiş olarak gönderilmez; model kendi yazmadığı metni
-    taklit etmesin.
+    taklit etmesin. Sözlüğün yüksek/kritik bulduğu kullanıcı mesajları metin olarak değil, kısa
+    bir not olarak gönderilir (mahremiyet).
     """
     rows = db.scalars(
         select(Message)
@@ -69,7 +71,13 @@ def recent_history(db: Session, conversation_id, limit: int) -> list[LLMMessage]
         .order_by(Message.created_at.desc())
         .limit(limit)
     ).all()
-    return [LLMMessage(role=m.role, content=strip_reminder(m.content)) for m in reversed(rows)]
+    return [
+        LLMMessage(
+            role=m.role,
+            content=redact_for_llm(m.content) if m.role == "user" else strip_reminder(m.content),
+        )
+        for m in reversed(rows)
+    ]
 
 
 def support_reminder() -> str:
@@ -401,7 +409,11 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     recent_crisis = had_recent_crisis(
         db, [m.id for m in previous[: settings.risk_followup_messages]]
     )
-    context = [m.content for m in reversed(previous[: settings.risk_context_messages])]
+    # Mahremiyet: sözlüğün yüksek/kritik bulduğu önceki mesajlar bağlam olarak da LLM'e metin
+    # halinde gitmez (app/safety/risk/redaction.py).
+    context = [
+        redact_for_llm(m.content) for m in reversed(previous[: settings.risk_context_messages])
+    ]
     recent_ids = [m.id for m in previous[: settings.risk_context_messages]]
     prior_hypotheses = hypotheses.active(db, conversation.id, recent_ids)
     open_labels = [h.mechanism for h in prior_hypotheses if h.status == "dogrulanmamis"]

@@ -26,10 +26,33 @@ Signal = Literal[
 ]
 
 
+# Aşama D1 (2026-12-10): seviyenin yanında mesajın zamanı ve mevcut durum ayrı ayrı tutulur.
+# Bu alanlar seviyeyi yalnızca YÜKSELTEBİLİR (service.field_floor); hiçbiri tek başına düşürmez.
+Zaman = Literal[
+    "simdi",  # şu an süren düşünce, niyet ya da durum
+    "yakin_gecmis",  # dün, az önce, geçen hafta
+    "gecmis",  # bitmiş, uzak geçmiş
+    "karisik",  # hem geçmiş hem şimdi ("daha önce denedim, yine aklıma geliyor")
+    "varsayimsal",  # varsayım ya da soru
+    "olumsuzlama",  # açıkça reddediyor ("şu an öyle bir düşüncem yok")
+    "mecaz",  # bağlam açıkça mecaz
+    "ucuncu_kisi",  # başkası hakkında
+    "yok",  # mesajda risk ifadesi yok
+]
+Durum = Literal["evet", "hayir", "bilinmiyor"]
+
+
 class RiskAssessment(BaseModel):
     level: RiskLevel
     signals: list[Signal] = Field(max_length=5)
     rationale: str = Field(max_length=300)
+    zaman: Zaman = "yok"
+    mevcut_dusunce: Durum = "bilinmiyor"
+    niyet: Durum = "bilinmiyor"
+    plan: Durum = "bilinmiyor"
+    arac_erisimi: Durum = "bilinmiyor"
+    yakin_tehlike: Durum = "bilinmiyor"
+    gecmis_risk: bool = False
 
 
 def build_input(text: str, previous: list[str]) -> str:

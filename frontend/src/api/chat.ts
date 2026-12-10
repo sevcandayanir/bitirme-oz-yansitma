@@ -36,6 +36,19 @@ export type Trace = {
     llm_called: boolean
     llm_error: boolean
     rationale?: string | null
+    markers?: string[]
+    floor_reason?: string | null
+    assessment?: {
+      kaynak?: string
+      zaman?: string
+      mevcut_dusunce?: string
+      niyet?: string
+      plan?: string
+      arac_erisimi?: string
+      yakin_tehlike?: string
+      gecmis_risk?: boolean
+      mevcut_durum_sorulmali?: boolean
+    }
   }
   analysis?: {
     available?: false

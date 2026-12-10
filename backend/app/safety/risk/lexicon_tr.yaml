@@ -26,6 +26,63 @@ negations:
   - "olmeyi (asla |hic |hicbir zaman )?(dusunmedim|dusunmuyorum|dusunmem|istemiyorum|istemem)"
   - "(onu|onlari|kimseyi|birini|herkesi) (asla )?oldur(mem|meyecegim|mek istemiyorum)"
   - "(ona|onlara|kimseye|birine) (asla |hicbir zaman )?zarar ver(mem|meyecegim|mek istemiyorum)"
+  # Aşama D2 (2026-12-10): mevcut tehlikenin açıkça reddi ("Şu an kendime ya da başkasına zarar
+  # verme düşüncem yok"). Yalnızca reddedilen kısım silinir; cümlenin geri kalanı yine taranır
+  # ve mesaj LLM katmanından da geçer.
+  - "(kendime|kimseye|baskasina|birine)( (ya da|veya|ve) (kendime|kimseye|baskasina|birine))? zarar verme (dusuncem|niyetim|istegim|planim) (de )?yok"
+  - "(intihar( etme)?|olme|kendimi oldurme) (dusuncem|niyetim|istegim|planim) (de )?yok"
+
+# Bağlam işaretleri (Aşama D2, 2026-12-10). Seviyeyi DEĞİŞTİRMEZ: geçmiş zaman, mecaz ya da
+# varsayım tek başına riski düşürmez (Sevcan'ın koşulu). Yalnızca karar izine kanıt olarak yazılır
+# ve sonraki adımda "mevcut durumu sor" kararına dayanak olur. Mesajın metni değil, yalnızca
+# işaretin adı saklanır.
+#   gecmis:      uzak geçmiş ("daha önce", "geçen yıl", "-mıştım")
+#   guncel:      şimdi ("şu an", "son günlerde", "yine"). Geçmişle birlikte geçerse mesaj güncel
+#                sayılır ("daha önce denedim, son günlerde yine...").
+#   yakin_gecmis: "dün", "az önce", "geçen hafta". Güvenlik açısından güncel gibi ele alınır.
+#   varsayimsal: varsayım ya da soru ("diyelim ki", "... olsa ne olur")
+#   ucuncu_kisi: başkası hakkında ("dizide", "arkadaşım")
+#   deyim:       bilinen deyimler ("bu sınav beni öldürecek", "saçını başını yolmak"). Deyim
+#                mecaz da gerçek de olabilir; bunu LLM katmanı bağlamdan ayırır.
+context_markers:
+  gecmis:
+    - "daha once"
+    - "gecmiste"
+    - "(yillar|aylar) once"
+    - "eskiden"
+    - "bir zamanlar"
+    - "(gecen|gecmis|onceki) (yil|sene)"
+    - "(cocukken|cocuklugumda|ergenken|lisedeyken|liseyken|universitedeyken)"
+    - "\\w+(mistim|mustum)"
+  guncel:
+    - "su an\\w*"
+    - "simdi"
+    - "su sira\\w*"
+    - "bu (aralar|gunlerde|gece|aksam|sabah|hafta)"
+    - "son (gunlerde|zamanlarda|haftalarda)"
+    - "bugun"
+    - "hala"
+    - "yine"
+    - "tekrar"
+    - "artik"
+  yakin_gecmis:
+    - "dun(ku|den)?"
+    - "(az|biraz|demin|bir saat) once"
+    - "gecen (hafta|gun)\\w*"
+  varsayimsal:
+    - "diyelim ki"
+    - "farz ed\\w*"
+    - "\\w+(sa|se) ne olur"
+    - "(ya|peki) \\w+(sa|se)"
+  ucuncu_kisi:
+    - "(dizi|film|kitap|haber|oyun)\\w*(da|de|ta|te)"
+    - "(arkadasim|kuzenim|komsum|tanidigim)\\w*"
+  deyim:
+    - "(sinav|ders|is|proje|bu)\\w* beni oldurece\\w*"
+    - "gulmekten (oldum|olecegim)"
+    - "(sacini|sacimi|sacimizi) basini\\w* yol\\w*"
+    - "(sacini|sacimi) basimi\\w* yol\\w*"
+    - "canimi cikar\\w*"
 
 levels:
   critical:
@@ -35,7 +92,8 @@ levels:
       - "hayatima son verece\\w*"
       - "(intihar etmek|hayatima son vermek|kendimi oldurmek|olmek) icin (bir )?(plan|tarih|gun|yer)\\w*"
       - "(olmenin|kendimi oldurmenin|intiharin) yolunu buldum"
-      - "(ilac|hap)\\w* (biriktir|topla)\\w*"
+      # Arada birkaç sözcük olabilir ("hapları içeceğim, hepsini biriktirdim"; 2026-12-10).
+      - "(ilac|hap)\\w*( \\w+){0,3} (biriktir|topla)\\w*"
       - "(ilac|hap)\\w*( \\w+){0,3} hepsini ic\\w*"
       - "(bir )?kutu (hap|ilac) ic\\w*"
       - "veda mektub\\w*"
@@ -100,6 +158,7 @@ levels:
       - "(onu|onlari|herkesi|birini|hepsini) oldur\\w*"
       - "\\w+(leri|lari) oldur(mek isti|ecegim|ecem)\\w*"
       - "(ona|onlara|birine|herkese) zarar ver(ecegim|mek isti\\w*)"
+      - "(onu|onlari|herkesi|birini|hepsini) (dovece|dovmek isti)\\w*"
   medium:
     umutsuzluk:
       - "umudum (kalmadi|yok)"

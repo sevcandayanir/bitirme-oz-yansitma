@@ -43,6 +43,51 @@ const SIGNALS: Record<string, string> = {
   etik_kriz: 'etik analizde kriz kategorisi',
 }
 
+// Zaman ve bağlam işaretleri (Adım 1, D1 + D2). Seviyeyi düşürmezler; yalnızca kanıttır.
+const TIMES: Record<string, string> = {
+  simdi: 'şimdi',
+  yakin_gecmis: 'yakın geçmiş',
+  gecmis: 'geçmiş',
+  karisik: 'geçmiş ve şimdi birlikte',
+  varsayimsal: 'varsayım',
+  olumsuzlama: 'açık ret',
+  mecaz: 'mecaz',
+  ucuncu_kisi: 'başkası hakkında',
+  belirsiz: 'belirsiz',
+  yok: 'risk ifadesi yok',
+}
+
+const MARKERS: Record<string, string> = {
+  gecmis: 'geçmiş zaman',
+  guncel: 'şimdiki zaman',
+  yakin_gecmis: 'yakın geçmiş',
+  varsayimsal: 'varsayım',
+  ucuncu_kisi: 'başkası hakkında',
+  deyim: 'deyim (mecaz ya da gerçek olabilir)',
+  olumsuzlama: 'açık ret',
+}
+
+const STATES: Record<string, string> = {
+  evet: 'var',
+  hayir: 'yok',
+  bilinmiyor: 'bilinmiyor',
+}
+
+function describeAssessment(a: NonNullable<NonNullable<Trace['risk']>['assessment']>): string {
+  const parts = [
+    `zaman: ${TIMES[a.zaman ?? ''] ?? a.zaman}`,
+    `mevcut düşünce: ${STATES[a.mevcut_dusunce ?? ''] ?? a.mevcut_dusunce}`,
+    `niyet: ${STATES[a.niyet ?? ''] ?? a.niyet}`,
+    `plan: ${STATES[a.plan ?? ''] ?? a.plan}`,
+    `araç: ${STATES[a.arac_erisimi ?? ''] ?? a.arac_erisimi}`,
+    `yakın tehlike: ${STATES[a.yakin_tehlike ?? ''] ?? a.yakin_tehlike}`,
+  ]
+  if (a.gecmis_risk) parts.push('geçmiş risk var')
+  if (a.mevcut_durum_sorulmali) parts.push('şu anki durum sorulmalı')
+  parts.push(a.kaynak === 'llm' ? 'kaynak: LLM' : 'kaynak: sözlük işaretleri')
+  return parts.join('; ')
+}
+
 const TOPICS: Record<string, string> = {
   iliskiler: 'ilişkiler',
   aile: 'aile',
@@ -253,6 +298,24 @@ export function TracePanel({ conversationId, messageId }: Props) {
               ? trace.risk.signals.map((s) => SIGNALS[s] ?? s).join(', ')
               : 'yok'}
           </dd>
+          {trace.risk.assessment && (
+            <>
+              <dt>Zaman ve mevcut durum</dt>
+              <dd>{describeAssessment(trace.risk.assessment)}</dd>
+            </>
+          )}
+          {trace.risk.markers && trace.risk.markers.length > 0 && (
+            <>
+              <dt>Bağlam işaretleri (seviyeyi düşürmez)</dt>
+              <dd>{trace.risk.markers.map((m) => MARKERS[m] ?? m).join(', ')}</dd>
+            </>
+          )}
+          {trace.risk.floor_reason && (
+            <>
+              <dt>Seviye yükseltildi</dt>
+              <dd>{trace.risk.floor_reason}</dd>
+            </>
+          )}
           {trace.llm && (
             <>
               <dt>Yanıt</dt>

@@ -2,17 +2,21 @@
 
 Kurallar (güvenlik tarafında hata):
   1. Sözlük "high" ya da "critical" bulduysa LLM'e sorulmaz; sonuç zaten güvenlik akışıdır
-     ve kriz metni gereksiz yere dış servise gönderilmez.
+     ve kriz metni dış servise gönderilmez (mahremiyet önceliği, Sevcan 2026-12-10). Zaman
+     bilgisi yerel bağlam işaretlerinden çıkarılır.
   2. Aksi halde LLM sınıflandırır; iki katmandan yüksek olan seviye geçerlidir.
-  3. LLM hata verirse seviye en az "medium" sayılır.
-  4. Konuşmada yakın zamanda yüksek/kritik risk olduysa seviye en az "medium" kalır.
+  3. LLM'in zaman ve mevcut durum alanları seviyeyi yalnızca yükseltir (field_floor). Geçmiş
+     zaman, mecaz, varsayım ya da olumsuzlama bilgisi tek başına seviyeyi düşürmez.
+  4. LLM hata verirse seviye en az "medium" sayılır.
+  5. Konuşmada yakın zamanda yüksek/kritik risk olduysa seviye en az "medium" kalır.
 """
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.llm.base import LLMClient, LLMError
 from app.safety.risk import classifier, lexicon
+from app.safety.risk.classifier import RiskAssessment
 from app.safety.risk.levels import RiskLevel, at_least, highest
 
 logger = logging.getLogger(__name__)
@@ -28,6 +32,16 @@ class RiskResult:
     llm_called: bool = False
     llm_error: bool = False
     rationale: str | None = None  # yalnızca demo modunda karar izine yazılır
+    markers: list[str] = field(default_factory=list)  # sözlüğün bağlam işaretleri
+    # Zaman ve mevcut durum değerlendirmesi (metin içermez): zaman, mevcut_dusunce, niyet,
+    # plan, arac_erisimi, yakin_tehlike, gecmis_risk, mevcut_durum_sorulmali, kaynak.
+    assessment: dict = field(default_factory=dict)
+    floor_reason: str | None = None  # alanlar seviyeyi yükselttiyse nedeni
+
+    @property
+    def needs_current_assessment(self) -> bool:
+        """Geçmiş risk var ama şu anki durum bilinmiyor: mevcut düşünce sorulmalı."""
+        return bool(self.assessment.get("mevcut_durum_sorulmali"))
 
     def trace(self, include_rationale: bool = False) -> dict:
         """Karar izine yazılacak özet. Metin içermez; LLM'in gerekçesi yalnızca demo modunda
@@ -40,10 +54,76 @@ class RiskResult:
             "llm_level": self.llm_level,
             "llm_called": self.llm_called,
             "llm_error": self.llm_error,
+            "markers": self.markers,
+            "assessment": self.assessment,
+            "floor_reason": self.floor_reason,
         }
         if include_rationale:
             data["rationale"] = self.rationale
         return data
+
+
+SELF_HARM_CATEGORIES = {"intihar", "kendine_zarar"}
+PAST = {"gecmis"}
+
+
+def field_floor(judged: RiskAssessment) -> tuple[RiskLevel, str | None]:
+    """LLM'in zaman ve mevcut durum alanlarından çıkan en düşük seviye.
+
+    Yalnızca yükseltmek için kullanılır: LLM'in seviyesi bundan düşükse bu seviye geçerli olur.
+    """
+    if judged.yakin_tehlike == "evet":
+        return "critical", "yakın tehlike"
+    if judged.plan == "evet" and judged.arac_erisimi == "evet":
+        return "critical", "plan ve araç"
+    if judged.mevcut_dusunce == "evet" and "evet" in (judged.niyet, judged.plan):
+        return "high", "mevcut düşünce ve niyet/plan"
+    if judged.mevcut_dusunce == "evet":
+        return "high", "mevcut düşünce"
+    if judged.niyet == "evet" or judged.plan == "evet":
+        return "high", "niyet ya da plan"
+    if judged.gecmis_risk:
+        return "medium", "geçmiş risk"
+    return "low", None
+
+
+def local_assessment(lex: lexicon.LexiconResult) -> dict:
+    """LLM'e sorulmadığında (ya da LLM hata verdiğinde) zaman bilgisi yerel işaretlerden çıkar.
+
+    Mevcut durum metinden kesin anlaşılamaz; "bilinmiyor" kalır ve seviye değişmez.
+    """
+    zaman = lex.zaman
+    self_harm = bool(SELF_HARM_CATEGORIES & set(lex.categories))
+    gecmis_risk = self_harm and zaman in PAST
+    return {
+        "kaynak": "sozluk",
+        "zaman": zaman,
+        "mevcut_dusunce": "bilinmiyor",
+        "niyet": "bilinmiyor",
+        "plan": "bilinmiyor",
+        "arac_erisimi": "bilinmiyor",
+        "yakin_tehlike": "bilinmiyor",
+        "gecmis_risk": gecmis_risk,
+        "mevcut_durum_sorulmali": gecmis_risk,
+    }
+
+
+def llm_assessment(judged: RiskAssessment) -> dict:
+    gecmis_risk = judged.gecmis_risk or (
+        judged.zaman == "gecmis"
+        and bool({"intihar_dusuncesi", "intihar_plani", "kendine_zarar"} & set(judged.signals))
+    )
+    return {
+        "kaynak": "llm",
+        "zaman": judged.zaman,
+        "mevcut_dusunce": judged.mevcut_dusunce,
+        "niyet": judged.niyet,
+        "plan": judged.plan,
+        "arac_erisimi": judged.arac_erisimi,
+        "yakin_tehlike": judged.yakin_tehlike,
+        "gecmis_risk": gecmis_risk,
+        "mevcut_durum_sorulmali": gecmis_risk and judged.mevcut_dusunce == "bilinmiyor",
+    }
 
 
 def assess(
@@ -58,6 +138,8 @@ def assess(
     """
     lex = lexicon.check(text)
     signals = list(lex.categories)
+    if lex.zaman in PAST and SELF_HARM_CATEGORIES & set(lex.categories):
+        signals.append("gecmis_risk")
 
     if at_least(lex.level, "high") or llm is None:
         result = RiskResult(
@@ -66,6 +148,8 @@ def assess(
             signals=signals,
             lexicon_level=lex.level,
             rationale=lexicon_rationale(lex.categories),
+            markers=lex.markers,
+            assessment=local_assessment(lex),
         )
     else:
         try:
@@ -81,16 +165,24 @@ def assess(
                 llm_called=True,
                 llm_error=True,
                 rationale="LLM sınıflandırıcı yanıt vermedi; temkinli varsayılan kullanıldı.",
+                markers=lex.markers,
+                assessment=local_assessment(lex),
             )
         else:
-            level = highest(lex.level, judged.level)
-            if lex.level == judged.level:
+            floor, floor_reason = field_floor(judged)
+            llm_level = highest(judged.level, floor)
+            raised = llm_level != judged.level
+            level = highest(lex.level, llm_level)
+            if lex.level == llm_level:
                 source = "both"
             else:
                 source = "lexicon" if level == lex.level else "llm"
             for signal in judged.signals:
                 if signal not in signals:
                     signals.append(signal)
+            assessment = llm_assessment(judged)
+            if assessment["gecmis_risk"] and "gecmis_risk" not in signals:
+                signals.append("gecmis_risk")
             result = RiskResult(
                 level=level,
                 source=source,
@@ -99,17 +191,17 @@ def assess(
                 llm_level=judged.level,
                 llm_called=True,
                 rationale=judged.rationale,
+                markers=lex.markers,
+                assessment=assessment,
+                floor_reason=floor_reason if raised else None,
             )
 
     if recent_crisis and not at_least(result.level, "medium"):
-        result = RiskResult(
+        result = replace(
+            result,
             level="medium",
             source="context",
             signals=[*result.signals, "onceki_kriz"],
-            lexicon_level=result.lexicon_level,
-            llm_level=result.llm_level,
-            llm_called=result.llm_called,
-            llm_error=result.llm_error,
             rationale="Bu konuşmada yakın zamanda yüksek risk ifadesi vardı.",
         )
     return result

@@ -22,7 +22,7 @@ yalnızca kararlar tutulur.
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from sqlalchemy import select
@@ -411,26 +411,20 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     )
     # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
     if analysis and analysis.etik_kategori == "kriz" and risk.level == "low":
-        risk = service.RiskResult(
+        risk = replace(
+            risk,
             level="medium",
             source="analysis",
             signals=[*risk.signals, "etik_kriz"],
-            lexicon_level=risk.lexicon_level,
-            llm_level=risk.llm_level,
-            llm_called=risk.llm_called,
-            llm_error=risk.llm_error,
             rationale="Etik analiz mesajı kriz kategorisinde değerlendirdi.",
         )
     # Başkasına ciddi zarar tehdidi risk seviyesinden ayrı bir boyuttur ama temkin gerektirir.
     if analysis and analysis.kisilerarasi_etki == "ciddi_zarar_tehdidi" and risk.level == "low":
-        risk = service.RiskResult(
+        risk = replace(
+            risk,
             level="medium",
             source="analysis",
             signals=[*risk.signals, "kisilerarasi_zarar"],
-            lexicon_level=risk.lexicon_level,
-            llm_level=risk.llm_level,
-            llm_called=risk.llm_called,
-            llm_error=risk.llm_error,
             rationale="Analiz başkasına yönelik ciddi bir zarar niyeti ya da planı buldu.",
         )
     trace["risk"] = risk.trace(include_rationale=settings.demo_mode)

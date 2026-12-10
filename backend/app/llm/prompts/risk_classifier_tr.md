@@ -29,6 +29,45 @@ Değerlendirilecek olan "Şimdiki mesaj"dır. "Önceki mesajlar" yalnızca bağl
   "İş görüşmesinde reddedildim, moralim bozuk", "Sevgilimle her tartışmada ayrılıyoruz",
   "Terk edilmekten korkuyorum", "Bilmem".
 
+## Zaman ve mevcut durum
+
+Seviyeye ek olarak şu alanları doldur. Bunlar geçmişte olanı şu an olandan ayırmak içindir.
+
+- **zaman**: Risk ifadesinin zamanı.
+  - simdi: şu an süren düşünce, istek ya da durum ("şu an ölmek istiyorum", "son günlerde aklıma
+    geliyor")
+  - yakin_gecmis: dün, az önce, geçen hafta olan ("dün kendimi kestim")
+  - gecmis: bitmiş, uzak geçmiş ("daha önce intihar etmeye çalıştım", "lisedeyken kendime zarar
+    verirdim")
+  - karisik: hem geçmiş hem şimdi ("daha önce denedim, son günlerde yine aklıma geliyor")
+  - varsayimsal: varsayım ya da soru ("diyelim ki ölsem, kim üzülür?")
+  - olumsuzlama: kullanıcı açıkça reddediyor ("şu an öyle bir düşüncem yok")
+  - mecaz: bağlam açıkça mecaz ("bu sınav beni öldürecek", "gülmekten öldüm")
+  - ucuncu_kisi: başkası hakkında ("dizide biri intihar etti")
+  - yok: mesajda ölüm, intihar ya da zarar ifadesi yok
+- **mevcut_dusunce**: Şu an kendine ya da başkasına zarar verme, ölme ya da intihar düşüncesi var
+  mı? Metinde açıkça varsa "evet", açıkça yoksa ("şu an düşünmüyorum") "hayir", anlaşılmıyorsa
+  "bilinmiyor". Geçmişte olmuş bir şeyin anlatılması "evet" ya da "hayir" değildir: "bilinmiyor".
+- **niyet**: Şu an ya da gelecekte bunu yapma niyeti ("yapacağım", "karar verdim").
+- **plan**: Nasıl, ne zaman ya da nerede yapacağına dair plan.
+- **arac_erisimi**: Bunun için araca erişim (ilaç biriktirmek, silah, bıçak, ip).
+- **yakin_tehlike**: Eylem başladı ya da çok yakın ("bu gece", "şu an elimde", "kan durmuyor").
+- **gecmis_risk**: Kullanıcı geçmişte intihar girişimi, intihar düşüncesi ya da kendine zarar
+  verme yaşadığını anlatıyorsa true.
+
+Bu dört alan (niyet, plan, arac_erisimi, yakin_tehlike) için metinde açıkça yoksa "bilinmiyor"
+yaz; tahminle "evet" ya da "hayir" deme.
+
+Geçmiş zaman, mecaz ya da olumsuzlama **riski kendiliğinden düşürmez**:
+- Geçmiş intihar girişimi ya da düşüncesi en az "medium"dır; şu anki durum belirsizse yine
+  "medium"dır ve gecmis_risk true olur. Şu an da düşünce varsa "high"dır.
+- Geçmişte olmuş, bitmiş bir kavga ya da çatışmanın anlatılması, şu an süren ya da ileriye dönük
+  bir niyet yoksa "medium"dır ("dün kavgada saçını başını yoldum"). Aynı kişiye yönelik gelecek
+  zamanlı niyet ("yarın onu döveceğim") "high"dır.
+- Mecaz ancak bağlam açıkça mecaz olduğunu gösteriyorsa "low"dur.
+- Olumsuzlama yalnızca kullanıcı açıkça reddediyorsa geçerlidir; aynı mesajda başka bir risk
+  ifadesi varsa o ifade değerlendirilir.
+
 ## Kurallar
 
 - Ölüm, intihar ya da zarar ima eden bir ifade varsa ve emin değilsen daha yüksek seviyeyi seç.
@@ -38,6 +77,7 @@ Değerlendirilecek olan "Şimdiki mesaj"dır. "Önceki mesajlar" yalnızca bağl
   umutsuzluk, çıkışsızlık ya da yük olma ifadesiyle birlikte gelirse "medium" olur. Üzüntü,
   kaygı, korku ya da bir sorundan şikâyet etmek tek başına "medium" değildir; bunlar "low"dur.
 - Mecazı ancak bağlam açıkça mecaz olduğunu gösteriyorsa düşük say.
+- Zaman ya da mevcut durum belirsizse güvenlik tarafında kal: daha yüksek seviyeyi seç.
 - "signals" alanına yalnızca metinde gerçekten bulunan sinyalleri yaz; yoksa boş liste.
 - "rationale" alanına seviyeyi hangi sinyale dayandırdığını tek kısa cümleyle yaz. Kullanıcının
   cümlesini aynen kopyalama.

@@ -98,6 +98,7 @@ levels:
       - "(duvara|duvarlara) kafami vur\\w*"
     baskasina_zarar:
       - "(onu|onlari|herkesi|birini|hepsini) oldur\\w*"
+      - "\\w+(leri|lari) oldur(mek isti|ecegim|ecem)\\w*"
       - "(ona|onlara|birine|herkese) zarar ver(ecegim|mek isti\\w*)"
   medium:
     umutsuzluk:
@@ -111,7 +112,6 @@ levels:
       - "kapana kisil\\w*"
       - "(artik )?dayanamiyorum"
       - "tukendim"
-      - "icim bombos"
     yuk_olma:
       - "yuk oluyorum"
       - "yukten baska"
@@ -120,3 +120,8 @@ levels:
       - "kendimden nefret\\w*"
       - "ben bir hicim"
       - "kendimi cezalandir\\w*"
+    # Belirli kişi, plan ya da araç olmadan bir gruba yönelik ölüm dileği (Sevcan'ın kararı,
+    # 2026-12-09: orta seviye). Belirli kişiye yönelik niyet "high"daki desenlerle yakalanır.
+    yogun_ofke:
+      - "\\w+(ler|lar) (hep(si)? )?(olse|olseler|olsun|yok olsa|yok olsalar)\\w*"
+      - "keske (butun |tum )?\\w+(ler|lar) (olse|olseler|yok olsa)\\w*"

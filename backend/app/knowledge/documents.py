@@ -23,6 +23,14 @@ Strategy = Literal[
     "bilissel_yeniden_degerlendirme",
     "davranissal_aktivasyon",
     "problem_cozme",
+    # Aşama 6'da eklenenler (Sevcan'ın onayladığı stratejiler)
+    "duygusal_dogrulama",
+    "motivasyonel_gorusme",
+    "deger_ihtiyac_kesfi",
+    "nefes_gevseme",
+    # Aşama 6 revizyonu (TEST-PSY-002)
+    "oz_sefkat",
+    "oz_farkindalik",
 ]
 Topic = Literal["bilissel_carpitma", "teknik", "psikoegitim", "duygu"]
 
@@ -39,6 +47,11 @@ class KbMetadata(BaseModel):
     durum: Literal["taslak", "gozden_gecirildi"]
     gozden_geciren: str | None = None
     surum: int = Field(ge=1)
+    # Şablon 2 (Aşama 6 revizyonu): kuramsal tanım, kullanım koşulu, sınırlar ve kaynakça
+    # bölümleri zorunludur.
+    sablon: Literal[1, 2] = 1
+    # Künyeler asıl kaynaktan kontrol edilene kadar false kalır.
+    kunye_dogrulandi: bool = False
 
 
 @dataclass(frozen=True)
@@ -59,6 +72,11 @@ class DocumentFormatError(ValueError):
     pass
 
 
+# Kaynakça bölümü okur için dokümanda durur ama aranmaz: künye listesi LLM'e not olarak gitmesin.
+NOT_SEARCHED_SECTIONS = {"Kaynakça"}
+TEMPLATE_2_SECTIONS = ["Kuramsal tanım", "Kullanım koşulu", "Sınırlar", "Kaynakça"]
+
+
 def split_front_matter(raw: str) -> tuple[dict, str]:
     if not raw.startswith("---"):
         raise DocumentFormatError("Doküman '---' ile başlayan YAML meta verisi içermiyor.")
@@ -77,6 +95,8 @@ def chunk_markdown(title: str, body: str) -> list[Chunk]:
         if not first_line.startswith("## ") or not rest.strip():
             continue  # yalnızca başlıktan oluşan giriş düğümü atlanır
         heading = first_line.removeprefix("## ").strip()
+        if heading in NOT_SEARCHED_SECTIONS:
+            continue
         text = f"{title} — {heading}\n{rest.strip()}"
         chunks.append(Chunk(position=len(chunks), heading=heading, text=text))
     return chunks
@@ -91,6 +111,15 @@ def parse_document(path: Path) -> ParsedDocument:
         raise DocumentFormatError(f"{path.name}: meta veri geçersiz: {exc}") from exc
     if meta.id != path.stem:
         raise DocumentFormatError(f"{path.name}: id ({meta.id}) dosya adıyla aynı olmalı.")
+    if meta.sablon == 2:
+        headings = [
+            line.removeprefix("## ").strip() for line in body.splitlines() if line.startswith("## ")
+        ]
+        missing = [h for h in TEMPLATE_2_SECTIONS if h not in headings]
+        if missing:
+            raise DocumentFormatError(
+                f"{path.name}: şablon 2 bölümleri eksik: {', '.join(missing)}"
+            )
     chunks = chunk_markdown(meta.baslik, body)
     if not chunks:
         raise DocumentFormatError(f"{path.name}: '## ' ile başlayan en az bir bölüm olmalı.")

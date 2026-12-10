@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { CONSENTS, login, register } from '../api/auth'
 
-type Props = { onAuthenticated: (token: string) => void }
+type Props = { onAuthenticated: (token: string, isNewUser: boolean) => void }
 
 export function AuthScreen({ onAuthenticated }: Props) {
   const [mode, setMode] = useState<'login' | 'register'>('register')
@@ -23,7 +23,7 @@ export function AuthScreen({ onAuthenticated }: Props) {
     setError(null)
     try {
       const action = mode === 'register' ? register : login
-      onAuthenticated(await action(nickname.trim(), password))
+      onAuthenticated(await action(nickname.trim(), password), mode === 'register')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Bir hata oluştu.')
     } finally {

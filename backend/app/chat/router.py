@@ -1,7 +1,7 @@
 """Konuşma ve mesaj uç noktaları."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -14,8 +14,10 @@ from app.chat.schemas import (
     MessageCreate,
     MessageResponse,
 )
+from app.core.config import get_settings
 from app.llm.base import LLMClient
 from app.llm.factory import get_llm
+from app.orchestrator.models import PipelineTrace
 from app.orchestrator.pipeline import handle_message
 from app.users.deps import CurrentUser, DbSession
 
@@ -33,6 +35,12 @@ def get_own_conversation(db: DbSession, user: CurrentUser, conversation_id: uuid
 
 
 OwnConversation = Annotated[Conversation, Depends(get_own_conversation)]
+
+
+@router.get("/demo-mode", tags=["demo"])
+def demo_mode(_: CurrentUser) -> dict[str, bool]:
+    """Arayüz, süreç panelini göstermeden önce bunu sorar."""
+    return {"demo_mode": get_settings().demo_mode}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -74,3 +82,20 @@ def send_message(
         user_message=MessageResponse.model_validate(exchange.user_message),
         assistant_message=MessageResponse.model_validate(exchange.assistant_message),
     )
+
+
+@router.get("/{conversation_id}/messages/{message_id}/trace", tags=["demo"])
+def message_trace(
+    message_id: uuid.UUID, conversation: OwnConversation, db: DbSession
+) -> dict[str, Any]:
+    """Bir asistan mesajının karar izi (süreç paneli). Yalnızca DEMO_MODE açıkken vardır."""
+    if not get_settings().demo_mode:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    trace = db.scalar(
+        select(PipelineTrace)
+        .join(Message, Message.id == PipelineTrace.message_id)
+        .where(Message.id == message_id, Message.conversation_id == conversation.id)
+    )
+    if trace is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Bu mesaj için karar izi yok.")
+    return trace.data

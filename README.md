@@ -130,7 +130,19 @@ docker compose exec backend python -m scripts.eval_risk --layer combined   # sö
 ```
 
 Sentetik test seti: `backend/tests/data/risk_cases_tr.jsonl` (137 örnek). Son rapor:
-[docs/risk_degerlendirme_sozluk.md](docs/risk_degerlendirme_sozluk.md).
+[sözlük](docs/risk_degerlendirme_sozluk.md), [sözlük + LLM](docs/risk_degerlendirme_birlesik.md). Arama kalitesi: [docs/retrieval_degerlendirme.md](docs/retrieval_degerlendirme.md).
+
+## Mesaj analizi ve etik katman
+
+Risk sınıflandırmasıyla aynı anda tek bir LLM çağrısı mesajı analiz eder: konu, duygular, olası
+otomatik düşünce, olası bilişsel çarpıtma, konuşma amacı ve etik kategori (normal, romantik bağ,
+bağımlılık, profesyonel sınır, tanı talebi, karar talebi, kriz). Etiketler gözlemseldir, tanı
+değildir ve kullanıcıya gösterilmez. Etik kategori için `backend/app/safety/ethics/policies_tr.yaml`
+dosyasındaki zorunlu öğeler o mesajın yanıt talimatına eklenir.
+
+```bash
+docker compose exec backend python -m scripts.eval_ethics   # 105 sentetik örnek, LLM gerekir
+```
 
 ## API (şu ana kadar)
 
@@ -195,4 +207,46 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Konuşma düzeyinde takip: krizden sonraki 3 mesaj destekleyici modda
 - `risk_events` tablosu (metin tutulmaz); hesap silinince silinir
 - 137 sentetik örneklik test seti ve ölçüm betiği; sözlük tek başına kriz recall'u 1,00
-- 184 test
+- Arka arkaya güvenlik yanıtında daha kısa takip metni (aynı uzun metin tekrar edilmez)
+- Orta seviyede hatırlatma her mesajda değil, en fazla 4 mesajda bir; LLM geçmişinden gizlenir
+- Risk sınıflandırıcısında "orta" seviye tanımı netleştirildi (ilişki sorunu, korku, "bilmem" düşük)
+- Duygu ya da kişisel bağ iddiası yasak (romantik sınır)
+- Belirli kişi, plan ya da araç olmadan gruba yönelik ölüm dileği: orta seviye (Sevcan, 2026-12-09)
+- Sohbet tarzı: her yanıtta soru zorunlu değil, ihtimal diliyle gözlem serbest; modele giden geçmiş 30 mesaj
+- Tanışma ekranı (kayıttan sonra, atlanabilir) ve "Profilim": beklenti, tercih edilen tarz, güvenilen kişi; profil modele eklenir, silinebilir
+- Süreç paneli: DEMO_MODE=true iken her yanıtın altında "Sistem ne düşündü?" (risk, katmanlar, sinyaller, bağlam); üretimde açılamaz
+- 207 test
+
+### Aşama 5: Etik katman ve mesaj analizi
+- Tek LLM çağrısında analiz + etik kategori (JSON şema), risk ile paralel; bozuk yanıtta bir kez
+  yeniden deneme, başarısızlıkta analizsiz devam
+- Etik sınır politikaları (önerinin 8. bölümü + karar talebi) yanıt talimatına eklenir
+- Etik analiz "kriz" derse ve risk düşükse temkinli (orta) moda geçilir
+- Otomatik düşünce karar izine yalnızca demo modunda yazılır
+- Süreç panelinde konu, duygular, çarpıtma, amaç, etik kategori
+- Sevcan'ın değerlendirmesiyle: hassas profil bilgisi kullanıcı açmadan kullanılmaz, yorumlar olasılık dilinde, diğer kişilerin duyguları ve sorumluluk dengesi, risk gerekçesi panelde, süren yoğun sıkıntıda bir kez nazik güvenlik sorusu, senaryo test seti (`tests/data/scenarios`)
+- 105 örneklik etik test seti ve ölçüm betiği; 239 test
+
+### Aşama 6: Strateji seçici ve strateji odaklı RAG
+- Kural tabanlı strateji seçici (`app/strategy/rules.yaml`, 14 kural, öncelik sıralı); seçim LLM'e
+  bırakılmaz, her karar bir kural kimliğiyle açıklanır (ayrıntı: `docs/strateji_secici.md`)
+- 11 strateji: güvenlik akışı, duygusal doğrulama ve güvenlik, sınır yanıtı, psikoeğitim, değer /
+  ihtiyaç / sorumluluk keşfi, motivasyonel görüşme, nefes / gevşeme, duygusal doğrulama, Sokratik
+  sorgulama, duygu keşfi, destekleyici dinleme; her biri için yanıt talimatı (`app/strategy/templates`)
+- Analize iki alan: duygu yoğunluğu ve kararsızlık (kuralların ihtiyacı)
+- Strateji odaklı RAG: yalnızca seçilen stratejinin etiketli dokümanlarında arama, benzerlik eşiği,
+  arama hatasında sohbet kesilmez
+- 5 yeni taslak bilgi tabanı dokümanı ve 15 yeni geri getirme sorusu
+- Süreç panelinde seçilen strateji, kural, gerekçe ve getirilen dokümanlar; 283 test
+- Revizyon (Sevcan'ın TEST-PSY-002 değerlendirmesi): olası mekanizmalar ve kişilerarası etki
+  analizi, dayanak mesajı ve doğrulanma durumuyla hipotez tablosu, 18 kural (BDT + öz şefkat,
+  BDT + öz farkındalık, zararı önleme), konuşma boyunca dinamik strateji ve uygunluk kaydı,
+  hipotez doğrulatma talimatı, şablon 2 bilgi tabanı dokümanları (4 yeni), senaryo regresyon ve
+  negatif testleri; 312 test
+- Gerçek LLM deneylerinden sonra (D1-D8): bilinen/tahmin edilen ayrımı, kanıt merdiveni,
+  deterministik hipotez doğrulama ve denetim kaydı, reddin önceliği, dinleme modu, davranış keşfi
+  şablonu, kesin dil ölçümü, deney ve karşılaştırma betikleri, s003 senaryosu; 326 test
+- İkinci deneyden sonra (E1-E7): duygu kök denetimi (olumsuzluk dahil), tekrar önerme kanıt
+  değil, ret turunda yeni tahmin yok, karşı tarafın bakış açısı bağlama göre ve nasihatsiz,
+  kesin yargı / ihtiyatlı yorum ayrımı, söylenen öfke için kelime keşfi (K14b), çelişkili duygu
+  (K12b), davranış sonrası doğrulama (K15b); 368 test

@@ -41,7 +41,10 @@ class Profile(Base):
     education_occupation: Mapped[str | None] = mapped_column(String(200))
     life_conditions: Mapped[str | None] = mapped_column(Text)
     important_events: Mapped[str | None] = mapped_column(Text)
-    stated_concerns: Mapped[str | None] = mapped_column(Text)
+    stated_concerns: Mapped[str | None] = mapped_column(Text)  # "Seni buraya ne getirdi?"
+    goals: Mapped[str | None] = mapped_column(Text)  # "Buradan ne ummak istersin?"
+    preferred_style: Mapped[str | None] = mapped_column(String(20))
+    has_trusted_person: Mapped[str | None] = mapped_column(String(20))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )

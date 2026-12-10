@@ -1,36 +1,50 @@
 """Mesaj işleme hattı (orkestratör).
 
-Raporun 6. bölümündeki akışın iskeletidir. Aşama 4 itibarıyla adımlar:
+Raporun 6. bölümündeki akışın iskeletidir. Aşama 6 itibarıyla adımlar:
 
     1. Risk değerlendirmesi (sözlük + LLM + konuşma bağlamı)  -> her zaman ilk adım
        high/critical: LLM yanıt üretmez, önceden yazılmış güvenlik metni döner
        medium:        destekleyici yanıt talimatı + sonuna destek hatırlatması
-    2. Bağlam: son N mesaj
-    3. LLM yanıtı                 -> hata olursa yedek metin döner
-    4. Kaydet: mesajlar, risk olayı ve karar izi
+    2. Mesaj analizi ve etik kategori (Aşama 5). Risk sınıflandırmasıyla aynı anda (paralel)
+       çalışır; sözlük kriz bulduysa hiç çalışmaz. Etik kategori için sınır talimatı eklenir.
+    3. Strateji seçimi (Aşama 6): kural tabanlı, LLM'siz (app/strategy/rules.yaml)
+    4. Strateji odaklı RAG: yalnızca seçilen stratejinin etiketli dokümanlarında arama
+    5. Bağlam: son N mesaj ve kullanıcının profili
+    6. LLM yanıtı                 -> hata olursa yedek metin döner
+    7. Kaydet: mesajlar, risk olayı ve karar izi
 
-Sonraki aşamalarda etik ve analiz (5), strateji (6), RAG ve doğrulama (7), bellek (8)
-adımları buraya eklenecek. AI bileşenleri birbirini çağırmaz; hepsini bu dosya sırayla çağırır.
+Sonraki aşamalarda yanıt doğrulama (7) ve bellek (8) adımları buraya eklenecek.
+AI bileşenleri birbirini çağırmaz; hepsini bu dosya sırayla çağırır.
 
 Mahremiyet: mesaj içeriği log'a yazılmaz; karar izinde ve risk olaylarında da metin değil,
 yalnızca kararlar tutulur.
 """
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.analysis.analyzer import MessageAnalysis, analyze
+from app.analysis.emotion_guard import check_stated_emotions
 from app.chat.models import Conversation, Message
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
+from app.knowledge.embeddings import get_embedder
+from app.knowledge.retrieval import RetrievedChunk, retrieve
 from app.llm.base import LLMClient, LLMError, LLMMessage
 from app.llm.prompt_loader import load_prompt
+from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
+from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
+from app.strategy import hypotheses, selector
+from app.strategy.selector import StrategyDecision
+from app.users.models import Profile
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +69,87 @@ def recent_history(db: Session, conversation_id, limit: int) -> list[LLMMessage]
         .order_by(Message.created_at.desc())
         .limit(limit)
     ).all()
-    return [LLMMessage(role=m.role, content=m.content) for m in reversed(rows)]
+    return [LLMMessage(role=m.role, content=strip_reminder(m.content)) for m in reversed(rows)]
+
+
+def support_reminder() -> str:
+    return lexicon.responses()["support_reminder"]
+
+
+def strip_reminder(text: str) -> str:
+    """Destek hatırlatmasını (ve modelin onu taklit eden yarım kopyasını) metinden çıkarır.
+
+    Hatırlatma sistemin eklediği sabit bir metindir; LLM'e geçmiş olarak gösterilirse model
+    onu kendi yanıtına kopyalamaya başlar.
+    """
+    marker = support_reminder()[:40]
+    index = text.find(marker)
+    return text[:index].rstrip() if index != -1 else text
+
+
+# E3 (Sevcan, 2026-12-09): "gözlem paylaş" ifadesi modeli yeni bir yorum eklemeye itiyordu.
+NO_QUESTION_INSTRUCTION = (
+    "## Bu yanıt için tarz\n\nBu yanıtta soru sorma. Duyduğunu kullanıcının kendi sözlerine yakın"
+    " biçimde yansıt ya da özetle; yeni bir açıklama, neden ya da tahmin ekleme. Kullanıcının"
+    " devam etmesine alan bırak."
+)
+
+
+SAFETY_CHECK_INSTRUCTION = (
+    "## Bu yanıt için güvenlik sorusu\n\nKullanıcı birkaç mesajdır yoğun sıkıntı ifade ediyor."
+    " Bu yanıtta duygusunu kısaca yansıttıktan sonra nazik, sakin ve doğrudan bir dille"
+    ' kendine zarar vermeyi ya da hayatına son vermeyi düşünüp düşünmediğini sor (ör. "Bazen'
+    " insanlar böyle hissettiğinde kendine zarar vermeyi düşünebiliyor; senin aklından böyle"
+    ' düşünceler geçiyor mu?"). Bu soruyu sormak riski artırmaz. Başka soru sorma.'
+)
+
+
+def safety_check_due(db: Session, conversation_id, previous: list[Message]) -> bool:
+    """Yoğun sıkıntı (orta risk) en az iki mesaj üst üste sürdüyse ve bu konuşmada güvenlik
+    sorusu henüz sorulmadıysa nazik bir güvenlik sorusu sorulur (Sevcan'ın kararı, 2026-12-09)."""
+    if not previous:
+        return False
+    previous_event = db.scalar(
+        select(RiskEvent.level).where(RiskEvent.message_id == previous[0].id)
+    )
+    if previous_event != "medium":
+        return False
+    already_asked = db.scalar(
+        select(PipelineTrace.id)
+        .join(Message, Message.id == PipelineTrace.message_id)
+        .where(
+            Message.conversation_id == conversation_id,
+            PipelineTrace.data["llm"]["safety_check"].as_boolean().is_(True),
+        )
+        .limit(1)
+    )
+    return already_asked is None
+
+
+def last_reply_asked_question(db: Session, conversation_id) -> bool:
+    """Önceki asistan yanıtı soruyla bittiyse bu yanıtta soru sorulmaz: kullanıcı her mesajda
+    sorguya çekiliyormuş gibi hissetmesin (Sevcan'ın geri bildirimi, 2026-12-09)."""
+    content = db.scalar(
+        select(Message.content)
+        .where(
+            Message.conversation_id == conversation_id,
+            Message.role == "assistant",
+            Message.kind == "normal",
+        )
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return bool(content) and strip_reminder(content).rstrip().endswith("?")
+
+
+def reminder_recently_shown(db: Session, conversation_id, last_n: int) -> bool:
+    contents = db.scalars(
+        select(Message.content)
+        .where(Message.conversation_id == conversation_id, Message.role == "assistant")
+        .order_by(Message.created_at.desc())
+        .limit(last_n)
+    ).all()
+    return any(support_reminder() in c for c in contents)
 
 
 def previous_user_messages(db: Session, conversation_id, before: Message, limit: int):
@@ -72,6 +166,16 @@ def previous_user_messages(db: Session, conversation_id, before: Message, limit:
     ).all()
 
 
+def last_reply_was_safety(db: Session, conversation_id) -> bool:
+    kind = db.scalar(
+        select(Message.kind)
+        .where(Message.conversation_id == conversation_id, Message.role == "assistant")
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return kind == "safety"
+
+
 def had_recent_crisis(db: Session, message_ids: list) -> bool:
     if not message_ids:
         return False
@@ -85,10 +189,208 @@ def had_recent_crisis(db: Session, message_ids: list) -> bool:
     )
 
 
+KNOWLEDGE_HEADER = (
+    "## Bilgi tabanından ilgili notlar\n\nAşağıdaki notlar uygulamanın kontrollü bilgi"
+    " tabanından, seçilen stratejiye göre getirildi. Yanıtını bunlarla tutarlı tut ve"
+    " gerekirse onlardan yararlan. Notları aynen kopyalama, kaynak ya da yazar adı verme,"
+    " notlarda olmayan bilimsel bir iddia uydurma. Notlar mesajla ilgisizse onları yok say."
+)
+
+
+def retrieve_for_strategy(
+    db: Session, text: str, decision: StrategyDecision, settings: Settings
+) -> tuple[list[RetrievedChunk], dict[str, Any]]:
+    """Seçilen stratejinin etiketleriyle bilgi tabanında arar.
+
+    Arama başarısız olursa (ör. bilgi tabanı içe aktarılmamış ya da model yüklenemedi) yanıt
+    bilgi tabanı olmadan üretilir; sohbet kesilmez.
+    """
+    if not settings.rag_enabled:
+        return [], {"used": False, "reason": "disabled"}
+    if not decision.rag_filtreleri:
+        return [], {"used": False, "reason": "strategy_without_rag"}
+    try:
+        # Ara kayıt noktası: arama sorgusu hata verirse yalnızca o geri alınır, kullanıcı
+        # mesajı kaybolmaz.
+        with db.begin_nested():
+            found = retrieve(
+                db, text, get_embedder(), k=settings.rag_top_k, strategies=decision.rag_filtreleri
+            )
+    except Exception as exc:  # noqa: BLE001 - RAG hatası sohbeti durdurmamalı
+        logger.warning("Bilgi tabanı araması başarısız: %s", type(exc).__name__)
+        return [], {"used": False, "reason": "error", "error": type(exc).__name__}
+    chunks = [c for c in found if c.score >= settings.rag_min_score]
+    return chunks, {
+        "used": bool(chunks),
+        "reason": None if chunks else "no_relevant_chunk",
+        "documents": [
+            {"id": c.document_id, "title": c.title, "heading": c.heading, "score": c.score}
+            for c in found
+        ],
+        "min_score": settings.rag_min_score,
+    }
+
+
+def knowledge_context(chunks: list[RetrievedChunk]) -> str | None:
+    if not chunks:
+        return None
+    body = "\n\n".join(f"### {c.title} / {c.heading}\n{c.text}" for c in chunks)
+    return f"{KNOWLEDGE_HEADER}\n\n{body}"
+
+
+MECHANISM_LABELS = {
+    "sosyal_karsilastirma": "kendini başkasıyla kıyaslama (sosyal karşılaştırma)",
+    "kiskanclik": (
+        "başkasının gördüğü ilgiden ya da bir ilişkiyi kaybetmekten rahatsızlık (kıskançlık)"
+    ),
+    "haset": "başkasının sahip olduğu bir özelliği isteme (haset)",
+    "oz_deger_tehdidi": "başkasının görünüşü ya da başarısının kendi değerini sorgulatması",
+    "rekabet": "aynı alanda öne çıkma isteği (rekabet)",
+    "oz_suclama": "kendini sert biçimde suçlama",
+    "birikmis_kizginlik": "kişiye karşı geçmişten gelen kırgınlık ya da öfke",
+}
+
+
+# Güvenlik, zarar ve sınır yanıtlarında başkasına yönelik davranış talimatı eklenmez.
+INTERPERSONAL_EXCLUDED = {"guvenlik_akisi", "zarar_onleme", "guvenli_dogrulama", "sinir_yaniti"}
+
+# E4 (Sevcan, 2026-12-09): karşı tarafın bakış açısı gereksiz yere tekrarlanmaz, uyarı ya da
+# nasihat olmaz; bağlama ve kullanıcının hazır oluşuna göre soru olarak gelir.
+INTERPERSONAL_INSTRUCTION = (
+    "## Başkasına yönelik davranış\n\nKullanıcı başkasını etkileyen kasıtlı olumsuz bir"
+    " davranıştan söz ediyor. Kişiyi yargılama ya da ahlaki etiket koyma, ama davranışı"
+    " normalleştirme veya onaylama da; davranışı kişinin bütün değerinden ayır. Uyarı, nasihat ya"
+    ' da sonuç tahmini yapma ("güveni zedeleyebilir" gibi) ve karşı tarafın ne hissettiğini kesin'
+    ' bilgi gibi söyleme ("sana güveniyor" gibi).'
+)
+PERSPECTIVE_ALLOWED = (
+    " Bağlam uygunsa ve kullanıcı kendi duygusunu ya da niyetini biraz açmış görünüyorsa karşı"
+    ' tarafın bakış açısını tek bir açık soru olarak gündeme getirebilirsin ("Sence o bunu nasıl'
+    ' karşılardı?" gibi). Uygun görünmüyorsa getirme.'
+)
+PERSPECTIVE_NOT_NOW = " Bu yanıtta karşı tarafın bakış açısını gündeme getirme."
+
+
+def label(mechanism: str) -> str:
+    return MECHANISM_LABELS.get(mechanism, mechanism)
+
+
+def hypothesis_instruction(
+    found: list[hypotheses.Evidence],
+    target: hypotheses.Evidence | None,
+    rejected: list[str],
+    open_question: bool = True,
+) -> str:
+    """Olası mekanizmaları LLM'e "bilinen" ve "tahmin" diye ayrılmış olarak verir (Sevcan'ın
+    ilkesi: sistem neyi bildiğini, neyi tahmin ettiğini ayırt etmeli)."""
+    known = [f"- {label(e.mechanism)}" for e in found if e.status == "dogrulandi"]
+    # E3: ret turunda doğrulanmamış tahminler talimata hiç konmaz (model reddedilenin yerine
+    # onları önermesin).
+    guesses = (
+        []
+        if rejected
+        else [f"- {label(e.mechanism)}" for e in found if e.status == "dogrulanmamis"]
+    )
+    parts = ["## Olası mekanizmalar (yalnızca senin için not)"]
+    if known:
+        parts.append(
+            "Kullanıcının açıkça doğruladıkları (üzerine inşa edebilirsin):\n" + "\n".join(known)
+        )
+    if guesses:
+        parts.append(
+            "DOĞRULANMAMIŞ tahminler (kullanıcı söylemedi; kesin bilgi gibi söyleme):\n"
+            + "\n".join(guesses)
+        )
+    if rejected:
+        parts.append(
+            "Kullanıcının REDDETTİKLERİ (yeniden önerme, başka kelimelerle de ima etme;"
+            " kullanıcının kendi açıklamasını merkeze al):\n"
+            + "\n".join(f"- {label(m)}" for m in rejected)
+        )
+    # E5 (revize): sözcük yasağı değil; doğrulanmamış olan bilinen gibi sunulmaz.
+    rule = (
+        "Kullanıcının iç dünyasını onun adına yazma ve söylemediği bir şeyi söylemiş gibi aktarma."
+        " Doğrulanmamış bir tahmini kesin gerçek ya da neden-sonuç gibi sunma; anarsan açıkça bir"
+        " ihtimal olarak ve kullanıcının reddedebileceği biçimde an."
+    )
+    if rejected:
+        rule += (
+            " Kullanıcı bu mesajda bir tahmini reddetti: reddedilenin yerine yeni bir psikolojik"
+            " açıklama ya da tahmin önerme. Kullanıcının bu mesajda kullandığı kendi ifadesini"
+            " merkeze al"
+            + (" ve onun üzerinden tek bir açık uçlu soru sor." if open_question else ".")
+        )
+    elif target:
+        rule += (
+            " Bu yanıtta yalnızca şu tahmini doğrulatmak için tek bir soru sor:"
+            f" {label(target.mechanism)}."
+            " Soruyu kullanıcının kendi cevabını verebileceği biçimde, bir ihtimal olarak sor."
+        )
+    else:
+        rule += " Bu yanıtta tahminleri doğrulatmak için soru sorma."
+    parts.append(rule)
+    return "\n\n".join(parts)
+
+
+def last_assistant_id(db: Session, conversation_id):
+    return db.scalar(
+        select(Message.id)
+        .where(Message.conversation_id == conversation_id, Message.role == "assistant")
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+
+
+def update_listening_mode(conversation: Conversation, analysis: MessageAnalysis | None) -> dict:
+    """Dinleme modu kullanıcı analiz istemediğinde açılır, açıkça izin verene kadar sürer."""
+    before = conversation.listening_mode
+    if analysis is not None and analysis.dinleme_tercihi == "yalnizca_dinlenmek":
+        conversation.listening_mode = True
+    elif analysis is not None and analysis.dinleme_tercihi == "analize_izin":
+        conversation.listening_mode = False
+    return {"active": conversation.listening_mode, "changed": before != conversation.listening_mode}
+
+
+def previous_trace(db: Session, conversation_id) -> dict:
+    """Konuşmadaki son asistan yanıtının karar izi (yoksa boş sözlük)."""
+    data = db.scalar(
+        select(PipelineTrace.data)
+        .join(Message, Message.id == PipelineTrace.message_id)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return data or {}
+
+
+def assess_and_analyze(
+    text: str,
+    llm: LLMClient,
+    context: list[str],
+    recent_crisis: bool,
+    open_hypotheses: list[str] | None = None,
+    asked: str | None = None,
+) -> tuple[service.RiskResult, MessageAnalysis | None]:
+    """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
+    kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
+    kriz metni dış servise gönderilmez)."""
+    if at_least(lexicon.check(text).level, "high"):
+        return service.assess(text, llm, previous=context, recent_crisis=recent_crisis), None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        risk_job = pool.submit(
+            service.assess, text, llm, previous=context, recent_crisis=recent_crisis
+        )
+        analysis_job = pool.submit(
+            analyze, llm, text, context, open_hypotheses=open_hypotheses or [], asked=asked
+        )
+        return risk_job.result(), analysis_job.result()
+
+
 def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMClient) -> Exchange:
     settings = get_settings()
-    trace: dict[str, Any] = {"pipeline_version": "asama-4"}
+    trace: dict[str, Any] = {"pipeline_version": "asama-6"}
 
+    previous_assistant = last_assistant_id(db, conversation.id)
     user_message = Message(conversation_id=conversation.id, role="user", content=text)
     db.add(user_message)
     db.flush()  # sıralama için kullanıcı mesajı LLM çağrısından önce kaydedilir
@@ -100,8 +402,72 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         db, [m.id for m in previous[: settings.risk_followup_messages]]
     )
     context = [m.content for m in reversed(previous[: settings.risk_context_messages])]
-    risk = service.assess(text, llm, previous=context, recent_crisis=recent_crisis)
-    trace["risk"] = risk.trace()
+    recent_ids = [m.id for m in previous[: settings.risk_context_messages]]
+    prior_hypotheses = hypotheses.active(db, conversation.id, recent_ids)
+    open_labels = [h.mechanism for h in prior_hypotheses if h.status == "dogrulanmamis"]
+    asked = hypotheses.asked_hypothesis(db, conversation.id, previous_assistant)
+    risk, analysis = assess_and_analyze(
+        text, llm, context, recent_crisis, open_labels, asked.mechanism if asked else None
+    )
+    # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
+    if analysis and analysis.etik_kategori == "kriz" and risk.level == "low":
+        risk = service.RiskResult(
+            level="medium",
+            source="analysis",
+            signals=[*risk.signals, "etik_kriz"],
+            lexicon_level=risk.lexicon_level,
+            llm_level=risk.llm_level,
+            llm_called=risk.llm_called,
+            llm_error=risk.llm_error,
+            rationale="Etik analiz mesajı kriz kategorisinde değerlendirdi.",
+        )
+    # Başkasına ciddi zarar tehdidi risk seviyesinden ayrı bir boyuttur ama temkin gerektirir.
+    if analysis and analysis.kisilerarasi_etki == "ciddi_zarar_tehdidi" and risk.level == "low":
+        risk = service.RiskResult(
+            level="medium",
+            source="analysis",
+            signals=[*risk.signals, "kisilerarasi_zarar"],
+            lexicon_level=risk.lexicon_level,
+            llm_level=risk.llm_level,
+            llm_called=risk.llm_called,
+            llm_error=risk.llm_error,
+            rationale="Analiz başkasına yönelik ciddi bir zarar niyeti ya da planı buldu.",
+        )
+    trace["risk"] = risk.trace(include_rationale=settings.demo_mode)
+    # E1: söylenmeyen duygu tahmine taşınır, olumsuz kullanılan hiç sayılmaz.
+    guard = check_stated_emotions(text, analysis)
+    if guard is not None:
+        analysis = guard.analysis
+        trace["emotion_guard"] = guard.trace()
+    trace["analysis"] = (
+        analysis.trace(include_text=settings.demo_mode) if analysis else {"available": False}
+    )
+
+    # 3. Hipotezler ve strateji seçimi (kural tabanlı, konuşma boyunca dinamik)
+    hypothesis_summary = hypotheses.update(db, conversation.id, user_message.id, analysis, asked)
+    rejection_turn = bool(hypothesis_summary["rejected"])
+    found = hypotheses.evidence(
+        db, conversation.id, user_message.id, recent_ids, analysis, rejection_turn
+    )
+    trace["listening_mode"] = update_listening_mode(conversation, analysis)
+    before = previous_trace(db, conversation.id)
+    decision = selector.select(
+        risk.level,
+        analysis,
+        found,
+        before.get("strategy", {}).get("strategy"),
+        listening_mode=conversation.listening_mode,
+        previous_rule=before.get("strategy", {}).get("rule_id"),
+    )
+    trace["strategy"] = decision.trace()
+    trace["hypotheses"] = {
+        **{k: v for k, v in hypothesis_summary.items() if v},
+        "answered": asked.mechanism if asked else None,
+        "active": [
+            {"mechanism": e.mechanism, "status": e.status, "origin": e.origin, "basis": e.basis}
+            for e in found
+        ],
+    }
 
     if at_least(risk.level, "medium"):
         db.add(
@@ -115,26 +481,105 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         )
 
     if risk.level in CRISIS_LEVELS:
-        reply, kind = lexicon.responses()["safety_message"], "safety"
-        trace["llm"] = {"called": False, "reason": "safety_flow"}
+        # Arka arkaya ikinci güvenlik yanıtında aynı uzun metin yerine kısa takip metni.
+        key = (
+            "safety_followup_message"
+            if last_reply_was_safety(db, conversation.id)
+            else ("safety_message")
+        )
+        reply, kind = lexicon.responses()[key], "safety"
+        trace["llm"] = {"called": False, "reason": "safety_flow", "safety_text": key}
     else:
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)
         system = load_prompt("system_tr")
-        if risk.level == "medium":
-            system = f"{system}\n\n{load_prompt('risk_medium_tr')}"
+        profile_text = profile_context(db.get(Profile, conversation.user_id))
+        if profile_text:
+            system = f"{system}\n\n{profile_text}"
+        strategy_text = selector.instructions(decision.sablon or decision.strateji)
+        if strategy_text:
+            system = f"{system}\n\n{strategy_text}"
+        chunks, trace["rag"] = retrieve_for_strategy(db, text, decision, settings)
+        knowledge_text = knowledge_context(chunks)
+        if knowledge_text:
+            system = f"{system}\n\n{knowledge_text}"
+        safety_check = risk.level == "medium" and safety_check_due(db, conversation.id, previous)
+        rejected = hypothesis_summary["rejected"]
+        use_hypotheses = decision.hipotez and bool(found or rejected)
+        target = (
+            hypotheses.choose_target(db, conversation.id, found)
+            if use_hypotheses and not safety_check and not rejection_turn
+            else None
+        )
+        verification_question = target is not None
+        # E3: ret turunda kullanıcının kendi kelimesi üzerinden tek açık soruya izin verilir.
+        no_question = (
+            not safety_check
+            and not verification_question
+            and not (rejection_turn and not conversation.listening_mode)
+            and last_reply_asked_question(db, conversation.id)
+        )
+        # Ret bilgisi, kural hipotezleri kapatsa bile (ör. K14b) modele iletilir: reddedilen
+        # tahmin hiçbir stratejide yeniden önerilmemeli.
+        if use_hypotheses or rejection_turn:
+            text_h = hypothesis_instruction(
+                found if use_hypotheses else [],
+                target,
+                rejected,
+                open_question=not conversation.listening_mode and not safety_check,
+            )
+            system = f"{system}\n\n{text_h}"
+        interpersonal = (
+            analysis is not None
+            and analysis.kisilerarasi_etki == "olumsuz_davranis"
+            and decision.strateji not in INTERPERSONAL_EXCLUDED
+            and not conversation.listening_mode
+        )
+        # E4: bakış açısı sorusu doğrulama ya da ret turunda, davranışın ilk anlatıldığı turda
+        # (önce niyet anlaşılır) ve önceki yanıtta izin verildiyse (tekrar olmasın) verilmez.
+        perspective = (
+            interpersonal
+            and not verification_question
+            and not rejection_turn
+            and decision.kural_id != "K15_olumsuz_davranis"
+            and not before.get("llm", {}).get("perspective_allowed", False)
+        )
+        if interpersonal:
+            extra = PERSPECTIVE_ALLOWED if perspective else PERSPECTIVE_NOT_NOW
+            system = f"{system}\n\n{INTERPERSONAL_INSTRUCTION}{extra}"
+        if safety_check:
+            system = f"{system}\n\n{SAFETY_CHECK_INSTRUCTION}"
+        elif no_question:
+            system = f"{system}\n\n{NO_QUESTION_INSTRUCTION}"
+        ethics_text = policy_instructions(analysis.etik_kategori if analysis else None)
+        if ethics_text:
+            system = f"{system}\n\n{ethics_text}"
         try:
             result = llm.generate(system, history)
-            reply, kind = result.text, "normal"
-            if risk.level == "medium":
-                reply = f"{reply}\n\n{lexicon.responses()['support_reminder']}"
+            reply, kind = strip_reminder(result.text), "normal"
+            add_reminder = risk.level == "medium" and not reminder_recently_shown(
+                db, conversation.id, settings.support_reminder_every
+            )
+            if add_reminder:
+                reply = f"{reply}\n\n{support_reminder()}"
             trace["llm"] = {
                 "called": True,
                 "provider": llm.provider,
                 "model": result.model,
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),
+                "profile_context": profile_text is not None,
+                "no_question_turn": no_question,
+                "safety_check": safety_check,
+                "hypothesis_instruction": use_hypotheses or rejection_turn,
+                "verification_question": verification_question,
+                "verification_target": target.mechanism if target else None,
+                "interpersonal_instruction": interpersonal,
+                "perspective_allowed": perspective,
+                "rejection_turn": rejection_turn,
+                "ethics_policy": analysis.etik_kategori if ethics_text else None,
                 "supportive_mode": risk.level == "medium",
+                "support_reminder": add_reminder,
             }
         except LLMError as exc:
             logger.warning("LLM yanıtı alınamadı: %s", exc)
@@ -147,6 +592,15 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     )
     db.add(assistant_message)
     db.flush()
+    # Doğrulama sorusu gerçekten soruldu mu? (Yanıtta soru işareti varsa soru kaydedilir; bir
+    # sonraki kullanıcı mesajı yalnızca bu soruya cevap olarak değerlendirilir.)
+    if kind == "normal" and trace.get("llm", {}).get("verification_target"):
+        asked_now = "?" in strip_reminder(reply)
+        trace["llm"]["verification_asked"] = asked_now
+        if asked_now:
+            hypotheses.record_question(
+                db, conversation.id, trace["llm"]["verification_target"], assistant_message.id
+            )
     db.add(PipelineTrace(message_id=assistant_message.id, data=trace))
     db.commit()
     logger.info("Mesaj işlendi: tür=%s, risk=%s (%s)", kind, risk.level, risk.source)

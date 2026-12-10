@@ -1,1 +1,1 @@
-"""strategy bileşeni. İlgili aşamada doldurulacak."""
+"""Kural tabanlı strateji seçici (Aşama 6)."""

@@ -1,5 +1,6 @@
 """Google Gemini API istemcisi (google-genai SDK)."""
 
+import re
 import time
 
 from google import genai
@@ -11,6 +12,14 @@ from app.llm.base import LLMClient, LLMError, LLMMessage, LLMResult
 # Geçici hatalar bir kez daha denenir. 504: Gemini sunucusu yoğunlukta süreyi doldurdu.
 RETRYABLE_STATUS_CODES = [429, 500, 502, 503, 504]
 
+_SENTENCE_END = re.compile(r"[.!?…]+[\"”’')]*")
+
+
+def trim_to_last_sentence(text: str) -> str:
+    """Token sınırında kesilen yanıtın son tam cümlesine kadar olan kısmı."""
+    ends = [m.end() for m in _SENTENCE_END.finditer(text)]
+    return text[: ends[-1]].strip() if ends else ""
+
 
 class GeminiClient(LLMClient):
     provider = "gemini"
@@ -20,7 +29,7 @@ class GeminiClient(LLMClient):
         api_key: str,
         model: str,
         temperature: float = 0.7,
-        max_output_tokens: int = 1024,
+        max_output_tokens: int = 2048,
         timeout_seconds: float = 30,
         thinking_level: str | None = "low",
     ) -> None:
@@ -50,7 +59,12 @@ class GeminiClient(LLMClient):
             max_output_tokens=self._max_output_tokens,
             thinking_config=self._thinking,
         )
-        text, latency_ms = self._call(messages, config)
+        text, latency_ms, finish_reason = self._call(messages, config)
+        if "MAX_TOKENS" in finish_reason:
+            # Yarım cümle kullanıcıya gitmez: son tam cümleye kadar kısaltılır.
+            text = trim_to_last_sentence(text)
+            if not text:
+                raise LLMError("Gemini yanıtı token sınırında kesildi (tam cümle yok).")
         return LLMResult(text=text, model=self.model, latency_ms=latency_ms)
 
     def generate_structured[T: BaseModel](
@@ -64,7 +78,7 @@ class GeminiClient(LLMClient):
             response_json_schema=schema.model_json_schema(),
             thinking_config=self._thinking,
         )
-        text, _ = self._call(messages, config)
+        text, _, _ = self._call(messages, config)
         try:
             return schema.model_validate_json(text)
         except ValidationError as exc:
@@ -72,7 +86,7 @@ class GeminiClient(LLMClient):
 
     def _call(
         self, messages: list[LLMMessage], config: types.GenerateContentConfig
-    ) -> tuple[str, int]:
+    ) -> tuple[str, int, str]:
         if not self._has_key:
             # Uygulama yine açılır; sohbet, kullanıcıya yedek metin gösterir.
             raise LLMError("LLM_API_KEY ayarlanmamış.")
@@ -98,4 +112,5 @@ class GeminiClient(LLMClient):
         if not response.text:
             reason = response.candidates[0].finish_reason if response.candidates else None
             raise LLMError(f"Gemini boş yanıt döndürdü (finish_reason={reason}).")
-        return response.text.strip(), latency_ms
+        reason = response.candidates[0].finish_reason if response.candidates else None
+        return response.text.strip(), latency_ms, str(reason or "")

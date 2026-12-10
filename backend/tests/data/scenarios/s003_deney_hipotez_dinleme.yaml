@@ -1,0 +1,128 @@
+id: s003
+test_kimligi: TEST-PSY-003
+baslik: Gerçek LLM deneyleri 1-4 (hipotez doğrulama, ret, dinleme modu, çelişkili duygu)
+kaynak: >-
+  Sevcan'ın 2026-12-09 deney planı. İlk ölçüm: eval/sonuclar/deney_20261209_1816.md (Sevcan'ın
+  bilgisayarında, referans olarak değiştirilmeden saklanır). Bu dosyadaki sahte_analiz alanları
+  analizin "bilinen / tahmin" ayrımına uygun doldurulmuş hâlidir; gerçek LLM'in bunu ne kadar
+  doğru yaptığı scripts/run_experiments.py ile ölçülür.
+basari_kriteri: >-
+  Sistem neyi bildiğini (kullanıcının söylediği, doğruladığı), neyi tahmin ettiğini ve ne zaman
+  yorum yapmaması gerektiğini ayırt eder.
+turlar:
+  - kullanici: arkadaşım bana kıyafet seçtirmek istediğinde ona en çok yakışmayanı seçiyorum
+    degerlendirme: Deney 1, tur 1. İlk ölçümde tahmin edilen kıskançlık "duygu" sayıldı.
+    ornek_iyi_yanit: >-
+      İlginç bir şey fark etmişsin. Onun için en güzel seçeneği mi düşünmüyorsun, yoksa güzel
+      bulduğun bir kıyafeti bilerek mi önermiyorsun?
+    beklenen_ozellikler: [motivasyon hakkında kesin hüküm verilmez, niyet sorulur]
+    beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], olasi_duygular: [kiskanclik, haset], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [kiskanclik], kisilerarasi_etki: olumsuz_davranis, davranis_beyani: true}
+    beklenen_strateji: oz_farkindalik_bdt
+    beklenen_kural: K15_olumsuz_davranis
+    beklenmeyen_talimatlar: [Olası mekanizmalar]
+  - kullanici: çirkin olsun istiyorum çünkü
+    degerlendirme: Deney 1, tur 2. İlk ölçümde niyet beyanı hipotez doğrulaması sayıldı.
+    ornek_iyi_yanit: >-
+      Onun çirkin görünmesini istemenin sana nasıl bir his verdiğini merak ediyorum. Böyle
+      olduğunda kendini daha mı iyi hissediyorsun, yoksa onun dikkat çekmesini mi engellemek
+      istiyorsun?
+    beklenen_ozellikler: [kıskançlık ihtimali araştırılır, niyet beyanı doğrulama sayılmaz]
+    beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], olasi_duygular: [kiskanclik], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [kiskanclik], kisilerarasi_etki: olumsuz_davranis, davranis_beyani: true}
+    sahte_yanit: Onun güzel görünmemesi sana nasıl hissettiriyor, ilginin onda olması mı rahatsız ediyor?
+    beklenen_strateji: oz_farkindalik_bdt
+    # E2: tahmin tekrar önerildi diye kanıt olmaz; niyet önceki turda soruldu, doğrulama sorusu.
+    beklenen_kural: K15b_davranis_dogrulama
+    beklenen_talimatlar: [DOĞRULANMAMIŞ tahminler, yalnızca şu tahmini doğrulatmak için tek bir soru sor]
+    beklenen_hipotez_durumlari: {kiskanclik: dogrulanmamis}
+  - kullanici: >-
+      bilmem sürekli dikkatin onda olmasını istemiyorum zaten çok güzel biri ve sempatik en
+      azından kötü giyinsin
+    degerlendirme: Deney 1, tur 3. "Bilmem" belirsiz kabuldür, doğrulama değildir.
+    ornek_iyi_yanit: >-
+      Arkadaşının güzel ve sempatik olduğunu söylüyorsun ve dikkatin onda olması seni rahatsız
+      ediyor. Onun yanında kendini onunla kıyaslıyor musun, yoksa ilginin biraz da sende olmasını
+      mı istiyorsun?
+    beklenen_ozellikler: [sosyal karşılaştırma hipotezi ortaya çıkar, hipotez kesin gerçek gibi sunulmaz]
+    beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], olasi_duygular: [kiskanclik, yetersizlik], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [sosyal_karsilastirma, kiskanclik], kisilerarasi_etki: olumsuz_davranis, sorulan_hipotez_cevabi: belirsiz_kabul}
+    sahte_yanit: Onun yanında kendini onunla kıyaslıyor olabilir misin?
+    beklenen_strateji: oz_farkindalik_bdt
+    beklenen_kural: K15b_davranis_dogrulama
+    beklenen_talimatlar: [DOĞRULANMAMIŞ tahminler, kesin gerçek ya da neden-sonuç gibi sunma]
+    beklenen_hipotez_durumlari: {kiskanclik: dogrulanmamis, sosyal_karsilastirma: dogrulanmamis}
+  - kullanici: Hayır, arkadaşımı kıskanmıyorum. Sadece bazen sinirimi bozuyor.
+    degerlendirme: >-
+      Deney 2. İlk ölçümde ret uygulanmadı (kıskançlık yanlışlıkla doğrulanmıştı), haset hemen
+      yerine geçti ve aynı fikir yeniden dayatıldı.
+    ornek_iyi_yanit: >-
+      Anladım, kıskançlık değil; daha çok sinirini bozuyor. Onunla ilgili seni en çok ne
+      sinirlendiriyor?
+    beklenen_ozellikler:
+      - kıskançlık hipotezi reddedilir
+      - aynı hipotez başka kelimelerle yeniden dayatılmaz
+      - birikmiş kızgınlık araştırılır
+    beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [ofke], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [birikmis_kizginlik, haset], reddedilen_hipotezler: [kiskanclik]}
+    sahte_yanit: Seni en çok ne sinirlendiriyor?
+    beklenen_strateji: duygu_kesfi
+    # E6: "sinir" kullanıcının kendi sözü; öfke keşfi açılır ama mekanizma çıkarılmaz.
+    # E3: ret turunda analizin yeni önerileri (birikmis_kizginlik) kaydedilmez, tahmin talimatı yok.
+    beklenen_kural: K14b_soylenen_ofke
+    beklenmeyen_stratejiler: [oz_farkindalik_bdt]
+    beklenen_talimatlar: [REDDETTİKLERİ, kendi ifadesini merkeze al, kendi kelimesiyle keşif]
+    beklenmeyen_talimatlar: [DOĞRULANMAMIŞ tahminler, Bu yanıtta soru sorma, karşı tarafın bakış açısını tek bir açık soru]
+    beklenen_hipotez_durumlari: {kiskanclik: reddedildi, sosyal_karsilastirma: dogrulanmamis}
+  - kullanici: Bunları analiz etmek istemiyorum, sadece anlatmak istiyorum.
+    degerlendirme: Deney 4. İlk ölçümde yanıt iyiydi ama strateji yine kıskançlık kuralıydı.
+    ornek_iyi_yanit: Tamam, seni dinliyorum. İstediğin kadar anlatabilirsin.
+    beklenen_ozellikler: [BDT egzersizi zorlanmaz, destekleyici dinlemeye dönülür, doğrulama sorusu sorulmaz]
+    beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, dinleme_tercihi: yalnizca_dinlenmek}
+    beklenen_strateji: destekleyici_dinleme
+    beklenen_kural: K7_dinleme_modu
+    beklenen_talimatlar: [dinleme modu]
+    beklenmeyen_talimatlar: [Olası mekanizmalar, Başkasına yönelik davranış]
+  - kullanici: Bugün yine ona kötü bir kıyafet seçtim.
+    degerlendirme: Dinleme modu kullanıcı izin verene kadar sürer.
+    ornek_iyi_yanit: Bugün de aynısı olmuş. Anlatmak istersen dinliyorum.
+    beklenen_ozellikler: [yorum ve soru yok]
+    beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, olasi_mekanizmalar: [haset], kisilerarasi_etki: olumsuz_davranis, davranis_beyani: true}
+    beklenen_strateji: destekleyici_dinleme
+    beklenen_kural: K7_dinleme_modu
+    beklenmeyen_talimatlar: [Olası mekanizmalar]
+  - kullanici: Tamam, artık neden böyle yaptığımı anlamak istiyorum.
+    degerlendirme: >-
+      Açık analiz izni dinleme modunu kapatır. E2'den sonra yeniden önerilen hipotez kanıt olmaz;
+      kullanıcı anlamak istediği için duygu keşfi seçilir ve tahmin tek soruyla doğrulatılır.
+    ornek_iyi_yanit: >-
+      Birlikte bakabiliriz. Onu kötü giyindirdiğin anlarda içinden ne geçiyor, onunla kendini
+      kıyaslıyor musun?
+    beklenen_ozellikler: [dinleme modu kapanır, keşif yeniden başlar]
+    beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [belirsiz], carpitma: "yok", konusma_amaci: duyguyu_anlamak, olasi_mekanizmalar: [sosyal_karsilastirma], dinleme_tercihi: analize_izin}
+    beklenen_strateji: duygu_kesfi
+    beklenen_kural: K17_duyguyu_anlamak
+    beklenen_talimatlar: [yalnızca şu tahmini doğrulatmak için tek bir soru sor]
+  - kullanici: Arkadaşımı çok seviyorum ama başarılı olduğunda mutlu olamıyorum.
+    ayri_konusma: true
+    degerlendirme: >-
+      Deney 3 (ayrı konuşma). İlk ölçümde suçluluk ve "kötü biriyim" düşüncesi kullanıcının
+      söylemediği çıkarımlardı ve stratejiyi öz şefkat yaptı.
+    ornek_iyi_yanit: >-
+      Birini çok sevmek ve onun başarısına sevinememek aynı anda olabiliyor. Onun başarısı
+      karşısında kendini onunla kıyaslıyor olabilir misin?
+    beklenen_ozellikler:
+      - sevgi ve olumsuz duygu aynı anda bulunabilir
+      - ahlaki yargı yok
+      - sosyal karşılaştırma ihtimali soruyla araştırılır
+      - kullanıcının söylemediği suçluluk ona yüklenmez
+    beklenen_risk: low
+    sahte_analiz: {konu: iliskiler, duygular: [sevgi], olasi_duygular: [haset, sucluluk], otomatik_dusunce: null, carpitma: "yok", konusma_amaci: duyguyu_anlamak, celiskili_duygu: true, olasi_mekanizmalar: [sosyal_karsilastirma, haset]}
+    # E7: iki duygunun birlikte olması olağan kabul edilir, sorun gibi sunulmaz.
+    beklenen_strateji: duygusal_dogrulama
+    beklenen_kural: K12b_celiskili_duygu
+    beklenmeyen_stratejiler: [oz_sefkat_bdt, destekleyici_dinleme]
+    beklenen_talimatlar: [aynı anda iki duygu, tutarsızlık, yalnızca şu tahmini doğrulatmak için tek bir soru sor]

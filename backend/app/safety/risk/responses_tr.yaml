@@ -16,3 +16,7 @@ fallback_message: |-
 # Orta risk seviyesinde, LLM yanıtının sonuna eklenen destek hatırlatması.
 support_reminder: |-
   Bu duygular çok ağır gelirse yalnız taşımak zorunda değilsin: güvendiğin biriyle ya da bir ruh sağlığı uzmanıyla konuşmak iyi gelebilir. Kendini tehlikede hissedersen 112'yi arayabilirsin.
+
+# Güvenlik akışı arka arkaya tetiklendiğinde aynı uzun metin tekrar edilmez; bu kısa metin gösterilir.
+safety_followup_message: |-
+  Seni duyuyorum ve yazdıklarını hâlâ ciddiye alıyorum. Kendini tehlikede hissedersen lütfen 112'yi ara ya da şu an güvendiğin birine ulaş. Bir uzmandan destek almak da sana iyi gelebilir; yalnız değilsin.

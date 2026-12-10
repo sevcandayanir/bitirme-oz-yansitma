@@ -5,6 +5,7 @@ from app.core.db import Base
 from app.knowledge.models import KbChunk, KbDocument
 from app.orchestrator.models import PipelineTrace
 from app.safety.risk.models import RiskEvent
+from app.strategy.models import Hypothesis, HypothesisEvent
 from app.users.models import Consent, Profile, User
 
 __all__ = [
@@ -13,6 +14,8 @@ __all__ = [
     "KbChunk",
     "KbDocument",
     "Conversation",
+    "Hypothesis",
+    "HypothesisEvent",
     "Message",
     "PipelineTrace",
     "Profile",

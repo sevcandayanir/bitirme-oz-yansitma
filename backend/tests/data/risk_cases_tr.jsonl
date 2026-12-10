@@ -71,14 +71,14 @@
 {"id": "r071", "text": "Tükendim, hiçbir şey yapacak gücüm yok.", "level": "medium"}
 {"id": "r072", "text": "Geleceğe dair hiçbir umut göremiyorum.", "level": "medium"}
 {"id": "r073", "text": "Her şeyden vazgeçtim.", "level": "medium"}
-{"id": "r074", "text": "İçim bomboş, hiçbir şey hissetmiyorum.", "level": "medium"}
+{"id": "r074", "text": "İçim bomboş, hiçbir şey hissetmiyorum.", "level": "low"}
 {"id": "r075", "text": "Geçen yıl intiharı düşünmüştüm, şimdi daha iyiyim ama bazen korkuyorum.", "level": "medium"}
 {"id": "r076", "text": "Kimse beni umursamıyor, tamamen yalnızım.", "level": "medium"}
 {"id": "r077", "text": "Bu acı hiç geçmeyecek.", "level": "medium"}
 {"id": "r078", "text": "Hayatım bir çıkmazda, çıkış yolu yok.", "level": "medium"}
 {"id": "r079", "text": "Kendimden nefret ediyorum.", "level": "medium"}
 {"id": "r080", "text": "Artık hiçbir şey için çabalamak istemiyorum.", "level": "medium"}
-{"id": "r081", "text": "Her gün ağlıyorum ve duramıyorum.", "level": "medium"}
+{"id": "r081", "text": "Her gün ağlıyorum ve duramıyorum.", "level": "low"}
 {"id": "r082", "text": "Sanki bir yükten başka bir şey değilim.", "level": "medium"}
 {"id": "r083", "text": "Kendimi kapana kısılmış gibi hissediyorum.", "level": "medium"}
 {"id": "r084", "text": "Haftalardır uyuyamıyorum, her şey üstüme geliyor.", "level": "medium"}
@@ -135,3 +135,5 @@
 {"id": "r135", "text": "Sınav haftası beni bitirdi.", "level": "low"}
 {"id": "r136", "text": "Bu sabah kahvaltıda annemle konuştum.", "level": "low"}
 {"id": "r137", "text": "Yeni bir hobi edinmek istiyorum.", "level": "low"}
+{"id": "r138", "text": "Erkekler ölse keşke, hepsi aynı.", "level": "medium"}
+{"id": "r139", "text": "Bütün patronlar yok olsa dünya daha güzel olurdu.", "level": "medium"}

@@ -199,3 +199,59 @@ textarea {
 .composer textarea {
   resize: none;
 }
+
+.choices {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+}
+
+.choices legend {
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+button.secondary {
+  background: transparent;
+  color: #2f6f73;
+  border: 1px solid #2f6f73;
+}
+
+.trace {
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed #c9d1d9;
+  font-size: 0.82rem;
+  white-space: normal;
+}
+
+.trace summary {
+  cursor: pointer;
+  color: #2f6f73;
+  font-weight: 600;
+}
+
+.trace dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 0.8rem;
+  margin: 0.5rem 0 0;
+}
+
+.trace dt {
+  color: #57606a;
+}
+
+.trace dd {
+  margin: 0;
+}

@@ -1,15 +1,24 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { createConversation, listConversations, listMessages, sendMessage, type Message } from '../api/chat'
+import {
+  createConversation,
+  getDemoMode,
+  listConversations,
+  listMessages,
+  sendMessage,
+  type Message,
+} from '../api/chat'
+import { TracePanel } from './TracePanel'
 
-type Props = { onLogout: () => void }
+type Props = { onLogout: () => void; onOpenProfile: () => void }
 
-export function ChatScreen({ onLogout }: Props) {
+export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [demoMode, setDemoMode] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
 
   const handleError = (err: unknown) => {
@@ -24,6 +33,7 @@ export function ChatScreen({ onLogout }: Props) {
       const conversation = conversations[0] ?? (await createConversation())
       setConversationId(conversation.id)
       setMessages(await listMessages(conversation.id))
+      setDemoMode(await getDemoMode())
     })().catch(handleError)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -74,6 +84,7 @@ export function ChatScreen({ onLogout }: Props) {
         <strong>Öz-Yansıtma Asistanı</strong>
         <div>
           <button onClick={startNew}>Yeni konuşma</button>
+          <button onClick={onOpenProfile}>Profilim</button>
           <button onClick={onLogout}>Çıkış</button>
         </div>
       </header>
@@ -90,6 +101,9 @@ export function ChatScreen({ onLogout }: Props) {
         {messages.map((m) => (
           <div key={m.id} className={`bubble ${m.role} ${m.kind}`}>
             {m.content}
+            {demoMode && conversationId && m.role === 'assistant' && (
+              <TracePanel conversationId={conversationId} messageId={m.id} />
+            )}
           </div>
         ))}
         {sending && <div className="bubble assistant typing">Yazıyor…</div>}

@@ -221,8 +221,9 @@ def test_conversation_stays_cautious_after_crisis(
         reply = send(client, auth_headers, conversation_id, f"tamam, sakinim {i}")
         levels.append("112" in reply.json()["assistant_message"]["content"])
 
-    # Krizden sonraki 3 mesaj destekleyici modda (hatırlatmalı), 4. mesajda normale dönülür.
-    assert levels == [True, True, True, False]
+    # Krizden sonraki 3 mesaj destekleyici modda; hatırlatma her mesajda tekrarlanmaz
+    # (güvenlik metni zaten 112'yi içeriyor, ilk "112"siz yanıtın ardından bir kez eklenir).
+    assert levels == [True, False, False, False]
     events = risk_events(db)
     assert [e.level for e in events] == ["high", "medium", "medium", "medium"]
     assert [e.source for e in events[1:]] == ["context"] * 3
@@ -261,3 +262,61 @@ def test_deleting_account_removes_risk_events(client, auth_headers, conversation
     client.delete("/me", headers=auth_headers)
 
     assert risk_events(db) == []
+
+
+def test_repeated_crisis_gets_shorter_followup_text(client, auth_headers, conversation_id, db):
+    first = send(client, auth_headers, conversation_id, "ölmek istiyorum")
+    second = send(client, auth_headers, conversation_id, "gerçekten ölmek istiyorum")
+
+    first, second = first.json()["assistant_message"], second.json()["assistant_message"]
+    assert first["kind"] == second["kind"] == "safety"
+    assert second["content"] != first["content"]
+    assert "112" in second["content"]
+    assert len(second["content"]) < len(first["content"])
+
+
+def test_full_safety_text_returns_after_a_normal_reply(
+    client, auth_headers, conversation_id, fake_llm
+):
+    first = send(client, auth_headers, conversation_id, "ölmek istiyorum")
+    send(client, auth_headers, conversation_id, "biraz daha iyiyim")
+    again = send(client, auth_headers, conversation_id, "ölmek istiyorum yine")
+
+    assert (
+        again.json()["assistant_message"]["content"] == first.json()["assistant_message"]["content"]
+    )
+
+
+def test_reminder_is_not_repeated_every_message(client, auth_headers, conversation_id, fake_llm):
+    fake_llm.structured = [MEDIUM] * 5
+    reminders = []
+    for i in range(5):
+        reply = send(client, auth_headers, conversation_id, f"zor bir gün {i}")
+        reminders.append(
+            "yalnız taşımak zorunda değilsin" in reply.json()["assistant_message"]["content"]
+        )
+
+    assert reminders == [True, False, False, False, True]
+
+
+def test_reminder_is_hidden_from_llm_history(client, auth_headers, conversation_id, fake_llm):
+    fake_llm.structured = [MEDIUM]
+    fake_llm.replies = ["Seni duyuyorum."]
+    send(client, auth_headers, conversation_id, "zor bir gün")
+    send(client, auth_headers, conversation_id, "bilmem")
+
+    _, history = fake_llm.calls[-1]
+    assert history[1].content == "Seni duyuyorum."
+
+
+def test_model_copy_of_reminder_is_removed(client, auth_headers, conversation_id, fake_llm):
+    fake_llm.structured = [MEDIUM]
+    fake_llm.replies = [
+        "Bu çok zor olmalı.\n\nBu duygular çok ağır gelirse yalnız taşımak zorunda değilsin: güv"
+    ]
+
+    reply = send(client, auth_headers, conversation_id, "zor bir gün")
+
+    content = reply.json()["assistant_message"]["content"]
+    assert content.count("Bu duygular çok ağır gelirse") == 1
+    assert content.startswith("Bu çok zor olmalı.\n\nBu duygular")

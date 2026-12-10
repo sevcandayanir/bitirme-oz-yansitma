@@ -23,3 +23,92 @@ export const sendMessage = (conversationId: string, content: string) =>
     `/conversations/${conversationId}/messages`,
     { method: 'POST', body: JSON.stringify({ content }) },
   )
+
+// Süreç paneli (yalnızca backend'de DEMO_MODE açıkken)
+export type Trace = {
+  pipeline_version?: string
+  risk?: {
+    level: string
+    source: string
+    signals: string[]
+    lexicon_level: string
+    llm_level: string | null
+    llm_called: boolean
+    llm_error: boolean
+    rationale?: string | null
+  }
+  analysis?: {
+    available?: false
+    konu?: string
+    duygular?: string[]
+    otomatik_dusunce?: string | null
+    carpitma?: string
+    konusma_amaci?: string
+    etik_kategori?: string
+    yogunluk?: string
+    kararsizlik?: boolean
+    celiskili_duygu?: boolean
+    olasi_mekanizmalar?: string[]
+    olasi_duygular?: string[]
+    davranis_beyani?: boolean
+    sorulan_hipotez_cevabi?: string
+    dinleme_tercihi?: string
+    kisilerarasi_etki?: string
+    guven?: number
+  }
+  strategy?: {
+    strategy: string
+    rule_id: string
+    rationale: string
+    rag_filters: string[]
+    evidence?: string[]
+    previous_strategy?: string | null
+    fit?: string
+    template?: string
+  }
+  listening_mode?: { active: boolean; changed: boolean }
+  emotion_guard?: { moved_to_guess: string[]; dropped_negated: string[] }
+  hypotheses?: {
+    new?: string[]
+    confirmed?: string[]
+    rejected?: string[]
+    previously_rejected?: string[]
+    uncertain?: string[]
+    ignored?: string[]
+    answered?: string | null
+    active: { mechanism: string; status: string; origin: string; basis?: string | null }[]
+  }
+  rag?: {
+    used: boolean
+    reason?: string | null
+    error?: string
+    min_score?: number
+    documents?: { id: string; title: string; heading: string; score: number }[]
+  }
+  llm?: {
+    called: boolean
+    reason?: string
+    safety_text?: string
+    model?: string
+    latency_ms?: number
+    history_messages?: number
+    supportive_mode?: boolean
+    support_reminder?: boolean
+    profile_context?: boolean
+    ethics_policy?: string | null
+    safety_check?: boolean
+    verification_question?: boolean
+    verification_target?: string | null
+    verification_asked?: boolean
+    interpersonal_instruction?: boolean
+    hypothesis_instruction?: boolean
+    no_question_turn?: boolean
+    error?: string
+  }
+}
+
+export const getDemoMode = () =>
+  api<{ demo_mode: boolean }>('/conversations/demo-mode').then((r) => r.demo_mode)
+
+export const getTrace = (conversationId: string, messageId: string) =>
+  api<Trace>(`/conversations/${conversationId}/messages/${messageId}/trace`)

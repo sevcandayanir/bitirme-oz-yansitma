@@ -44,13 +44,23 @@ class Settings(BaseSettings):
     # Vektör boyutu veritabanı şemasında sabittir; model değişirse migration gerekir.
     embedding_dim: int = 1024
     knowledge_base_dir: str = "knowledge_base"
+    # Strateji odaklı RAG (Aşama 6): seçilen stratejinin etiketiyle en fazla `rag_top_k` parça
+    # getirilir; benzerliği `rag_min_score` altındaki parçalar kullanılmaz.
+    rag_enabled: bool = True
+    rag_top_k: int = 2
+    rag_min_score: float = 0.3
 
     # LLM'e bağlam olarak gönderilecek en fazla geçmiş mesaj sayısı (veri minimizasyonu)
-    chat_history_limit: int = 10
+    chat_history_limit: int = 30
     # Risk sınıflandırıcısına bağlam olarak verilen önceki kullanıcı mesajı sayısı ve
     # yüksek/kritik riskten sonra seviyenin en az "medium" tutulduğu kullanıcı mesajı sayısı.
     risk_context_messages: int = 3
     risk_followup_messages: int = 3
+    # Orta seviyede destek hatırlatması, son bu kadar asistan mesajında yoksa eklenir.
+    support_reminder_every: int = 3
+    # Demo/uzman testi modu: arayüz her yanıtın altında sistemin karar izini gösterir.
+    # Son kullanıcıya kapalıdır; üretimde açılamaz.
+    demo_mode: bool = False
 
     @field_validator("database_url")
     @classmethod
@@ -64,6 +74,8 @@ class Settings(BaseSettings):
         """Üretim ortamında geliştirme anahtarıyla çalışmayı engeller."""
         if self.environment == "production" and self.jwt_secret == DEV_JWT_SECRET:
             raise RuntimeError("Üretim ortamında JWT_SECRET ayarlanmalıdır.")
+        if self.environment == "production" and self.demo_mode:
+            raise RuntimeError("Üretim ortamında DEMO_MODE açılamaz.")
 
 
 @lru_cache

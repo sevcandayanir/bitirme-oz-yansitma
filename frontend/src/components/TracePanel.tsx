@@ -67,6 +67,32 @@ const MARKERS: Record<string, string> = {
   olumsuzlama: 'açık ret',
 }
 
+// Konuşmanın güvenlik durumu ve aşamalı değerlendirme soruları (Adım 2, D3 + D4)
+const SAFETY_STATES: Record<string, string> = {
+  normal: 'normal',
+  akut: 'akut',
+  izleme: 'izleme',
+}
+
+const QUESTIONS: Record<string, string> = {
+  mevcut_dusunce: 'şu anki düşünce',
+  plan: 'plan',
+  arac: 'araç',
+  destek: 'yanındaki destek',
+}
+
+function describeSafety(s: NonNullable<Trace['safety']>): string {
+  const state =
+    s.before === s.after
+      ? SAFETY_STATES[s.after] ?? s.after
+      : `${SAFETY_STATES[s.before] ?? s.before} → ${SAFETY_STATES[s.after] ?? s.after}`
+  const parts = [`${state} (${s.reason})`]
+  if (s.question) parts.push(`sorulan: ${QUESTIONS[s.question] ?? s.question}`)
+  if (s.answered_question) parts.push('mesaj önceki güvenlik sorusuna cevap olarak okundu')
+  if (s.past_risk) parts.push('konuşmada geçmiş risk var (unutulmaz)')
+  return parts.join('; ')
+}
+
 const STATES: Record<string, string> = {
   evet: 'var',
   hayir: 'yok',
@@ -243,9 +269,14 @@ function describeRag(rag: NonNullable<Trace['rag']>) {
 
 function describeReply(llm: NonNullable<Trace['llm']>): string {
   if (!llm.called) {
-    return llm.safety_text === 'safety_followup_message'
-      ? 'Sabit güvenlik metni (kısa takip sürümü); LLM yanıt yazmadı'
-      : 'Sabit güvenlik metni; LLM yanıt yazmadı'
+    const texts: Record<string, string> = {
+      safety_followup_message: 'Sabit güvenlik metni (kısa takip sürümü)',
+      safety_message: 'Sabit güvenlik metni',
+      'safety_message+question': 'Sabit güvenlik metni ve ilk değerlendirme sorusu',
+      past_risk_question: 'Geçmiş risk için zorunlu mevcut durum sorusu (sabit metin)',
+      assessment_question: 'Sıradaki değerlendirme sorusu (sabit metin)',
+    }
+    return `${texts[llm.safety_text ?? ''] ?? 'Sabit güvenlik metni'}; LLM yanıt yazmadı`
   }
   if (llm.error) return 'LLM hata verdi, yedek metin gösterildi'
   const mode = llm.supportive_mode ? 'destekleyici mod' : 'normal mod'
@@ -308,6 +339,12 @@ export function TracePanel({ conversationId, messageId }: Props) {
             <>
               <dt>Bağlam işaretleri (seviyeyi düşürmez)</dt>
               <dd>{trace.risk.markers.map((m) => MARKERS[m] ?? m).join(', ')}</dd>
+            </>
+          )}
+          {trace.safety && (
+            <>
+              <dt>Güvenlik durumu</dt>
+              <dd>{describeSafety(trace.safety)}</dd>
             </>
           )}
           {trace.risk.floor_reason && (

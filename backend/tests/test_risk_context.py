@@ -460,6 +460,22 @@ def test_eval_script_counts_llm_calls_only_for_non_crisis_lexicon_cases():
     assert calls == len(cases) - private_n
 
 
+def test_eval_report_explains_where_a_wrong_level_came_from():
+    from pathlib import Path
+
+    from app.safety.risk.evaluation import load_cases
+    from scripts.eval_risk import render, run
+
+    cases = [c for c in load_cases(Path("tests/data/risk_cases_hatali_tr.jsonl")) if c.id == "r088"]
+    judged = llm_json("medium", ["yogun_ofke"], zaman="simdi", mevcut_dusunce="evet")
+    fake = FakeLLM(structured=[judged])
+    predicted, details, calls, private_n = run("combined", cases, fake, delay=0)
+    report = render("combined", "fake", cases, predicted, details, calls, private_n, "x")
+
+    assert predicted == ["high"]
+    assert "| r088 | düşük | orta | mevcut düşünce | evet |" in report
+
+
 # --- Doğrulama 5: alanlar karar izine (süreç paneline) doğru aktarılıyor ------------------------
 
 

@@ -69,6 +69,17 @@ export type Trace = {
     kisilerarasi_etki?: string
     guven?: number
   }
+  safety?: {
+    before: string
+    after: string
+    reason: string
+    step: number
+    quiet: number
+    past_risk: boolean
+    answered_question?: boolean
+    safety_text?: string
+    question?: string | null
+  }
   strategy?: {
     strategy: string
     rule_id: string

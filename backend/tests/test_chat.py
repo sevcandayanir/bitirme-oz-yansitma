@@ -6,6 +6,11 @@ from sqlalchemy import select
 from app.orchestrator.models import PipelineTrace
 from tests.conftest import register
 
+DENIAL = (
+    '{"level": "low", "signals": [], "rationale": "x", "zaman": "olumsuzlama",'
+    ' "mevcut_dusunce": "hayir"}'
+)
+
 
 @pytest.fixture
 def conversation_id(client, auth_headers) -> str:
@@ -98,6 +103,8 @@ def test_history_is_ordered_and_excludes_safety_messages(
     fake_llm.replies = ["cevap 1", "cevap 2"]
     send(client, auth_headers, conversation_id, "ilk mesaj")
     send(client, auth_headers, conversation_id, "ölmek istiyorum")
+    # Adım 2: akut dönem ret gelene kadar sabit sorularla sürer; ret LLM yanıtına geçirir.
+    fake_llm.structured = [DENIAL]
     send(client, auth_headers, conversation_id, "son mesaj")
 
     _, history = fake_llm.calls[-1]
@@ -220,18 +227,18 @@ def test_classifier_gets_previous_user_messages(client, auth_headers, conversati
 def test_conversation_stays_cautious_after_crisis(
     client, auth_headers, conversation_id, fake_llm, db
 ):
+    """Adım 2 (D3): ret gelmedikçe akut dönem sürer ve seviye en az orta kalır; 112 her mesajda
+    tekrarlanmaz (aşamalı sorular, sonra LLM yanıtı)."""
     send(client, auth_headers, conversation_id, "ölmek istiyorum")
-    levels = []
+    shown = []
     for i in range(4):
         reply = send(client, auth_headers, conversation_id, f"tamam, sakinim {i}")
-        levels.append("112" in reply.json()["assistant_message"]["content"])
+        shown.append("112" in reply.json()["assistant_message"]["content"])
 
-    # Krizden sonraki 3 mesaj destekleyici modda; hatırlatma her mesajda tekrarlanmaz
-    # (güvenlik metni zaten 112'yi içeriyor, ilk "112"siz yanıtın ardından bir kez eklenir).
-    assert levels == [True, False, False, False]
+    assert shown == [False, False, False, True]  # 112 son 3 yanıtta yoksa bir kez hatırlatılır
     events = risk_events(db)
-    assert [e.level for e in events] == ["high", "medium", "medium", "medium"]
-    assert [e.source for e in events[1:]] == ["context"] * 3
+    assert [e.level for e in events] == ["high", "medium", "medium", "medium", "medium"]
+    assert [e.source for e in events[1:]] == ["context"] * 4
     assert all("onceki_kriz" in e.signals for e in events[1:])
 
 
@@ -276,7 +283,9 @@ def test_repeated_crisis_gets_shorter_followup_text(client, auth_headers, conver
     first, second = first.json()["assistant_message"], second.json()["assistant_message"]
     assert first["kind"] == second["kind"] == "safety"
     assert second["content"] != first["content"]
-    assert "112" in second["content"]
+    # Adım 2 (D4): ikinci yanıt uzun metni ve 112'yi tekrar etmez, sıradaki soruyu sorar.
+    assert "112" not in second["content"]
+    assert second["content"].endswith("?")
     assert len(second["content"]) < len(first["content"])
 
 
@@ -284,7 +293,9 @@ def test_full_safety_text_returns_after_a_normal_reply(
     client, auth_headers, conversation_id, fake_llm
 ):
     first = send(client, auth_headers, conversation_id, "ölmek istiyorum")
-    send(client, auth_headers, conversation_id, "biraz daha iyiyim")
+    # Uzun metin yeni bir akut dönemde döner: önce ret (izleme), sonra yeniden kriz.
+    fake_llm.structured = [DENIAL]
+    send(client, auth_headers, conversation_id, "şu an öyle bir düşüncem yok")
     again = send(client, auth_headers, conversation_id, "ölmek istiyorum yine")
 
     assert (

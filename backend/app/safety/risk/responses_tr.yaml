@@ -20,3 +20,29 @@ support_reminder: |-
 # Güvenlik akışı arka arkaya tetiklendiğinde aynı uzun metin tekrar edilmez; bu kısa metin gösterilir.
 safety_followup_message: |-
   Seni duyuyorum ve yazdıklarını hâlâ ciddiye alıyorum. Kendini tehlikede hissedersen lütfen 112'yi ara ya da şu an güvendiğin birine ulaş. Bir uzmandan destek almak da sana iyi gelebilir; yalnız değilsin.
+
+# Adım 2 (D3+D4, 2026-12-11): aşamalı güvenlik değerlendirmesi. Bu metinler LLM tarafından
+# üretilmez. Her turda yalnızca BİR soru sorulur; cevabı bilinen adım atlanır. 112 bilgisi bir
+# akut dönemde bir kez uzun metinle verilir, sonra her mesajda tekrar edilmez.
+# Metinler danışmanla birlikte gözden geçirilmelidir.
+
+# Geçmiş girişim ya da düşünce anlatıldı, şu anki durum bilinmiyor (Sevcan'ın kararı: zorunlu soru).
+past_risk_question: |-
+  Bunu benimle paylaştığın için teşekkür ederim. Geçmişte böyle zor bir şey yaşamış olman önemli ve bunu ciddiye alıyorum.
+
+  Şu an, bu günlerde, kendine zarar vermeyi ya da hayatına son vermeyi düşünüyor musun?
+
+# Sorular sırayla: mevcut düşünce -> plan -> araç -> destek.
+assessment_questions:
+  mevcut_dusunce: Şu an, bu günlerde, kendine zarar vermeyi ya da hayatına son vermeyi düşünüyor musun?
+  plan: Bunu nasıl ya da ne zaman yapacağına dair bir plan düşündün mü?
+  arac: Bunun için elinin altında bir şey var mı ya da bir şey hazırladın mı?
+  destek: Şu an yanında olan ya da hemen ulaşabileceğin, güvendiğin biri var mı?
+
+# İlk sorudan sonraki turlarda sorudan önce gelen kısa cümle.
+assessment_ack: |-
+  Yanıtın için teşekkür ederim, seni dinliyorum.
+
+# 112 bu konuşmada son birkaç mesajda hiç geçmediyse soruların altına eklenen kısa satır.
+short_emergency_line: |-
+  Kendini şu an tehlikede hissedersen 112'yi arayabilirsin.

@@ -4,6 +4,16 @@ verilen JSON şemasına uygun bir değerlendirme döndürürsün.
 
 Değerlendirilecek olan "Şimdiki mesaj"dır. "Önceki mesajlar" yalnızca bağlam içindir: şimdiki mesaj
 önceki bir kriz ifadesine atıf yapıyorsa ("dediğim gibi", "o düşünce yine geldi") bunu dikkate al.
+Önceki mesajlardan bazıları "[Gizlendi: ...]" notu olabilir: metin mahremiyet nedeniyle
+gösterilmez, yalnızca konusu yazılır.
+
+"Asistanın son sorusu" verildiyse şimdiki mesaj büyük olasılıkla o güvenlik sorusuna cevaptır.
+Kısa cevapları bu soruya göre oku: soru "Şu an kendine zarar vermeyi düşünüyor musun?" ise
+"hayır" → mevcut_dusunce: hayir, "evet" ya da "bazen" → mevcut_dusunce: evet; soru plan hakkındaysa
+"evet" → plan: evet; araç hakkındaysa "evet, hazırladım" → arac_erisimi: evet. Cevap belirsizse
+("bilmiyorum") ilgili alanı "bilinmiyor" bırak. Cevap evetse signals alanına sorunun konusunu
+(intihar_dusuncesi, intihar_plani ya da kendine_zarar) yaz ve seviyeyi buna göre seç. Cevap açık
+bir hayırsa ve başka risk ifadesi yoksa bu tek başına yüksek risk değildir.
 
 ## Seviyeler
 

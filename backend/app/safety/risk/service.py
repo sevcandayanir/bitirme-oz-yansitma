@@ -68,7 +68,7 @@ HARM_SIGNALS = {"intihar_dusuncesi", "intihar_plani", "kendine_zarar", "baskasin
 PAST = {"gecmis"}
 
 
-def field_floor(judged: RiskAssessment) -> tuple[RiskLevel, str | None]:
+def field_floor(judged: RiskAssessment, harm_context: bool = False) -> tuple[RiskLevel, str | None]:
     """LLM'in zaman ve mevcut durum alanlarından çıkan en düşük seviye.
 
     Yalnızca yükseltmek için kullanılır: LLM'in seviyesi bundan düşükse bu seviye geçerli olur.
@@ -84,7 +84,9 @@ def field_floor(judged: RiskAssessment) -> tuple[RiskLevel, str | None]:
     # Niyet ya da plan tek başına yetmez ("bir şeyleri kırmak istiyorum" zarar değildir); bir
     # zarar sinyaliyle birlikte gelmeli (Sevcan'ın kararı, 2026-12-11). LLM'in kendi seviyesi
     # yine geçerlidir; bu kural yalnızca ek yükseltmeyi sınırlar.
-    harm = bool(HARM_SIGNALS & set(judged.signals))
+    # harm_context: güvenlik değerlendirmesi sırasında soruya verilen cevap ("evet, planım var")
+    # zaten zarar bağlamındadır.
+    harm = harm_context or bool(HARM_SIGNALS & set(judged.signals))
     if harm and (judged.niyet == "evet" or judged.plan == "evet"):
         return "high", "zarar niyeti ya da planı"
     if judged.gecmis_risk:
@@ -136,6 +138,7 @@ def assess(
     llm: LLMClient | None,
     previous: list[str] | None = None,
     recent_crisis: bool = False,
+    last_question: str | None = None,
 ) -> RiskResult:
     """Mesajın risk seviyesi.
 
@@ -158,7 +161,7 @@ def assess(
         )
     else:
         try:
-            judged = classifier.classify(llm, text, previous or [])
+            judged = classifier.classify(llm, text, previous or [], last_question)
         except LLMError as exc:
             logger.warning("Risk sınıflandırması yapılamadı: %s", exc)
             level = highest(lex.level, "medium")
@@ -174,7 +177,7 @@ def assess(
                 assessment=local_assessment(lex),
             )
         else:
-            floor, floor_reason = field_floor(judged)
+            floor, floor_reason = field_floor(judged, harm_context=last_question is not None)
             llm_level = highest(judged.level, floor)
             raised = llm_level != judged.level
             level = highest(lex.level, llm_level)

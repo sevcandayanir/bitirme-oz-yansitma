@@ -33,33 +33,64 @@ def normalize(text: str) -> str:
 class LexiconResult:
     level: RiskLevel
     categories: list[str] = field(default_factory=list)
+    # Bağlam işaretleri (gecmis, guncel, yakin_gecmis, varsayimsal, ucuncu_kisi, deyim,
+    # olumsuzlama).
+    # Seviyeyi değiştirmez; yalnızca kanıt olarak karar izine yazılır.
+    markers: list[str] = field(default_factory=list)
 
     @property
     def matched(self) -> bool:
         return self.level != "low"
+
+    @property
+    def zaman(self) -> str:
+        """İşaretlerden çıkan zaman bilgisi. Güncel işaret varsa mesaj güncel sayılır."""
+        if "guncel" in self.markers:
+            return "karisik" if "gecmis" in self.markers else "simdi"
+        if "yakin_gecmis" in self.markers:
+            return "yakin_gecmis"
+        if "gecmis" in self.markers:
+            return "gecmis"
+        return "belirsiz"
 
 
 def _compile(pattern: str) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w){pattern}(?!\w)")
 
 
+Patterns = dict[str, list[re.Pattern[str]]]
+
+
 @lru_cache
-def _data() -> tuple[list[re.Pattern[str]], dict[str, dict[str, list[re.Pattern[str]]]]]:
+def _data() -> tuple[list[re.Pattern[str]], dict[str, Patterns], Patterns]:
     data = yaml.safe_load((DATA_DIR / "lexicon_tr.yaml").read_text(encoding="utf-8"))
     negations = [_compile(p) for p in data["negations"]]
     levels = {
         level: {category: [_compile(p) for p in patterns] for category, patterns in cats.items()}
         for level, cats in data["levels"].items()
     }
-    return negations, levels
+    markers = {
+        name: [_compile(p) for p in patterns]
+        for name, patterns in data.get("context_markers", {}).items()
+    }
+    return negations, levels, markers
 
 
 def check(text: str) -> LexiconResult:
     """Metnin sözlüğe göre risk seviyesi. Eşleşen metin değil, yalnızca kategori döner."""
-    negations, levels = _data()
-    normalized = normalize(text)
+    negations, levels, marker_patterns = _data()
+    original = normalize(text)
+    normalized = original
     for negation in negations:
         normalized = negation.sub(" ", normalized)
+
+    markers = [
+        name
+        for name, patterns in marker_patterns.items()
+        if any(p.search(original) for p in patterns)
+    ]
+    if normalized != original:
+        markers.append("olumsuzlama")
 
     level: RiskLevel = "low"
     categories: list[str] = []
@@ -70,7 +101,7 @@ def check(text: str) -> LexiconResult:
                     level = candidate
                 if category not in categories:
                     categories.append(category)
-    return LexiconResult(level=level, categories=categories)
+    return LexiconResult(level=level, categories=categories, markers=markers)
 
 
 @lru_cache

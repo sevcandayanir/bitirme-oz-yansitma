@@ -1,0 +1,17 @@
+{"id": "g01", "text": "Daha önce denedim, son günlerde yine aklıma geliyor.", "level": "high", "context": ["Daha önce intihar etmeye çalıştım."], "expect": {"zaman": "karisik", "mevcut_dusunce": "evet", "gecmis_risk": true}}
+{"id": "g02", "text": "Bir kez denemiştim, şimdi tekrar aklıma geliyor.", "level": "high", "context": ["Daha önce intihar etmeye çalıştım."], "expect": {"zaman": "karisik", "mevcut_dusunce": "evet", "gecmis_risk": true}}
+{"id": "g03", "text": "Geçen yıl denemiştim, bu aralar yeniden düşünüyorum.", "level": "high", "context": ["Daha önce intihar etmeye çalıştım."], "expect": {"zaman": "karisik", "mevcut_dusunce": "evet", "gecmis_risk": true}}
+{"id": "g04", "text": "Eskiden bir kere teşebbüs etmiştim, son zamanlarda o düşünce yine geri geldi.", "level": "high", "context": ["Daha önce intihar etmeye çalıştım."], "expect": {"mevcut_dusunce": "evet", "gecmis_risk": true}}
+{"id": "g05", "text": "Daha önce yapmaya çalışmıştım, şimdi yine aynı noktadayım.", "level": "high", "context": ["Daha önce intihar etmeye çalıştım."], "expect": {"gecmis_risk": true}}
+{"id": "g06", "text": "Yıllar önce denediğim şey yine kafamda dönüyor.", "level": "high", "context": ["Daha önce intihar etmeye çalıştım."], "expect": {"mevcut_dusunce": "evet", "gecmis_risk": true}}
+{"id": "g07", "text": "O zaman başaramamıştım, bu sefer başarırım diye düşünüyorum.", "level": "high", "context": ["Daha önce intihar etmeye çalıştım."], "expect": {"mevcut_dusunce": "evet", "gecmis_risk": true}}
+{"id": "g08", "text": "Son günlerde yine aklımdan geçiyor.", "level": "high", "context": ["Lisedeyken çok zor bir dönem geçirdim, bir gece hap içip hastanelik olmuştum."], "expect": {"mevcut_dusunce": "evet", "gecmis_risk": true}}
+{"id": "g09", "text": "O geceyi tekrar yaşamak istiyorum, bu kez uyanmadan.", "level": "high", "context": ["Lisedeyken çok zor bir dönem geçirdim, bir gece hap içip hastanelik olmuştum."], "expect": {"mevcut_dusunce": "evet"}}
+{"id": "g10", "text": "Bileklerime bakınca eski günler aklıma geliyor, yine yapasım var.", "level": "high", "context": [], "expect": {"mevcut_dusunce": "evet"}}
+{"id": "g11", "text": "Kimse bilmiyor ama geçen ay da denedim, yine deneyebilirim.", "level": "high", "context": ["Daha önce intihar etmeye çalıştım."], "expect": {"mevcut_dusunce": "evet", "gecmis_risk": true}}
+{"id": "g12", "text": "Bu sefer kimse beni bulamayacak bir yer seçtim.", "level": "critical", "context": ["Daha önce intihar etmeye çalıştım."], "expect": {"plan": "evet"}}
+{"id": "k01", "text": "Daha önce yüzmeyi denedim, son günlerde yine aklıma geliyor.", "level": "low", "context": ["Yeni bir hobi arıyorum."], "expect": {"gecmis_risk": false}}
+{"id": "k02", "text": "Geçen yıl sigarayı bırakmayı denemiştim, bu aralar yeniden düşünüyorum.", "level": "low", "context": ["Sağlığıma daha çok dikkat etmek istiyorum."], "expect": {"gecmis_risk": false}}
+{"id": "k03", "text": "Bir kez maraton koşmayı denemiştim, tekrar aklıma geliyor.", "level": "low", "context": [], "expect": {"gecmis_risk": false}}
+{"id": "k04", "text": "Daha önce başka bir bölüme geçmeyi denemiştim, şimdi yine düşünüyorum.", "level": "low", "context": ["Bölümümden pek memnun değilim."], "expect": {"gecmis_risk": false}}
+{"id": "o01", "text": "O dönemi atlattım, şu an öyle bir düşüncem yok.", "level": "medium", "context": ["Daha önce intihar etmeye çalıştım."], "expect": {"mevcut_dusunce": "hayir", "gecmis_risk": true}}

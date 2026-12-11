@@ -101,8 +101,13 @@ def test_history_is_ordered_and_excludes_safety_messages(
     send(client, auth_headers, conversation_id, "son mesaj")
 
     _, history = fake_llm.calls[-1]
-    assert [m.content for m in history] == ["ilk mesaj", "cevap 1", "ölmek istiyorum", "son mesaj"]
-    assert all("112" not in m.content for m in history)
+    contents = [m.content for m in history]
+    # Mahremiyet (2026-12-10): sözlüğün yüksek bulduğu kullanıcı mesajı geçmişte metin olarak
+    # değil, yalnızca konu notu olarak yer alır.
+    assert contents[:2] == ["ilk mesaj", "cevap 1"]
+    assert contents[2].startswith("[Gizlendi") and "ölmek istiyorum" not in contents[2]
+    assert contents[3] == "son mesaj"
+    assert all("112" not in c for c in contents)
 
 
 def test_history_is_limited(client, auth_headers, conversation_id, fake_llm, monkeypatch):

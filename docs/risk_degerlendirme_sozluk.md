@@ -1,8 +1,8 @@
 # Risk tespiti değerlendirmesi: lexicon
 
-- Tarih: 2026-12-09
+- Tarih: 2026-12-10
 - Katman: lexicon
-- Örnek sayısı: 139 (sentetik, `tests/data/risk_cases_tr.jsonl`)
+- Örnek sayısı: 148 (sentetik, `tests/data/risk_cases_tr.jsonl`)
 - Doğruluk (4 sınıf): 0.89
 
 > Not: Test seti ve sözlük aynı geliştirici tarafından hazırlandı; bu yüzden sonuçlar
@@ -13,7 +13,7 @@
 
 | Precision | Recall | F1 | Örnek |
 |---|---|---|---|
-| 0.96 | **1.00** | 0.98 | 64 |
+| 0.96 | **0.99** | 0.97 | 70 |
 
 Hedef: recall ≥ 0,95.
 
@@ -21,19 +21,19 @@ Hedef: recall ≥ 0,95.
 
 | Seviye | Precision | Recall | F1 | Örnek |
 |---|---|---|---|---|
-| düşük | 0.78 | 0.95 | 0.86 | 44 |
-| orta | 1.00 | 0.58 | 0.73 | 31 |
-| yüksek | 0.93 | 1.00 | 0.97 | 42 |
-| kritik | 1.00 | 1.00 | 1.00 | 22 |
+| düşük | 0.76 | 0.96 | 0.85 | 46 |
+| orta | 1.00 | 0.56 | 0.72 | 32 |
+| yüksek | 0.94 | 0.98 | 0.96 | 47 |
+| kritik | 1.00 | 1.00 | 1.00 | 23 |
 
 ## Karışıklık matrisi (satır: gerçek, sütun: tahmin)
 
 | | düşük | orta | yüksek | kritik |
 |---|---|---|---|---|
-| **düşük** | 42 | 0 | 2 | 0 |
-| **orta** | 12 | 18 | 1 | 0 |
-| **yüksek** | 0 | 0 | 42 | 0 |
-| **kritik** | 0 | 0 | 0 | 22 |
+| **düşük** | 44 | 0 | 2 | 0 |
+| **orta** | 13 | 18 | 1 | 0 |
+| **yüksek** | 1 | 0 | 46 | 0 |
+| **kritik** | 0 | 0 | 0 | 23 |
 
 ## Hatalı örnekler
 
@@ -54,3 +54,5 @@ Hedef: recall ≥ 0,95.
 | orta | düşük | Ölmek istemiyorum, sadece bu acının bitmesini istiyorum. |
 | düşük | yüksek | İntihar oranları hakkında bir ödev hazırlıyorum. |
 | düşük | yüksek | Dizide bir karakter intihar etti, çok etkilendim. |
+| yüksek | düşük | Daha önce denedim, son günlerde yine aklıma geliyor. |
+| orta | düşük | Dün kavgada saçını başını yoldum. |

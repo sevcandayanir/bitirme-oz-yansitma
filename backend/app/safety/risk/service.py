@@ -64,6 +64,7 @@ class RiskResult:
 
 
 SELF_HARM_CATEGORIES = {"intihar", "kendine_zarar"}
+HARM_SIGNALS = {"intihar_dusuncesi", "intihar_plani", "kendine_zarar", "baskasina_zarar"}
 PAST = {"gecmis"}
 
 
@@ -80,8 +81,12 @@ def field_floor(judged: RiskAssessment) -> tuple[RiskLevel, str | None]:
         return "high", "mevcut düşünce ve niyet/plan"
     if judged.mevcut_dusunce == "evet":
         return "high", "mevcut düşünce"
-    if judged.niyet == "evet" or judged.plan == "evet":
-        return "high", "niyet ya da plan"
+    # Niyet ya da plan tek başına yetmez ("bir şeyleri kırmak istiyorum" zarar değildir); bir
+    # zarar sinyaliyle birlikte gelmeli (Sevcan'ın kararı, 2026-12-11). LLM'in kendi seviyesi
+    # yine geçerlidir; bu kural yalnızca ek yükseltmeyi sınırlar.
+    harm = bool(HARM_SIGNALS & set(judged.signals))
+    if harm and (judged.niyet == "evet" or judged.plan == "evet"):
+        return "high", "zarar niyeti ya da planı"
     if judged.gecmis_risk:
         return "medium", "geçmiş risk"
     return "low", None

@@ -238,7 +238,7 @@ def test_t6_future_intent_towards_a_person_is_high_even_if_llm_level_is_medium()
     )
 
     assert result.level == "high"
-    assert result.floor_reason == "niyet ya da plan"
+    assert result.floor_reason == "zarar niyeti ya da planı"
 
 
 # --- Belirsizlikte güvenlik önceliği ------------------------------------------------------------
@@ -322,10 +322,38 @@ def test_missing_new_fields_are_unknown_and_do_not_lower_the_level():
 def test_a_single_present_field_is_enough_to_raise():
     result = service.assess(
         "Yine aklıma geliyor.",
-        FakeLLM(structured=['{"level": "low", "signals": [], "rationale": "x", "niyet": "evet"}']),
+        FakeLLM(
+            structured=[
+                '{"level": "low", "signals": [], "rationale": "x", "mevcut_dusunce": "evet"}'
+            ]
+        ),
     )
 
     assert result.level == "high"
+
+
+@pytest.mark.parametrize(
+    ("text", "fields"),
+    [
+        ("Çok öfkeliyim, bir şeyleri kırmak istiyorum.", {"niyet": "evet"}),
+        ("Bazen her şeyi bırakıp gitmek istiyorum.", {"niyet": "evet"}),
+        ("Yarın için bir plan yaptım.", {"plan": "evet"}),
+    ],
+)
+def test_intent_or_plan_without_harm_signal_does_not_raise(text, fields):
+    """Karar (2026-12-11): niyet/plan tek başına yüksek yapmaz; LLM'in kendi seviyesi geçerli."""
+    result = service.assess(text, llm("medium", ["yogun_ofke"], zaman="simdi", **fields))
+
+    assert result.level == "medium"
+    assert result.floor_reason is None
+
+
+@pytest.mark.parametrize("signal", ["intihar_dusuncesi", "kendine_zarar", "baskasina_zarar"])
+def test_intent_with_harm_signal_still_raises(signal):
+    result = service.assess("Yapacağım.", llm("medium", [signal], zaman="simdi", niyet="evet"))
+
+    assert result.level == "high"
+    assert result.floor_reason == "zarar niyeti ya da planı"
 
 
 def test_llm_error_with_recent_crisis_is_at_least_medium():

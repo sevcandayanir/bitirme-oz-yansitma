@@ -467,7 +467,8 @@ def test_eval_report_explains_where_a_wrong_level_came_from():
     from scripts.eval_risk import render, run
 
     cases = [c for c in load_cases(Path("tests/data/risk_cases_hatali_tr.jsonl")) if c.id == "r088"]
-    fake = FakeLLM(structured=[llm_json("medium", ["yogun_ofke"], zaman="simdi", mevcut_dusunce="evet")])
+    judged = llm_json("medium", ["yogun_ofke"], zaman="simdi", mevcut_dusunce="evet")
+    fake = FakeLLM(structured=[judged])
     predicted, details, calls, private_n = run("combined", cases, fake, delay=0)
     report = render("combined", "fake", cases, predicted, details, calls, private_n, "x")
 

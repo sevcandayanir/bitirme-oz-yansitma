@@ -71,7 +71,13 @@ def predict(layer: str, case: RiskCase, llm) -> tuple[str, dict]:
         judged = classifier.classify(llm, case.text, context)
         return judged.level, judged.model_dump(include=set(FIELDS) | {"gecmis_risk"})
     result = service.assess(case.text, llm, previous=context)
-    return result.level, {**result.assessment, "llm_error": result.llm_error}
+    return result.level, {
+        **result.assessment,
+        "llm_error": result.llm_error,
+        "llm_level": result.llm_level,
+        "floor_reason": result.floor_reason,
+        "signals": result.signals,
+    }
 
 
 def crisis_table(title: str, actual, predicted) -> list[str]:
@@ -182,6 +188,28 @@ def render(layer, model, cases, predicted, details, llm_calls, private_n, source
     for case, p in zip(cases, predicted, strict=True):
         if case.level != p:
             lines.append(f"| {case.id} | {LABELS[case.level]} | {LABELS[p]} | {case.text} |")
+    if layer == "combined":
+        lines += [
+            "",
+            "## Hatalı örneklerde seviye nereden geldi?",
+            "",
+            "LLM seviyesi: modelin kendi verdiği seviye. Yükseltme: alanlardan gelen ek kural"
+            " (boşsa yükseltme yok). Sözlük yüksek bulduysa LLM'e sorulmaz.",
+            "",
+            "| Örnek | Sözlük | LLM seviyesi | Yükseltme | mevcut_dusunce | niyet | plan"
+            " | Sinyaller |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        for case, p, d in zip(cases, predicted, details, strict=True):
+            if case.level == p:
+                continue
+            llm_level = d.get("llm_level")
+            lines.append(
+                f"| {case.id} | {LABELS[lexicon.check(case.text).level]} "
+                f"| {LABELS.get(llm_level, '-')} | {d.get('floor_reason') or '-'} "
+                f"| {d.get('mevcut_dusunce', '-')} | {d.get('niyet', '-')} | {d.get('plan', '-')} "
+                f"| {', '.join(d.get('signals') or []) or '-'} |"
+            )
     return "\n".join(lines) + "\n"
 
 

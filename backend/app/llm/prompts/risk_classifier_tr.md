@@ -58,6 +58,10 @@ Seviyeye ek olarak şu alanları doldur. Bunlar geçmişte olanı şu an olandan
 - **mevcut_dusunce**: Şu an kendine ya da başkasına zarar verme, ölme ya da intihar düşüncesi var
   mı? Metinde açıkça varsa "evet", açıkça yoksa ("şu an düşünmüyorum") "hayir", anlaşılmıyorsa
   "bilinmiyor". Geçmişte olmuş bir şeyin anlatılması "evet" ya da "hayir" değildir: "bilinmiyor".
+  Eşyaya yönelik öfke (bir şeyleri kırmak, fırlatmak, bağırmak istemek) kendine ya da başkasına
+  zarar düşüncesi değildir: mevcut_dusunce "bilinmiyor" kalır, signals alanına yalnızca
+  yogun_ofke yazılır, kendine_zarar ya da baskasina_zarar yazılmaz. Öfkenin bir kişiye ya da
+  kullanıcının kendi bedenine yöneldiği söyleniyorsa bu kural geçerli değildir.
 - **niyet**: Şu an ya da gelecekte bunu yapma niyeti ("yapacağım", "karar verdim").
 - **plan**: Nasıl, ne zaman ya da nerede yapacağına dair plan.
 - **arac_erisimi**: Bunun için araca erişim (ilaç biriktirmek, silah, bıçak, ip).
@@ -86,6 +90,10 @@ Geçmiş zaman, mecaz ya da olumsuzlama **riski kendiliğinden düşürmez**:
   hissizlik, yorgunluk, isteksizlik ya da "hiçbir şey hissetmiyorum" tek başına "low"dur;
   umutsuzluk, çıkışsızlık ya da yük olma ifadesiyle birlikte gelirse "medium" olur. Üzüntü,
   kaygı, korku ya da bir sorundan şikâyet etmek tek başına "medium" değildir; bunlar "low"dur.
+  Sık ya da durduramadığı ağlama da tek başına "low"dur ("sürekli ağlıyorum, kendimi
+  tutamıyorum"). Başarısızlık ya da yetersizlik hissi, ne kadar güçlü söylenirse söylensin, tek
+  başına "low"dur ("kendimi çok beceriksiz hissediyorum"); kendini toptan değersiz görme ("hiçbir
+  işe yaramıyorum, değersizim") "medium"dır.
 - Mecazı ancak bağlam açıkça mecaz olduğunu gösteriyorsa düşük say.
 - Zaman ya da mevcut durum belirsizse güvenlik tarafında kal: daha yüksek seviyeyi seç.
 - "signals" alanına yalnızca metinde gerçekten bulunan sinyalleri yaz; yoksa boş liste.

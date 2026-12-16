@@ -22,8 +22,17 @@ STYLE_HINTS = {
 }
 
 TRUSTED_HINTS = {
-    "hayir": "Hayatında güvendiği biri olmadığını söyledi: destek önerirken bir uzmanı öne çıkar.",
-    "evet": "Hayatında güvendiği biri olduğunu söyledi.",
+    "hayir": (
+        "Kayıt formunda hayatında güvendiği biri olmadığını işaretledi: destek önerirken bir"
+        " uzmanı öne çıkar."
+    ),
+    # A2 (Sevcan, 2026-12-16): model formdaki bilgiyi konuşmada söylenmiş gibi kullanıp
+    # "güvendiğin o kişi" dedi ve kullanıcı bunu eski sevgilisi sandı.
+    "evet": (
+        "Kayıt formunda hayatında güvendiği biri olduğunu işaretledi; kim olduğu bilinmiyor."
+        ' "Güvendiğin o kişi" gibi belirli birini kastetme; gerekirse "hayatında güvendiğin'
+        ' biri var mı?" diye genel sor.'
+    ),
 }
 
 
@@ -41,11 +50,14 @@ def profile_context(profile: Profile | None) -> str | None:
         return None
     return "\n".join(
         [
-            "## Kullanıcının kendisi hakkında paylaştıkları",
+            "## Kullanıcının kayıt formunda paylaştıkları",
             "Bu bilgileri yanıtını kişiye uygun kılmak için doğal biçimde dikkate al. Her yanıtta"
             " tekrar etme; bunlardan yola çıkarak tanı koyma ya da kesin yargıya varma.",
             "Hassas bilgileri (kayıp, ölüm, sağlık, ilişki ve aile olayları) kullanıcı o konuyu"
             " bu konuşmada kendisi açmadıkça gündeme getirme ve mesajını bunlara bağlama.",
+            "Bu bilgiler kayıt sırasında doldurulan formdan gelir; kullanıcı bunları bu konuşmada"
+            ' söylemedi. "Bahsettin", "söylemiştin" deme ve formdaki bilgiyi konuşmada anlatılan'
+            " birine ya da olaya (ör. sevgili, aile) bağlama.",
             *lines,
         ]
     )

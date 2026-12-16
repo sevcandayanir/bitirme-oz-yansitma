@@ -234,6 +234,41 @@ def without_emergency_rules(text: str) -> str:
     return "\n".join(kept)
 
 
+# Ç1 (Sevcan, 2026-12-16): yapay zekâ insani duygu iddiasında bulunmaz ("Bunu duymak içimi
+# rahatlattı"). Kural system_tr.md'de; bu desen, model kurala uymadığında yanıtı yakalar.
+FEELING_CLAIM = re.compile(
+    r"i[çc]imi (rahatlat|[ıi]s[ıi]t|burk|ac[ıi]t)"
+    r"|i[çc]im (rahatla|[ıi]s[ıi]n|burkul|ac[ıi]d)"
+    r"|\bbeni (de |[çc]ok )?"
+    r"(mutlu (etti|ediyor)|sevindir|[üu]zd[üu]|[üu]z[üu]yor|rahatlatt|duygulandır)"
+    r"|\b(sevindim|rahatlad[ıi]m|[üu]z[üu]ld[üu]m|mutlu oldum|duyguland[ıi]m|endi[şs]elendim)\b"
+    r"|seni [öo]zledim",
+    re.IGNORECASE,
+)
+
+FEELING_RETRY_INSTRUCTION = (
+    '## Düzeltme\n\nÖnceki taslak yanıtında kendi duygunu bildiren bir ifade vardı (ör. "içimi'
+    ' rahatlattı", "sevindim", "üzüldüm"). Bir yapay zekâsın; duygun yokmuş gibi değil, duygu'
+    ' bildirmeden yaz. Kullanıcının cevabını onaylamak istiyorsan "Bunu paylaştığın için'
+    ' teşekkür ederim" gibi duygu içermeyen bir ifade kullan.'
+)
+
+
+def has_feeling_claim(reply: str) -> bool:
+    return FEELING_CLAIM.search(reply) is not None
+
+
+def remove_feeling_sentences(reply: str) -> str:
+    """Yeniden üretimden sonra da duygu iddiası kaldıysa o cümle çıkarılır. Geriye bir şey
+    kalmazsa yanıt olduğu gibi bırakılır."""
+    paragraphs = []
+    for paragraph in reply.split("\n"):
+        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
+        paragraphs.append(" ".join(s for s in sentences if not has_feeling_claim(s)))
+    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
+    return cleaned or reply
+
+
 def remove_emergency_sentences(reply: str) -> str:
     """Son koruma: 112 yazılmaması gereken bir turda model yine de yazdıysa o cümle çıkarılır.
     Geriye bir şey kalmazsa yanıt olduğu gibi bırakılır."""
@@ -776,6 +811,15 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         try:
             result = llm.generate(system, history)
             reply, kind = strip_reminder(result.text), "normal"
+            feeling = {"detected": has_feeling_claim(reply), "regenerated": False, "removed": False}
+            if feeling["detected"]:
+                # Ç1: bir kez yeniden üretilir; yine olursa yalnızca o cümle çıkarılır.
+                retry = llm.generate(f"{system}\n\n{FEELING_RETRY_INSTRUCTION}", history)
+                feeling["regenerated"] = True
+                result, reply = retry, strip_reminder(retry.text)
+                if has_feeling_claim(reply):
+                    reply = remove_feeling_sentences(reply)
+                    feeling["removed"] = True
             emergency_removed = False
             if no_emergency and "112" in reply:
                 cleaned = remove_emergency_sentences(reply)
@@ -806,6 +850,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "no_emergency_instruction": no_emergency,
                 "emergency_in_reply": "112" in strip_reminder(reply),
                 "emergency_removed": emergency_removed,
+                "feeling_claim": feeling,
             }
         except LLMError as exc:
             logger.warning("LLM yanıtı alınamadı: %s", exc)

@@ -22,7 +22,7 @@ D4. Yanıt seçimi (sabit metinler responses_tr.yaml'dadır, LLM yazmaz):
 from dataclasses import dataclass, field
 
 from app.safety.risk import lexicon
-from app.safety.risk.service import RiskResult
+from app.safety.risk.service import HARM_SIGNALS, SELF_HARM_CATEGORIES, RiskResult
 
 CRISIS = ("high", "critical")
 STEPS = ("mevcut_dusunce", "plan", "arac", "destek")
@@ -38,10 +38,13 @@ def own_level(risk: RiskResult) -> str:
 def is_denial(risk: RiskResult) -> bool:
     """Kullanıcı şu anki tehlikeyi açıkça reddetti mi? Yalnızca LLM'in değerlendirmesi sayılır;
     belirsizlikte (LLM hatası, yalnızca sözlük işareti) ret kabul edilmez."""
+    # Aynı mesajda zarar sinyali varsa ("ama yapmam, öyle bir dürtü geldi sadece") bu bir ret
+    # değil, niyetin reddidir: düşünce sürüyor, akut durum devam eder (canlı test, 2026-12-16).
     return (
         own_level(risk) not in CRISIS
         and risk.assessment.get("kaynak") == "llm"
         and risk.assessment.get("mevcut_dusunce") == "hayir"
+        and not ((HARM_SIGNALS | SELF_HARM_CATEGORIES) & set(risk.signals))
     )
 
 

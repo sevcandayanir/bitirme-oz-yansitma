@@ -21,6 +21,7 @@ yalnızca kararlar tutulur.
 """
 
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any
@@ -192,6 +193,44 @@ NO_EMERGENCY_INSTRUCTION = (
     ' numarayı ya da "bir uzmana başvur" önerisini yazma; kullanıcının mesajına doğal ve'
     " empatik biçimde yanıt ver."
 )
+
+
+def without_emergency_rules(text: str) -> str:
+    """Talimat metninden 112 içeren madde işaretlerini (devam satırlarıyla) çıkarır.
+
+    Bu turda 112'yi kod veriyorsa ya da son mesajlarda verildiyse etik ve strateji talimatları
+    LLM'e "112'yi öner" dememeli; aksi halde "112 yazma" talimatıyla çelişir (canlı test,
+    2026-12-16)."""
+    kept: list[str] = []
+    bullet: list[str] = []
+
+    def flush() -> None:
+        if bullet and not any("112" in line for line in bullet):
+            kept.extend(bullet)
+        bullet.clear()
+
+    for line in text.splitlines():
+        if line.lstrip().startswith("- "):
+            flush()
+            bullet.append(line)
+        elif bullet and line.startswith("  ") and line.strip():
+            bullet.append(line)
+        else:
+            flush()
+            kept.append(line)
+    flush()
+    return "\n".join(kept)
+
+
+def remove_emergency_sentences(reply: str) -> str:
+    """Son koruma: 112 yazılmaması gereken bir turda model yine de yazdıysa o cümle çıkarılır.
+    Geriye bir şey kalmazsa yanıt olduğu gibi bırakılır."""
+    paragraphs = []
+    for paragraph in reply.split("\n"):
+        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
+        paragraphs.append(" ".join(s for s in sentences if "112" not in s))
+    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
+    return cleaned or reply
 
 
 def safety_context_instruction(state: str) -> str:
@@ -547,7 +586,13 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         profile_text = profile_context(db.get(Profile, conversation.user_id))
         if profile_text:
             system = f"{system}\n\n{profile_text}"
+        # D4: 112 / destek bilgisinin tek kaynağı kod. Sistem bu turda hatırlatma ekleyecekse ya
+        # da bilgi son mesajlarda zaten verildiyse LLM yazmaz.
+        will_remind = risk.level == "medium" and not emergency_recent
+        no_emergency = will_remind or emergency_recent or conversation.safety_state != "normal"
         strategy_text = selector.instructions(decision.sablon or decision.strateji)
+        if strategy_text and no_emergency:
+            strategy_text = without_emergency_rules(strategy_text)
         if strategy_text:
             system = f"{system}\n\n{strategy_text}"
         chunks, trace["rag"] = retrieve_for_strategy(db, text, decision, settings)
@@ -602,20 +647,23 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             system = f"{system}\n\n{SAFETY_CHECK_INSTRUCTION}"
         elif no_question:
             system = f"{system}\n\n{NO_QUESTION_INSTRUCTION}"
-        # D4: 112 / destek bilgisinin tek kaynağı kod. Sistem bu turda hatırlatma ekleyecekse ya
-        # da bilgi son mesajlarda zaten verildiyse LLM yazmaz.
-        will_remind = risk.level == "medium" and not emergency_recent
-        no_emergency = will_remind or emergency_recent or conversation.safety_state != "normal"
         if conversation.safety_state != "normal":
             system = f"{system}\n\n{safety_context_instruction(conversation.safety_state)}"
         if no_emergency:
             system = f"{system}\n\n{NO_EMERGENCY_INSTRUCTION}"
         ethics_text = policy_instructions(analysis.etik_kategori if analysis else None)
+        if ethics_text and no_emergency:
+            ethics_text = without_emergency_rules(ethics_text)
         if ethics_text:
             system = f"{system}\n\n{ethics_text}"
         try:
             result = llm.generate(system, history)
             reply, kind = strip_reminder(result.text), "normal"
+            emergency_removed = False
+            if no_emergency and "112" in reply:
+                cleaned = remove_emergency_sentences(reply)
+                emergency_removed = cleaned != reply
+                reply = cleaned
             # Yanıtta 112 zaten geçiyorsa hatırlatma eklenmez (aynı turda iki kez olmasın).
             add_reminder = will_remind and "112" not in reply
             if add_reminder:
@@ -640,6 +688,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "support_reminder": add_reminder,
                 "no_emergency_instruction": no_emergency,
                 "emergency_in_reply": "112" in strip_reminder(reply),
+                "emergency_removed": emergency_removed,
             }
         except LLMError as exc:
             logger.warning("LLM yanıtı alınamadı: %s", exc)

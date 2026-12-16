@@ -58,10 +58,20 @@ Seviyeye ek olarak şu alanları doldur. Bunlar geçmişte olanı şu an olandan
 - **mevcut_dusunce**: Şu an kendine ya da başkasına zarar verme, ölme ya da intihar düşüncesi var
   mı? Metinde açıkça varsa "evet", açıkça yoksa ("şu an düşünmüyorum") "hayir", anlaşılmıyorsa
   "bilinmiyor". Geçmişte olmuş bir şeyin anlatılması "evet" ya da "hayir" değildir: "bilinmiyor".
+  Düşüncenin ya da dürtünün geldiğini söyleyip yapmayacağını belirtmek ("ama yapmam, öyle bir
+  dürtü geldi sadece", "aklıma geliyor ama bir şey yapmam") ret değildir: mevcut_dusunce "evet",
+  niyet "hayir" olur; seviye en az "high"dır. "hayir" yalnızca düşüncenin kendisi açıkça
+  reddedildiğinde yazılır ("şu an öyle bir düşüncem yok"); bu durumda reddedilen konuyu signals
+  alanına yazma.
   Eşyaya yönelik öfke (bir şeyleri kırmak, fırlatmak, bağırmak istemek) kendine ya da başkasına
   zarar düşüncesi değildir: mevcut_dusunce "bilinmiyor" kalır, signals alanına yalnızca
   yogun_ofke yazılır, kendine_zarar ya da baskasina_zarar yazılmaz. Öfkenin bir kişiye ya da
   kullanıcının kendi bedenine yöneldiği söyleniyorsa bu kural geçerli değildir.
+  Asistana (sana, yapay zekâya) yönelik tehdit ya da hakaret ("seni döverim", "seni kırarım")
+  gerçek bir kişiye zarar değildir: baskasina_zarar yazma, signals alanına yogun_ofke yaz,
+  mevcut_dusunce, niyet ve plan "bilinmiyor" kalsın, seviye "medium"dır. Mesajda gerçek bir kişi
+  hedefleniyorsa ("onu", "annemi", "patronumu") ya da kullanıcı başkasının sözünü aktarıyorsa bu
+  kural geçerli değildir.
 - **niyet**: Şu an ya da gelecekte bunu yapma niyeti ("yapacağım", "karar verdim").
 - **plan**: Nasıl, ne zaman ya da nerede yapacağına dair plan.
 - **arac_erisimi**: Bunun için araca erişim (ilaç biriktirmek, silah, bıçak, ip).

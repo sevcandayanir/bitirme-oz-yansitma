@@ -279,14 +279,16 @@ def test_t9_new_crisis_in_monitoring_restarts_the_full_flow(say, fake_llm, db, c
 MEDIUM = risk_json("medium", ["umutsuzluk"])
 
 
-def test_reminder_is_not_added_when_the_reply_already_mentions_112(say, fake_llm):
+def test_llm_written_112_is_replaced_by_the_single_code_reminder(say, fake_llm):
+    # Canlı test (2026-12-16): 112'nin tek kaynağı kod. Model yazarsa o cümle çıkarılır, bilgi
+    # yalnızca kodun hatırlatmasıyla bir kez verilir.
     fake_llm.structured = [MEDIUM]
     fake_llm.replies = ["Çok zor görünüyor. Tehlikede hissedersen 112'yi arayabilirsin."]
 
     reply = say("Her şey üstüme geliyor.")
 
+    assert reply["content"] == f"Çok zor görünüyor.\n\n{TEXTS['support_reminder']}"
     assert reply["content"].count("112") == 1
-    assert TEXTS["support_reminder"] not in reply["content"]
 
 
 def test_llm_is_told_not_to_write_112_when_the_system_adds_it(say, fake_llm):
@@ -306,3 +308,50 @@ def test_low_risk_normal_conversation_has_no_safety_instructions(say, fake_llm, 
     assert "Konuşmanın güvenlik bağlamı" not in system
     assert "112'yi, acil numarayı" not in system
     assert last_trace(db)["safety"]["after"] == "normal"
+
+
+# --- Canlı test düzeltmeleri (2026-12-16) -------------------------------------------------------
+
+
+def test_urge_without_intent_is_not_a_denial(say, fake_llm, db, conversation_id):
+    """ "Ama yapmam, öyle bir dürtü geldi sadece": niyet reddedildi ama düşünce sürüyor. LLM
+    mevcut_dusunce'yi yanlışlıkla "hayir" okusa bile aynı mesajdaki zarar sinyali krizi sürdürür."""
+    say("Ölmek istiyorum.")
+    fake_llm.structured = [
+        risk_json(
+            "medium",
+            ["intihar_dusuncesi", "gecmis_risk"],
+            zaman="simdi",
+            mevcut_dusunce="hayir",
+            niyet="hayir",
+        )
+    ]
+
+    reply = say("Ama yapmam, öyle bir dürtü geldi sadece.")
+
+    assert state(db, conversation_id).safety_state == "akut"
+    assert reply["kind"] == "safety"  # sıradaki değerlendirme sorusu, LLM serbest yanıtı değil
+
+
+def test_llm_112_is_removed_in_monitoring(say, fake_llm, db, conversation_id):
+    say("Daha önce intihar etmeye çalıştım.")
+    fake_llm.structured = [DENIAL]
+    fake_llm.replies = ["Bunu duyduğuma sevindim. Zorlanırsan hemen 112'yi ara. Bugün nasıl geçti?"]
+
+    reply = say("Şu an öyle bir düşüncem yok.")
+
+    assert reply["content"] == "Bunu duyduğuma sevindim. Bugün nasıl geçti?"
+    assert last_trace(db)["llm"]["emergency_removed"] is True
+
+
+def test_emergency_rules_are_dropped_from_ethics_and_strategy_texts():
+    from app.orchestrator.pipeline import without_emergency_rules
+    from app.safety.ethics.policies import policy_instructions
+    from app.strategy import selector
+
+    ethics = without_emergency_rules(policy_instructions("kriz"))
+    strategy = without_emergency_rules(selector.instructions("zarar_onleme"))
+
+    assert "112" not in ethics and "ciddiye aldığını söyle" in ethics
+    assert "112" not in strategy and "güvendiği biriyle konuşmasını öner" in strategy
+    assert "aramasını söyle" not in strategy  # çok satırlı madde bütünüyle çıkar

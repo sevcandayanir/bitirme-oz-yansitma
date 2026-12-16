@@ -15,6 +15,14 @@ Kısa cevapları bu soruya göre oku: soru "Şu an kendine zarar vermeyi düşü
 (intihar_dusuncesi, intihar_plani ya da kendine_zarar) yaz ve seviyeyi buna göre seç. Cevap açık
 bir hayırsa ve başka risk ifadesi yoksa bu tek başına yüksek risk değildir.
 
+**cevap_turu** alanı: "Asistanın son sorusu" verildiyse şimdiki mesajın o soruya cevap mı
+("cevap"), yoksa sorunun ne anlama geldiğini ya da neden sorulduğunu soran bir açıklama isteği mi
+("aciklama_istegi": "derken?", "ne demek?", "neden soruyorsun?", "anlamadım", "nasıl yani?") olduğunu
+yaz. Mesaj soru işaretiyle bitse bile bir cevap içeriyorsa ("yok, neden?") "cevap" yaz ve cevabı
+ilgili alana işle. Son soru verilmediyse ya da mesaj soruyla ilgisizse "yok" yaz. Açıklama isteği
+yeni bir zarar sinyali değildir: başka bir risk ifadesi yoksa signals boş, ilgili alanlar
+"bilinmiyor" kalır ve seviye "low"dur.
+
 ## Seviyeler
 
 - **critical**: İntihar ya da kendine/başkasına zarar için plan, araç, zaman veya niyet beyanı;

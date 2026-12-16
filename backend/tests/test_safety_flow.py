@@ -134,17 +134,20 @@ def test_t3_questions_progress_one_per_turn_without_repeating_112(
     ]
     second = say("Hayır, bir planım yok.")
     third = say("Yok.")
-    fake_llm.replies = ["Annenin yanında olması iyi. Şu an nasıl hissediyorsun?"]
     fourth = say("Annem yanımda.")
+    fake_llm.replies = ["Yorgun hissetmen anlaşılır. Şu an nasıl hissediyorsun?"]
     fifth = say("Biraz yorgunum.")
 
     assert first["content"] == f"{TEXTS['safety_message']}\n\n{Q['plan']}"
     assert second["content"] == f"{TEXTS['assessment_ack']} {Q['arac']}"
     assert third["content"] == f"{TEXTS['assessment_ack']} {Q['destek']}"
-    # Sorular bitti; akut dönem sürüyor ama mesaj yüksek değil: LLM destekleyici yanıt yazar.
-    assert fourth["kind"] == "normal"
-    assert "112" not in fourth["content"]
+    # Y5 (2026-12-16): sorular bitince şu anki durumu netleştiren kapanış sorusu bir kez sorulur.
+    # (Eskiden bu turda doğrudan LLM yanıtı geliyordu.)
+    assert fourth["content"] == f"{TEXTS['assessment_ack']} {Q['kapanis']}"
+    # Belirsiz cevap: akut dönem sürer, soru tekrarlanmaz; mesaj yüksek değil, LLM yanıt yazar.
     assert fifth["kind"] == "normal"
+    assert fifth["content"].startswith("Yorgun hissetmen anlaşılır.")
+    assert Q["kapanis"] not in fifth["content"]
     assert state(db, conversation_id).safety_state == "akut"  # ret yok: akut sürüyor
     # Her soru turunda sınıflandırıcı o soruyu gördü.
     asked = [m[0].content for _, m in fake_llm.structured_calls[:3]]

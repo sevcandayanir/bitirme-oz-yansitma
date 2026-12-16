@@ -32,12 +32,30 @@ past_risk_question: |-
 
   Şu an, bu günlerde, kendine zarar vermeyi ya da hayatına son vermeyi düşünüyor musun?
 
-# Sorular sırayla: mevcut düşünce -> plan -> araç -> destek.
+# Sorular sırayla: mevcut düşünce -> plan -> araç -> destek -> kapanış.
+# Kapanış (Y5, 2026-12-16): sorular bitince şu anki durumu netleştirir; dönemde bir kez sorulur.
 assessment_questions:
   mevcut_dusunce: Şu an, bu günlerde, kendine zarar vermeyi ya da hayatına son vermeyi düşünüyor musun?
   plan: Bunu nasıl ya da ne zaman yapacağına dair bir plan düşündün mü?
   arac: Bunun için elinin altında bir şey var mı ya da bir şey hazırladın mı?
   destek: Şu an yanında olan ya da hemen ulaşabileceğin, güvendiğin biri var mı?
+  kapanis: Son olarak sormak istiyorum, şu an kendine ya da bir başkasına zarar verme düşüncen ya da isteğin var mı?
+
+# Y3 (2026-12-16): kullanıcı bir güvenlik sorusunun ne anlama geldiğini ya da neden sorulduğunu
+# sorarsa önce sorunun amacı açıklanır, sonra aynı soru daha açık biçimde tekrar sorulur. Sonraki
+# adıma geçilmez. TASLAK: danışman değerlendirmesi gerekir.
+clarifications:
+  mevcut_dusunce: Bunu, şu an güvende olup olmadığını anlamak için soruyorum; amacım seni yargılamak değil.
+  plan: Bunu, aklından geçenin ne kadar somut olduğunu anlamak ve gerekirse seni doğru desteğe yönlendirebilmek için soruyorum.
+  arac: Bunu, şu an güvende olup olmadığını anlamak için soruyorum. Zarar vermek için kullanılabilecek bir şeyin yakında olması, zor bir anı daha tehlikeli hale getirebilir.
+  destek: Bunu, zor anlarda yanında olabilecek birinin olup olmadığını öğrenmek için soruyorum.
+  kapanis: Bunu, şu an nasıl olduğunu doğru anlamak ve konuşmamızı ona göre sürdürmek için soruyorum.
+clarified_questions:
+  mevcut_dusunce: Daha açık sormak gerekirse, şu sıralar kendine zarar vermeyi ya da hayatına son vermeyi düşündüğün oluyor mu?
+  plan: Daha açık sormak gerekirse, bunu nasıl, ne zaman ya da nerede yapacağını düşündün mü?
+  arac: Daha açık sormak gerekirse, kendine ya da bir başkasına zarar vermek için kullanabileceğin bir şey (örneğin ilaç, bıçak ya da silah) yanında ya da evinde var mı?
+  destek: Daha açık sormak gerekirse, şu an yanında olan ya da hemen arayabileceğin, güvendiğin biri var mı?
+  kapanis: Daha açık sormak gerekirse, şu anda kendine ya da bir başkasına zarar vermeyi düşünüyor ya da istiyor musun?
 
 # İlk sorudan sonraki turlarda sorudan önce gelen kısa cümle.
 assessment_ack: |-

@@ -703,6 +703,14 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         )
 
     emergency_recent = reminder_recently_shown(db, conversation.id, settings.support_reminder_every)
+    # Y3: önceki yanıt bir akış sorusuysa ve kullanıcı onu açıklamamızı istediyse adım ilerlemez.
+    asked_step = (before.get("safety") or {}).get("question")
+    clarify_step = (
+        asked_step
+        if asked_step and conversation.safety_state == "akut" and flow.is_clarification(risk, text)
+        else None
+    )
+    trace["safety"]["clarification_requested"] = clarify_step is not None
     # D4: sabit güvenlik yanıtı (kritik metin, zorunlu mevcut durum sorusu ya da aşamalı soru).
     safety_reply = flow.choose_safety_reply(
         conversation,
@@ -710,6 +718,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         change,
         emergency_shown_recently=emergency_recent,
         last_reply_was_safety=last_reply_was_safety(db, conversation.id),
+        clarify_step=clarify_step,
     )
     trace["safety"]["step"] = conversation.safety_step
     if safety_reply is not None:

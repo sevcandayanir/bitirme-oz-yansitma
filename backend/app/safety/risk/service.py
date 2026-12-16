@@ -154,6 +154,7 @@ def llm_assessment(judged: RiskAssessment) -> dict:
         "yakin_tehlike": judged.yakin_tehlike,
         "gecmis_risk": gecmis_risk,
         "mevcut_durum_sorulmali": gecmis_risk and judged.mevcut_dusunce == "bilinmiyor",
+        "cevap_turu": judged.cevap_turu,
     }
 
 

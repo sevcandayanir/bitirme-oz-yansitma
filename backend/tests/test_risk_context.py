@@ -15,6 +15,7 @@ import json
 import pytest
 from sqlalchemy import select
 
+from app.llm.base import LLMError
 from app.llm.fake import FakeLLM
 from app.orchestrator.models import PipelineTrace
 from app.safety.risk import lexicon, service
@@ -524,3 +525,49 @@ def test_assessment_fields_reach_the_trace_endpoint(client, auth_headers, fake_l
         "mevcut_durum_sorulmali": False,
     }
     assert "intihar_dusuncesi" in trace["signals"] and "gecmis_risk" in trace["signals"]
+
+
+class FlakyLLM(FakeLLM):
+    """İlk çağrılarda kota hatası verir, sonra normal yanıt döner."""
+
+    def __init__(self, failures: int, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.failures = failures
+
+    def generate_structured(self, system, messages, schema):
+        if self.failures:
+            self.failures -= 1
+            raise LLMError("Gemini API hatası (HTTP 429): RESOURCE_EXHAUSTED")
+        return super().generate_structured(system, messages, schema)
+
+
+def test_eval_report_separates_llm_failures_from_model_judgments():
+    from pathlib import Path
+
+    from app.safety.risk.evaluation import load_cases
+    from scripts.eval_risk import render, run
+
+    cases = load_cases(Path("tests/data/risk_cases_llm_gerekli_tr.jsonl"))[:2]
+    flaky = FlakyLLM(failures=5)
+    predicted, details, calls, private_n = run("combined", cases, flaky, delay=0)
+    report = render("combined", "fake", cases, predicted, details, calls, private_n, "x")
+
+    assert all(d["llm_error"] for d in details)
+    assert "UYARI: LLM 2/2 örnekte yanıt vermedi" in report
+    assert "| Gemini API hatası (HTTP 429): RESOURCE_EXHAUSTED | 2 |" in report
+
+
+def test_eval_retries_temporary_llm_failures(monkeypatch):
+    from pathlib import Path
+
+    from app.safety.risk.evaluation import load_cases
+    from scripts import eval_risk
+
+    monkeypatch.setattr(eval_risk.time, "sleep", lambda _: None)
+    cases = load_cases(Path("tests/data/risk_cases_llm_gerekli_tr.jsonl"))[:1]
+    flaky = FlakyLLM(failures=2)
+    _, details, calls, _ = eval_risk.run("combined", cases, flaky, retry_waits=(1, 1, 1))
+
+    assert not details[0]["llm_error"]
+    assert details[0]["retries"] == 2
+    assert calls == 1  # gizlilik sayacı tekrarları ayrıca saymaz

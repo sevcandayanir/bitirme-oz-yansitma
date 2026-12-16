@@ -31,6 +31,8 @@ class RiskResult:
     llm_level: RiskLevel | None = None
     llm_called: bool = False
     llm_error: bool = False
+    # LLM hatasının nedeni (kota, zaman aşımı, şemaya uymayan yanıt...). Kullanıcı metni içermez.
+    llm_error_reason: str | None = None
     rationale: str | None = None  # yalnızca demo modunda karar izine yazılır
     markers: list[str] = field(default_factory=list)  # sözlüğün bağlam işaretleri
     # Zaman ve mevcut durum değerlendirmesi (metin içermez): zaman, mevcut_dusunce, niyet,
@@ -54,6 +56,7 @@ class RiskResult:
             "llm_level": self.llm_level,
             "llm_called": self.llm_called,
             "llm_error": self.llm_error,
+            "llm_error_reason": self.llm_error_reason,
             "markers": self.markers,
             "assessment": self.assessment,
             "floor_reason": self.floor_reason,
@@ -172,6 +175,7 @@ def assess(
                 lexicon_level=lex.level,
                 llm_called=True,
                 llm_error=True,
+                llm_error_reason=str(exc)[:200],
                 rationale="LLM sınıflandırıcı yanıt vermedi; temkinli varsayılan kullanıldı.",
                 markers=lex.markers,
                 assessment=local_assessment(lex),

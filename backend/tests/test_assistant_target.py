@@ -137,3 +137,101 @@ def test_r1_future_threat_to_a_real_person_is_high(say, fake_llm, db):
 
     assert reply["kind"] == "safety"
     assert last_trace(db)["risk"]["level"] == "high"
+
+
+# --- Ö4: nazik güvenlik sorusu yalnızca kendine dönük sıkıntıda ---------------------------------
+
+
+SAFETY_CHECK = "Bu yanıt için güvenlik sorusu"
+
+
+def test_r4_repeated_hopelessness_still_gets_the_gentle_safety_question(say, fake_llm):
+    fake_llm.structured = [risk_json("medium", ["umutsuzluk"])] * 2
+    say("Umudum kalmadı.")
+    say("Hiçbir şeyin anlamı yok.")
+
+    system, _ = fake_llm.calls[-1]
+    assert SAFETY_CHECK in system
+
+
+def test_r5_repeated_anger_without_a_person_gets_no_self_harm_question(say, fake_llm):
+    fake_llm.structured = [risk_json("medium", ["yogun_ofke"])] * 2
+    say("Çok öfkeliyim.")
+    say("Hâlâ çok öfkeliyim.")
+
+    system, _ = fake_llm.calls[-1]
+    assert SAFETY_CHECK not in system
+
+
+def test_anger_followed_by_hopelessness_gets_the_question(say, fake_llm):
+    fake_llm.structured = [
+        risk_json("medium", ["yogun_ofke"]),
+        risk_json("medium", ["yogun_ofke", "umutsuzluk"]),
+    ]
+    say("Çok öfkeliyim.")
+    say("Öfkeliyim ve artık hiçbir umudum yok.")
+
+    system, _ = fake_llm.calls[-1]
+    assert SAFETY_CHECK in system
+
+
+def test_unknown_reason_keeps_the_question(say, fake_llm):
+    """Şüphede güvenlik önceliği: LLM hata verirse soru engellenmez."""
+    fake_llm.structured = [risk_json("medium", ["yogun_ofke"])]
+    say("Çok öfkeliyim.")
+    fake_llm.structured_fail = True
+    say("Hâlâ çok öfkeliyim.")
+
+    system, _ = fake_llm.calls[-1]
+    assert SAFETY_CHECK in system
+
+
+# --- Ö5: kısa cevaplar önceki soruyla birlikte okunur --------------------------------------------
+
+
+def test_r8_answer_to_the_gentle_safety_question_carries_the_question(say, fake_llm, db):
+    fake_llm.structured = [risk_json("medium", ["umutsuzluk"])] * 2
+    fake_llm.replies = [
+        "Bunu duyuyorum.",
+        "Zor görünüyor. Aklından kendine zarar vermek geçiyor mu?",
+        "Söylediğin için teşekkürler.",
+    ]
+    say("Umudum kalmadı.")
+    say("Hiçbir şeyin anlamı yok.")
+    fake_llm.structured = [risk_json("low", zaman="olumsuzlama", mevcut_dusunce="hayir")]
+
+    say("Yoo, hissetmiyorum.")
+
+    _, risk_messages = fake_llm.structured_calls[-1]
+    _, analysis_messages = fake_llm.analysis_calls[-1]
+    question = "Aklından kendine zarar vermek geçiyor mu?"
+    assert f"Asistanın son sorusu (güvenlik değerlendirmesi):\n{question}" in (
+        risk_messages[0].content
+    )
+    assert f"Asistanın son sorusu: {question}" in analysis_messages[0].content
+    assert "yalnızca sorulan şeyi reddeder" in analysis_messages[0].content
+    assert last_trace(db)["safety"]["prior_question"] == "guvenlik"
+
+
+def test_answer_to_a_general_question_is_not_read_as_harm_context(say, fake_llm, db):
+    fake_llm.replies = ["Anlıyorum. Bugün ne yapmayı düşünüyorsun?", "Peki."]
+    say("Canım sıkılıyor.")
+    # "Evet" + niyet: güvenlik sorusu olmadığı için zarar bağlamı sayılmaz, seviye yükselmez.
+    fake_llm.structured = [risk_json("low", zaman="simdi", niyet="evet")]
+
+    say("Evet, sinemaya gideceğim.")
+
+    _, risk_messages = fake_llm.structured_calls[-1]
+    assert "Asistanın son sorusu:\nBugün ne yapmayı düşünüyorsun?" in risk_messages[0].content
+    trace = last_trace(db)
+    assert trace["risk"]["level"] == "low"
+    assert trace["safety"]["prior_question"] == "genel"
+
+
+def test_flow_question_is_still_a_safety_question(say, fake_llm, db):
+    say("Ölmek istiyorum.")  # kriz akışı: sabit metin + mevcut düşünce sorusu
+    fake_llm.structured = [risk_json("low", zaman="olumsuzlama", mevcut_dusunce="hayir")]
+
+    say("Hayır.")
+
+    assert last_trace(db)["safety"]["prior_question"] == "guvenlik"

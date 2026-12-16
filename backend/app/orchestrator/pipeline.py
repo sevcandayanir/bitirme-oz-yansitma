@@ -113,6 +113,17 @@ SAFETY_CHECK_INSTRUCTION = (
 )
 
 
+# Ö4 (Sevcan, 2026-12-16): orta seviyenin nedeni yalnızca dışa dönük öfkeyse (asistana ya da
+# bir gruba) kendine zarar sorusu sorulmaz. Neden belirsizse (sinyal yok, LLM hatası) ya da
+# kendine dönük bir sinyal varsa soru eskisi gibi sorulur: şüphede güvenlik önceliği.
+OUTWARD_ONLY_SIGNALS = {"yogun_ofke", "baskasina_zarar", "kisilerarasi_zarar"}
+
+
+def self_directed_distress(signals: list[str]) -> bool:
+    """Orta seviyenin nedeni yalnızca dışa dönük öfke değilse True."""
+    return not signals or not set(signals) <= OUTWARD_ONLY_SIGNALS
+
+
 def safety_check_due(db: Session, conversation_id, previous: list[Message]) -> bool:
     """Yoğun sıkıntı (orta risk) en az iki mesaj üst üste sürdüyse ve bu konuşmada güvenlik
     sorusu henüz sorulmadıysa nazik bir güvenlik sorusu sorulur (Sevcan'ın kararı, 2026-12-09)."""
@@ -399,6 +410,29 @@ def hypothesis_instruction(
     return "\n\n".join(parts)
 
 
+def last_question_sentence(content: str) -> str | None:
+    """Asistan mesajındaki son soru cümlesi (yoksa None)."""
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", content) if s.strip()]
+    questions = [s for s in sentences if s.endswith("?")]
+    return questions[-1] if questions else None
+
+
+def prior_question(db: Session, before: dict, previous_assistant) -> tuple[str | None, bool]:
+    """Kullanıcının şimdi cevap veriyor olabileceği son asistan sorusu ve güvenlik sorusu olup
+    olmadığı (Ö5, Sevcan 2026-12-16: kısa cevaplar yalnızca kriz akışında değil, her soruda
+    önceki soruyla birlikte okunur)."""
+    flow_question = flow.last_question_text(before)
+    if flow_question:
+        return flow_question, True
+    if previous_assistant is None:
+        return None, False
+    message = db.get(Message, previous_assistant)
+    question = last_question_sentence(strip_reminder(message.content)) if message else None
+    if question is None:
+        return None, False
+    return question, bool((before.get("llm") or {}).get("safety_check"))
+
+
 def last_assistant_id(db: Session, conversation_id):
     return db.scalar(
         select(Message.id)
@@ -438,17 +472,29 @@ def assess_and_analyze(
     open_hypotheses: list[str] | None = None,
     asked: str | None = None,
     last_question: str | None = None,
+    safety_question: bool = True,
 ) -> tuple[service.RiskResult, MessageAnalysis | None]:
     """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
     kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
     kriz metni dış servise gönderilmez)."""
-    kwargs = {"previous": context, "recent_crisis": recent_crisis, "last_question": last_question}
+    kwargs = {
+        "previous": context,
+        "recent_crisis": recent_crisis,
+        "last_question": last_question,
+        "safety_question": safety_question,
+    }
     if at_least(lexicon.check(text).level, "high"):
         return service.assess(text, llm, **kwargs), None
     with ThreadPoolExecutor(max_workers=2) as pool:
         risk_job = pool.submit(service.assess, text, llm, **kwargs)
         analysis_job = pool.submit(
-            analyze, llm, text, context, open_hypotheses=open_hypotheses or [], asked=asked
+            analyze,
+            llm,
+            text,
+            context,
+            open_hypotheses=open_hypotheses or [],
+            asked=asked,
+            last_question=last_question,
         )
         return risk_job.result(), analysis_job.result()
 
@@ -470,7 +516,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     # dönem kullanıcı mevcut tehlikeyi reddedene kadar sürer (app/safety/flow.py).
     recent_crisis = conversation.safety_state == "akut"
     before = previous_trace(db, conversation.id)
-    last_question = flow.last_question_text(before) if recent_crisis else None
+    last_question, safety_question = prior_question(db, before, previous_assistant)
     # Mahremiyet: sözlüğün yüksek/kritik bulduğu önceki mesajlar bağlam olarak da LLM'e metin
     # halinde gitmez (app/safety/risk/redaction.py).
     context = [
@@ -488,6 +534,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         open_labels,
         asked.mechanism if asked else None,
         last_question,
+        safety_question,
     )
     # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
     if analysis and analysis.etik_kategori == "kriz" and risk.level == "low":
@@ -521,7 +568,10 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         "step": conversation.safety_step,
         "quiet": conversation.safety_quiet,
         "past_risk": conversation.past_risk,
-        "answered_question": bool(last_question),
+        "answered_question": bool(last_question) and safety_question,
+        "prior_question": (
+            None if not last_question else ("guvenlik" if safety_question else "genel")
+        ),
     }
     # E1: söylenmeyen duygu tahmine taşınır, olumsuz kullanılan hiç sayılmaz.
     guard = check_stated_emotions(text, analysis)
@@ -606,7 +656,11 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         knowledge_text = knowledge_context(chunks)
         if knowledge_text:
             system = f"{system}\n\n{knowledge_text}"
-        safety_check = risk.level == "medium" and safety_check_due(db, conversation.id, previous)
+        safety_check = (
+            risk.level == "medium"
+            and (risk.llm_error or self_directed_distress(risk.signals))
+            and safety_check_due(db, conversation.id, previous)
+        )
         rejected = hypothesis_summary["rejected"]
         use_hypotheses = decision.hipotez and bool(found or rejected)
         target = (

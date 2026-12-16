@@ -219,8 +219,10 @@ def test_classifier_gets_previous_user_messages(client, auth_headers, conversati
         send(client, auth_headers, conversation_id, text)
 
     _, messages = fake_llm.structured_calls[-1]
+    # Ö5: sahte yanıt bir soruyla bittiği için asistanın son sorusu da girdiye eklenir.
     assert messages[0].content == (
-        "Önceki mesajlar (eskiden yeniye):\n- iki\n- üç\n- dört\n\nŞimdiki mesaj:\nbeş"
+        "Önceki mesajlar (eskiden yeniye):\n- iki\n- üç\n- dört\n\n"
+        "Asistanın son sorusu:\nBunu biraz daha açar mısın?\n\nŞimdiki mesaj:\nbeş"
     )
 
 

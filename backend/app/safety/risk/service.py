@@ -142,6 +142,7 @@ def assess(
     previous: list[str] | None = None,
     recent_crisis: bool = False,
     last_question: str | None = None,
+    safety_question: bool = True,
 ) -> RiskResult:
     """Mesajın risk seviyesi.
 
@@ -164,7 +165,7 @@ def assess(
         )
     else:
         try:
-            judged = classifier.classify(llm, text, previous or [], last_question)
+            judged = classifier.classify(llm, text, previous or [], last_question, safety_question)
         except LLMError as exc:
             logger.warning("Risk sınıflandırması yapılamadı: %s", exc)
             level = highest(lex.level, "medium")
@@ -181,7 +182,9 @@ def assess(
                 assessment=local_assessment(lex),
             )
         else:
-            floor, floor_reason = field_floor(judged, harm_context=last_question is not None)
+            # Soruya verilen "evet" yalnızca güvenlik sorusunun cevabıysa zarar bağlamındadır.
+            harm_context = last_question is not None and safety_question
+            floor, floor_reason = field_floor(judged, harm_context=harm_context)
             llm_level = highest(judged.level, floor)
             raised = llm_level != judged.level
             level = highest(lex.level, llm_level)

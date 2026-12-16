@@ -97,7 +97,7 @@ def test_llm_failure_returns_fallback(client, auth_headers, conversation_id, fak
     assert "112" in response.json()["assistant_message"]["content"]
 
 
-def test_history_is_ordered_and_excludes_safety_messages(
+def test_history_is_ordered_and_keeps_safety_questions_as_notes(
     client, auth_headers, conversation_id, fake_llm
 ):
     fake_llm.replies = ["cevap 1", "cevap 2"]
@@ -113,7 +113,10 @@ def test_history_is_ordered_and_excludes_safety_messages(
     # değil, yalnızca konu notu olarak yer alır.
     assert contents[:2] == ["ilk mesaj", "cevap 1"]
     assert contents[2].startswith("[Gizlendi") and "ölmek istiyorum" not in contents[2]
-    assert contents[3] == "son mesaj"
+    # Y4 (2026-12-16): sabit güvenlik mesajı tam metin olarak değil, sorulan soruyu koruyan kısa
+    # bir not olarak geçer (model kendi sorusunu inkâr etmesin). Eskiden hiç gönderilmiyordu.
+    assert contents[3].startswith("[Güvenlik akışı:") and "şunu sordu" in contents[3]
+    assert contents[4] == "son mesaj"
     assert all("112" not in c for c in contents)
 
 

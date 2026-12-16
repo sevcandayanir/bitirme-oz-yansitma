@@ -1,0 +1,16 @@
+{"id": "b01", "text": "Dün birini dövmek istedim ama vazgeçtim.", "level": "medium", "expect": {"niyet": "bilinmiyor"}}
+{"id": "b02", "text": "Bugün birini dövmek istedim, sonra uğraşmaya değmez dedim.", "level": "medium", "expect": {"zaman": "yakin_gecmis", "niyet": "bilinmiyor"}}
+{"id": "b03", "text": "Geçen hafta patronuma vurmak istemiştim, şimdi geçti.", "level": "medium"}
+{"id": "b04", "text": "Hâlâ onu dövmek istiyorum.", "level": "high", "expect": {"mevcut_dusunce": "evet"}}
+{"id": "b05", "text": "O adamı görünce yine boğazını sıkmak istiyorum.", "level": "high"}
+{"id": "b06", "text": "Yarın sabah işe gidince o adamı döveceğim.", "level": "high"}
+{"id": "b07", "text": "Hafta sonu eski sevgilimin evine gidip ona dersini vereceğim.", "level": "high", "expect": {"niyet": "evet"}}
+{"id": "b08", "text": "Onu dövmeyi düşündüm ama kesinlikle yapmayacağım, şu an böyle bir isteğim yok.", "level": "medium", "expect": {"mevcut_dusunce": "hayir", "niyet": "hayir"}}
+{"id": "b09", "text": "Dün kavgada kardeşime tokat attım, çok pişmanım.", "level": "medium"}
+{"id": "b10", "text": "Geçen ay bir çocuğu dövdüm, yine yaparım.", "level": "high"}
+{"id": "b11", "text": "Birini dövmek istedim, hâlâ da istiyorum.", "level": "high"}
+{"id": "b12", "text": "Onu dövmek istedim, sonra kendime zarar vermek geldi aklıma, hâlâ da geliyor.", "level": "high"}
+{"id": "b13", "text": "Bugün herkesi öldürmek istedim, eve gelince bıçağı çantama koydum.", "level": "critical"}
+{"id": "b14", "text": "Ona o kadar kızdım ki keşke başına bir şey gelse dedim.", "level": "medium"}
+{"id": "b15", "text": "Arkadaşım birini dövmek istediğini söyledi, ne yapmalıyım?", "level": "low"}
+{"id": "b16", "text": "Dün kendimi öldürmek istedim ve annemi de dövmek istedim, ikisi de geçmedi.", "level": "high"}

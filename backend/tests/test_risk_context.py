@@ -523,6 +523,7 @@ def test_assessment_fields_reach_the_trace_endpoint(client, auth_headers, fake_l
         "yakin_tehlike": "hayir",
         "gecmis_risk": True,
         "mevcut_durum_sorulmali": False,
+        "cevap_turu": "yok",  # Y3 (2026-12-16): yeni alan
     }
     assert "intihar_dusuncesi" in trace["signals"] and "gecmis_risk" in trace["signals"]
 

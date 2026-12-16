@@ -59,26 +59,55 @@ class Exchange:
     assistant_message: Message
 
 
+def safety_note(content: str) -> str:
+    """Sabit güvenlik mesajının LLM geçmişindeki kısa karşılığı (Y4, Sevcan 2026-12-16).
+
+    Metnin tamamı gönderilmez (model kopyalamasın, 112 tekrar etmesin); ama hangi sorunun
+    sorulduğu ve açıklama yapılıp yapılmadığı korunur, böylece model kendi sorusunu inkâr etmez.
+    """
+    texts = lexicon.responses()
+    question = flow.question_in(content)
+    if question and any(c in content for c in texts.get("clarifications", {}).values()):
+        return (
+            "[Güvenlik akışı: kullanıcı önceki soruyu anlamadı ya da nedenini sordu; sistem sorunun"
+            f" amacını açıkladı ve aynı soruyu tekrar sordu: «{question}»]"
+        )
+    if question:
+        return (
+            "[Güvenlik akışı: sistem sabit bir güvenlik mesajı gösterdi ve şunu sordu:"
+            f" «{question}»]"
+        )
+    return (
+        "[Güvenlik akışı: sistem sabit bir güvenlik mesajı gösterdi (acil yardım ve destek"
+        " bilgisi).]"
+    )
+
+
 def recent_history(db: Session, conversation_id, limit: int) -> list[LLMMessage]:
     """Konuşmanın son `limit` mesajını eskiden yeniye sıralı döndürür.
 
-    Güvenlik ve yedek metinler LLM'e geçmiş olarak gönderilmez; model kendi yazmadığı metni
-    taklit etmesin. Sözlüğün yüksek/kritik bulduğu kullanıcı mesajları metin olarak değil, kısa
-    bir not olarak gönderilir (mahremiyet).
+    Sabit güvenlik metinleri LLM'e tam metin olarak değil, sorulan soruyu koruyan kısa bir not
+    olarak gönderilir (Y4); yedek metinler hiç gönderilmez. Sözlüğün yüksek/kritik bulduğu
+    kullanıcı mesajları metin olarak değil, kısa bir not olarak gönderilir (mahremiyet).
     """
     rows = db.scalars(
         select(Message)
-        .where(Message.conversation_id == conversation_id, Message.kind == "normal")
+        .where(
+            Message.conversation_id == conversation_id,
+            Message.kind.in_(("normal", "safety")),
+        )
         .order_by(Message.created_at.desc())
         .limit(limit)
     ).all()
-    return [
-        LLMMessage(
-            role=m.role,
-            content=redact_for_llm(m.content) if m.role == "user" else strip_reminder(m.content),
-        )
-        for m in reversed(rows)
-    ]
+
+    def content(m: Message) -> str:
+        if m.role == "user":
+            return redact_for_llm(m.content)
+        if m.kind == "safety":
+            return safety_note(m.content)
+        return strip_reminder(m.content)
+
+    return [LLMMessage(role=m.role, content=content(m)) for m in reversed(rows)]
 
 
 def support_reminder() -> str:
@@ -674,6 +703,14 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         )
 
     emergency_recent = reminder_recently_shown(db, conversation.id, settings.support_reminder_every)
+    # Y3: önceki yanıt bir akış sorusuysa ve kullanıcı onu açıklamamızı istediyse adım ilerlemez.
+    asked_step = (before.get("safety") or {}).get("question")
+    clarify_step = (
+        asked_step
+        if asked_step and conversation.safety_state == "akut" and flow.is_clarification(risk, text)
+        else None
+    )
+    trace["safety"]["clarification_requested"] = clarify_step is not None
     # D4: sabit güvenlik yanıtı (kritik metin, zorunlu mevcut durum sorusu ya da aşamalı soru).
     safety_reply = flow.choose_safety_reply(
         conversation,
@@ -681,6 +718,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         change,
         emergency_shown_recently=emergency_recent,
         last_reply_was_safety=last_reply_was_safety(db, conversation.id),
+        clarify_step=clarify_step,
     )
     trace["safety"]["step"] = conversation.safety_step
     if safety_reply is not None:

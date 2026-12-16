@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { CONSENTS, login, register } from '../api/auth'
+import { Brand } from './Logo'
 
 type Props = { onAuthenticated: (token: string, isNewUser: boolean) => void }
 
@@ -32,12 +33,19 @@ export function AuthScreen({ onAuthenticated }: Props) {
   }
 
   return (
-    <main className="page">
-      <h1>Öz-Yansıtma ve Rehberlik Sistemi</h1>
+    <main className="page auth">
+      <Brand size={44} />
+      <h1>Kendinle baş başa, düşünerek.</h1>
       <p className="lead">
         Düşüncelerini ve duygularını keşfetmene yardımcı olan bir yapay zekâ asistanı. Gerçek adını
         vermen gerekmez; bir takma ad yeterli.
       </p>
+
+      <ul className="pillars">
+        <li>Düşündüren sorular</li>
+        <li>Tanı koymaz, yargılamaz</li>
+        <li>Takma adla kullanılır</li>
+      </ul>
 
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={mode === 'register'} onClick={() => setMode('register')}>

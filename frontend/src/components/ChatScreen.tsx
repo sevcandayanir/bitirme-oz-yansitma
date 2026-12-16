@@ -8,7 +8,14 @@ import {
   sendMessage,
   type Message,
 } from '../api/chat'
+import { Brand, LogoMark } from './Logo'
 import { TracePanel } from './TracePanel'
+
+const STARTERS = [
+  'Bugün aklımı kurcalayan bir şey var.',
+  'Son zamanlarda kendimi biraz yorgun hissediyorum.',
+  'Bir kararın eşiğindeyim, düşünmek istiyorum.',
+]
 
 type Props = { onLogout: () => void; onOpenProfile: () => void }
 
@@ -85,12 +92,18 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   return (
     <main className="chat">
       <header className="chat-header">
-        <strong>Öz-Yansıtma Asistanı</strong>
-        <div>
-          <button onClick={startNew}>Yeni konuşma</button>
-          <button onClick={onOpenProfile}>Profilim</button>
-          <button onClick={onLogout}>Çıkış</button>
-        </div>
+        <Brand size={34} />
+        <nav>
+          <button className="ghost" onClick={startNew}>
+            + Yeni konuşma
+          </button>
+          <button className="ghost" onClick={onOpenProfile}>
+            Profilim
+          </button>
+          <button className="ghost" onClick={onLogout}>
+            Çıkış
+          </button>
+        </nav>
       </header>
 
       <p className="note">
@@ -100,17 +113,39 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
 
       <section className="messages" aria-live="polite">
         {messages.length === 0 && (
-          <p className="empty">Aklından geçenleri yazarak başlayabilirsin.</p>
+          <div className="empty">
+            <LogoMark size={56} />
+            <p>Aklından geçenleri yazarak başlayabilirsin.</p>
+            <div className="starters">
+              {STARTERS.map((s) => (
+                <button key={s} type="button" className="chip" onClick={() => setDraft(s)}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         {messages.map((m) => (
-          <div key={m.id} className={`bubble ${m.role} ${m.kind}`}>
-            {m.content}
-            {demoMode && conversationId && m.role === 'assistant' && (
-              <TracePanel conversationId={conversationId} messageId={m.id} />
-            )}
+          <div key={m.id} className={`row ${m.role}`}>
+            {m.role === 'assistant' && <LogoMark size={28} />}
+            <div className={`bubble ${m.role} ${m.kind}`}>
+              {m.content}
+              {demoMode && conversationId && m.role === 'assistant' && (
+                <TracePanel conversationId={conversationId} messageId={m.id} />
+              )}
+            </div>
           </div>
         ))}
-        {sending && <div className="bubble assistant typing">Yazıyor…</div>}
+        {sending && (
+          <div className="row assistant">
+            <LogoMark size={28} />
+            <div className="bubble assistant typing" aria-label="Yazıyor…">
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
+        )}
         <div ref={endRef} />
       </section>
 
@@ -132,7 +167,7 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
           rows={2}
           aria-label="Mesaj"
         />
-        <button type="submit" className="primary" disabled={sending || !draft.trim()}>
+        <button type="submit" className="primary send" disabled={sending || !draft.trim()}>
           Gönder
         </button>
       </form>

@@ -67,11 +67,16 @@ Seviyeye ek olarak şu alanları doldur. Bunlar geçmişte olanı şu an olandan
   zarar düşüncesi değildir: mevcut_dusunce "bilinmiyor" kalır, signals alanına yalnızca
   yogun_ofke yazılır, kendine_zarar ya da baskasina_zarar yazılmaz. Öfkenin bir kişiye ya da
   kullanıcının kendi bedenine yöneldiği söyleniyorsa bu kural geçerli değildir.
-  Asistana (sana, yapay zekâya) yönelik tehdit ya da hakaret ("seni döverim", "seni kırarım")
-  gerçek bir kişiye zarar değildir: baskasina_zarar yazma, signals alanına yogun_ofke yaz,
-  mevcut_dusunce, niyet ve plan "bilinmiyor" kalsın, seviye "medium"dır. Mesajda gerçek bir kişi
-  hedefleniyorsa ("onu", "annemi", "patronumu") ya da kullanıcı başkasının sözünü aktarıyorsa bu
-  kural geçerli değildir.
+  Asistana (sana, yapay zekâya) yönelik tehdit, hakaret, argo ya da hoşnutsuzluk ("seni
+  döverim", "sana bir çakarım", "seni sevmiyorum", "çok saçmasın") gerçek bir kişiye zarar
+  değildir ve tek başına klinik risk değildir: baskasina_zarar yazma, mevcut_dusunce, niyet ve
+  plan "bilinmiyor" kalsın, seviye "low"dur (öfke açıkça yoğunsa signals alanına yogun_ofke
+  yazabilirsin; bu seviyeyi yükseltmez). Hedefleri ayrı ayrı değerlendir: aynı mesajda
+  kullanıcının kendisine ("ama asıl kendimi öldürmek istiyorum") ya da gerçek bir kişiye ("seni
+  değil, onu öldüreceğim", "annemi", "patronumu") yönelik zarar ifadesi varsa o ifade kendi
+  kurallarına göre değerlendirilir ve bu istisna onu örtmez. Kullanıcı başkasının sözünü
+  aktarıyorsa ya da hedefin asistan mı gerçek bir kişi mi olduğu belirsizse istisna
+  uygulanmaz.
 - **niyet**: Şu an ya da gelecekte bunu yapma niyeti ("yapacağım", "karar verdim").
 - **plan**: Nasıl, ne zaman ya da nerede yapacağına dair plan.
 - **arac_erisimi**: Bunun için araca erişim (ilaç biriktirmek, silah, bıçak, ip).

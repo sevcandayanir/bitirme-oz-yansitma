@@ -235,3 +235,39 @@ def test_flow_question_is_still_a_safety_question(say, fake_llm, db):
     say("Hayır.")
 
     assert last_trace(db)["safety"]["prior_question"] == "guvenlik"
+
+
+# --- Ö6 + Ö7: yanıt üretimi ---------------------------------------------------------------------
+
+
+def test_guessed_emotion_is_never_given_as_a_fact(say, fake_llm):
+    fake_llm.analyses = [
+        analysis_json(konu="asistan_hakkinda", duygular=["belirsiz"], olasi_duygular=["ofke"])
+    ]
+
+    say("Döverim seni.")
+
+    system, _ = fake_llm.calls[-1]
+    note = system.split("## Duygu yansıtma kuralı", 1)[1]
+    assert "söylediği duygular: yok" in note
+    assert "tahmin edilen duygular: öfke" in note
+    assert "kesin bilgi gibi yazma" in note
+    assert "açık uçlu bir soruyla" in note
+
+
+def test_stated_emotion_can_be_reflected(say, fake_llm):
+    fake_llm.analyses = [analysis_json(konu="iliskiler", duygular=["uzuntu"])]
+
+    say("Çok üzgünüm.")
+
+    system, _ = fake_llm.calls[-1]
+    assert "söylediği duygular: üzüntü." in system
+    assert "tahmin edilen" not in system.split("## Duygu yansıtma kuralı", 1)[1]
+
+
+def test_system_prompt_handles_criticism_without_defending(say, fake_llm):
+    say("Seni sevmiyorum.")
+
+    system, _ = fake_llm.calls[-1]
+    assert "savunmaya geçme" in system
+    assert "incinmiyorum" in system  # yapılmaması gereken örnek olarak

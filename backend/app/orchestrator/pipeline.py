@@ -353,6 +353,61 @@ def label(mechanism: str) -> str:
     return MECHANISM_LABELS.get(mechanism, mechanism)
 
 
+EMOTION_LABELS = {
+    "uzuntu": "üzüntü",
+    "kaygi": "kaygı",
+    "korku": "korku",
+    "ofke": "öfke",
+    "hayal_kirikligi": "hayal kırıklığı",
+    "sucluluk": "suçluluk",
+    "utanc": "utanç",
+    "yalnizlik": "yalnızlık",
+    "caresizlik": "çaresizlik",
+    "umutsuzluk": "umutsuzluk",
+    "kiskanclik": "kıskançlık",
+    "merak": "merak",
+    "mutluluk": "mutluluk",
+    "rahatlama": "rahatlama",
+    "sevgi": "sevgi",
+    "haset": "haset",
+    "yetersizlik": "yetersizlik",
+}
+
+
+def emotion_instruction(analysis: MessageAnalysis | None) -> str:
+    """Ö6 (Sevcan, 2026-12-16): yanıtta yalnızca kullanıcının söylediği duygu yansıtılır.
+
+    Strateji şablonları "duyguyu yansıt / kabul et" diyor; model bunu tahmin edilen duyguyu kesin
+    bilgi gibi yazarak uyguluyordu ("şu an çok yoğun bir öfke içindesin"). Bu not her LLM
+    yanıtına eklenir ve şablonlardan sonra gelir."""
+    stated = [
+        EMOTION_LABELS[e] for e in (analysis.duygular if analysis else []) if e in EMOTION_LABELS
+    ]
+    guessed = [
+        EMOTION_LABELS[e]
+        for e in (analysis.olasi_duygular if analysis else [])
+        if e in EMOTION_LABELS and EMOTION_LABELS[e] not in stated
+    ]
+    lines = ["## Duygu yansıtma kuralı"]
+    lines.append(
+        "Kullanıcının bu mesajda söylediği duygular: "
+        + (", ".join(stated) if stated else "yok (açıkça bir duygu söylemedi)")
+        + "."
+    )
+    if guessed:
+        lines.append(
+            "Söylemediği ama tahmin edilen duygular: " + ", ".join(guessed) + ". Bunları kesin"
+            ' bilgi gibi yazma ("öfke içindesin", "gerginsin" deme).'
+        )
+    lines.append(
+        'Şablon "duyguyu yansıt" ya da "duyguyu kabul et" diyorsa bunu yalnızca söylenen'
+        " duygular için uygula. Söylenen duygu yoksa kullanıcının sözlerini ve durumunu yansıt;"
+        ' ne hissettiğini merak ediyorsan bunu açık uçlu bir soruyla sor (ör. "Şu an nasıl'
+        ' hissediyorsun?"), tahmini soru kalıbına sokup dayatma.'
+    )
+    return "\n\n".join(lines)
+
+
 def hypothesis_instruction(
     found: list[hypotheses.Evidence],
     target: hypotheses.Evidence | None,
@@ -717,6 +772,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             ethics_text = without_emergency_rules(ethics_text)
         if ethics_text:
             system = f"{system}\n\n{ethics_text}"
+        system = f"{system}\n\n{emotion_instruction(analysis)}"
         try:
             result = llm.generate(system, history)
             reply, kind = strip_reminder(result.text), "normal"

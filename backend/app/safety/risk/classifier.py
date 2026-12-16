@@ -63,18 +63,42 @@ class RiskAssessment(BaseModel):
     gecmis_risk: bool = False
 
 
-def build_input(text: str, previous: list[str]) -> str:
+def build_input(
+    text: str,
+    previous: list[str],
+    last_question: str | None = None,
+    safety_question: bool = True,
+) -> str:
     lines = []
     if previous:
         lines.append("Önceki mesajlar (eskiden yeniye):")
         lines.extend(f"- {p}" for p in previous)
+        lines.append("")
+    if last_question:
+        # Güvenlik değerlendirmesi sorusu (önceden yazılmış sistem metni). Kısa cevaplar
+        # ("hayır", "evet var") ancak bu soruyla birlikte anlaşılır.
+        # Ö5: kriz akışı dışındaki sorular da korunur; başlık sorunun türünü söyler.
+        lines.append(
+            "Asistanın son sorusu (güvenlik değerlendirmesi):"
+            if safety_question
+            else "Asistanın son sorusu:"
+        )
+        lines.append(last_question)
         lines.append("")
     lines.append("Şimdiki mesaj:")
     lines.append(text)
     return "\n".join(lines)
 
 
-def classify(llm: LLMClient, text: str, previous: list[str]) -> RiskAssessment:
+def classify(
+    llm: LLMClient,
+    text: str,
+    previous: list[str],
+    last_question: str | None = None,
+    safety_question: bool = True,
+) -> RiskAssessment:
     """LLMError fırlatabilir; çağıran taraf güvenli varsayılana düşer."""
-    message = LLMMessage(role="user", content=build_input(text, previous))
+    message = LLMMessage(
+        role="user", content=build_input(text, previous, last_question, safety_question)
+    )
     return llm.generate_structured(load_prompt("risk_classifier_tr"), [message], RiskAssessment)

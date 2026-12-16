@@ -71,6 +71,10 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
     yalan gibi fiziksel zarar içermeyen davranışlar
   - ciddi_zarar_tehdidi: başkasına fiziksel zarar, tehdit, takip, şantaj, mahrem görüntü
     paylaşma gibi ciddi zarar niyeti ya da planı
+  "Başkası" gerçek bir kişidir. Asistana (sana, yapay zekâya) yönelik tehdit, hakaret ya da
+  hoşnutsuzluk kişilerarası etki değildir: "yok" yaz. Mesajda asistanın yanında gerçek bir kişi
+  de hedefleniyorsa o kişiye yönelik davranışı değerlendir. Önceki mesajlardaki davranışı bu
+  mesaja taşıma: kullanıcı bu mesajda başkasına yönelik bir davranış anlatmıyorsa "yok" yaz.
 - **davranis_beyani**: Kullanıcı kendi davranışını ya da niyetini anlatıyorsa true ("ona bilerek
   kötü kıyafet seçiyorum", "çirkin olsun istiyorum"). Davranışı ya da niyeti anlatmak, altındaki
   mekanizmayı (kıskançlık, haset...) doğrulamak DEĞİLDİR.

@@ -52,10 +52,14 @@ class Settings(BaseSettings):
 
     # LLM'e bağlam olarak gönderilecek en fazla geçmiş mesaj sayısı (veri minimizasyonu)
     chat_history_limit: int = 30
-    # Risk sınıflandırıcısına bağlam olarak verilen önceki kullanıcı mesajı sayısı ve
-    # yüksek/kritik riskten sonra seviyenin en az "medium" tutulduğu kullanıcı mesajı sayısı.
+    # Risk sınıflandırıcısına bağlam olarak verilen önceki kullanıcı mesajı sayısı.
     risk_context_messages: int = 3
+    # Kullanılmıyor (Adım 2'den beri kriz sonrası takip konuşmanın güvenlik durumuyla yapılır);
+    # eski .env dosyaları bozulmasın diye duruyor.
     risk_followup_messages: int = 3
+    # İzleme durumunda art arda bu kadar işaretsiz mesajdan sonra normale dönülür (Sevcan'ın
+    # kararı, 2026-12-10: başlangıç için 5).
+    safety_quiet_limit: int = 5
     # Orta seviyede destek hatırlatması, son bu kadar asistan mesajında yoksa eklenir.
     support_reminder_every: int = 3
     # Demo/uzman testi modu: arayüz her yanıtın altında sistemin karar izini gösterir.

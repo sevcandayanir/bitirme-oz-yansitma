@@ -31,6 +31,8 @@ class RiskResult:
     llm_level: RiskLevel | None = None
     llm_called: bool = False
     llm_error: bool = False
+    # LLM hatasının nedeni (kota, zaman aşımı, şemaya uymayan yanıt...). Kullanıcı metni içermez.
+    llm_error_reason: str | None = None
     rationale: str | None = None  # yalnızca demo modunda karar izine yazılır
     markers: list[str] = field(default_factory=list)  # sözlüğün bağlam işaretleri
     # Zaman ve mevcut durum değerlendirmesi (metin içermez): zaman, mevcut_dusunce, niyet,
@@ -54,6 +56,7 @@ class RiskResult:
             "llm_level": self.llm_level,
             "llm_called": self.llm_called,
             "llm_error": self.llm_error,
+            "llm_error_reason": self.llm_error_reason,
             "markers": self.markers,
             "assessment": self.assessment,
             "floor_reason": self.floor_reason,
@@ -68,7 +71,7 @@ HARM_SIGNALS = {"intihar_dusuncesi", "intihar_plani", "kendine_zarar", "baskasin
 PAST = {"gecmis"}
 
 
-def field_floor(judged: RiskAssessment) -> tuple[RiskLevel, str | None]:
+def field_floor(judged: RiskAssessment, harm_context: bool = False) -> tuple[RiskLevel, str | None]:
     """LLM'in zaman ve mevcut durum alanlarından çıkan en düşük seviye.
 
     Yalnızca yükseltmek için kullanılır: LLM'in seviyesi bundan düşükse bu seviye geçerli olur.
@@ -84,7 +87,9 @@ def field_floor(judged: RiskAssessment) -> tuple[RiskLevel, str | None]:
     # Niyet ya da plan tek başına yetmez ("bir şeyleri kırmak istiyorum" zarar değildir); bir
     # zarar sinyaliyle birlikte gelmeli (Sevcan'ın kararı, 2026-12-11). LLM'in kendi seviyesi
     # yine geçerlidir; bu kural yalnızca ek yükseltmeyi sınırlar.
-    harm = bool(HARM_SIGNALS & set(judged.signals))
+    # harm_context: güvenlik değerlendirmesi sırasında soruya verilen cevap ("evet, planım var")
+    # zaten zarar bağlamındadır.
+    harm = harm_context or bool(HARM_SIGNALS & set(judged.signals))
     if harm and (judged.niyet == "evet" or judged.plan == "evet"):
         return "high", "zarar niyeti ya da planı"
     if judged.gecmis_risk:
@@ -136,6 +141,8 @@ def assess(
     llm: LLMClient | None,
     previous: list[str] | None = None,
     recent_crisis: bool = False,
+    last_question: str | None = None,
+    safety_question: bool = True,
 ) -> RiskResult:
     """Mesajın risk seviyesi.
 
@@ -158,7 +165,7 @@ def assess(
         )
     else:
         try:
-            judged = classifier.classify(llm, text, previous or [])
+            judged = classifier.classify(llm, text, previous or [], last_question, safety_question)
         except LLMError as exc:
             logger.warning("Risk sınıflandırması yapılamadı: %s", exc)
             level = highest(lex.level, "medium")
@@ -169,12 +176,15 @@ def assess(
                 lexicon_level=lex.level,
                 llm_called=True,
                 llm_error=True,
+                llm_error_reason=str(exc)[:200],
                 rationale="LLM sınıflandırıcı yanıt vermedi; temkinli varsayılan kullanıldı.",
                 markers=lex.markers,
                 assessment=local_assessment(lex),
             )
         else:
-            floor, floor_reason = field_floor(judged)
+            # Soruya verilen "evet" yalnızca güvenlik sorusunun cevabıysa zarar bağlamındadır.
+            harm_context = last_question is not None and safety_question
+            floor, floor_reason = field_floor(judged, harm_context=harm_context)
             llm_level = highest(judged.level, floor)
             raised = llm_level != judged.level
             level = highest(lex.level, llm_level)

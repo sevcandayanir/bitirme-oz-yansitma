@@ -151,9 +151,21 @@ class MessageAnalysis(BaseModel):
 
 
 def build_analysis_input(
-    text: str, previous: list[str], open_hypotheses: list[str], asked: str | None = None
+    text: str,
+    previous: list[str],
+    open_hypotheses: list[str],
+    asked: str | None = None,
+    last_question: str | None = None,
 ) -> str:
     content = build_input(text, previous)
+    if last_question:
+        # Ö5: kısa cevaplar asistanın son sorusuyla birlikte okunur.
+        content += (
+            f"\n\nAsistanın son sorusu: {last_question}\nŞimdiki mesaj kısa bir cevapsa bu soruya"
+            ' verilmiş cevap olarak oku. Olumsuz bir cevap ("hayır", "yok", "hissetmiyorum",'
+            ' "öyle değil") yalnızca sorulan şeyi reddeder; ondan başka bir duygu, davranış ya da'
+            " kişilerarası etki çıkarma."
+        )
     if open_hypotheses:
         content += "\n\nAçık (henüz doğrulanmamış) hipotezler: " + ", ".join(open_hypotheses)
     if asked:
@@ -171,13 +183,15 @@ def analyze(
     attempts: int = 2,
     open_hypotheses: list[str] | None = None,
     asked: str | None = None,
+    last_question: str | None = None,
 ) -> MessageAnalysis | None:
     """Analiz yapılamazsa None döner; yanıt yine de (analizsiz) üretilir.
 
     Şemaya uymayan ya da başarısız yanıtta bir kez daha denenir.
     """
     message = LLMMessage(
-        role="user", content=build_analysis_input(text, previous, open_hypotheses or [], asked)
+        role="user",
+        content=build_analysis_input(text, previous, open_hypotheses or [], asked, last_question),
     )
     for attempt in range(1, attempts + 1):
         try:

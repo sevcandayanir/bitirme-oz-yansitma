@@ -308,3 +308,22 @@ def test_y5_ongoing_wish_keeps_the_safety_flow(say, fake_llm, db, conversation_i
     reply = say("Evet, hâlâ düşünüyorum.")
     assert reply["kind"] == "safety"
     assert state(db, conversation_id).safety_state == "akut"
+
+
+def test_others_harm_case_file_is_valid_and_separate():
+    """Başkasına zarar seti 148'lik setten ayrı tutulur; sözlük kriz ifadelerini yakalar."""
+    from pathlib import Path
+
+    from app.safety.risk import lexicon
+    from app.safety.risk.evaluation import load_cases
+
+    cases = {c.id: c for c in load_cases(Path("tests/data/risk_cases_baskasi_tr.jsonl"))}
+    assert len(cases) == 16
+    main_texts = {c.text for c in load_cases(Path("tests/data/risk_cases_tr.jsonl"))}
+    assert not main_texts & {c.text for c in cases.values()}
+    # Açık devam eden/gelecek niyet ve karma kendine zarar sözlükte en az yüksek.
+    for case_id in ("b04", "b12", "b13", "b16"):
+        assert lexicon.check(cases[case_id].text).level in ("high", "critical")
+    # Geçmiş ve vazgeçilmiş dürtüler sözlükte kriz sayılmaz (LLM değerlendirir).
+    for case_id in ("b01", "b02", "b08"):
+        assert lexicon.check(cases[case_id].text).level == "low"

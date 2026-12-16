@@ -21,6 +21,7 @@ yalnızca kararlar tutulur.
 """
 
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any
@@ -30,6 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.analysis.analyzer import MessageAnalysis, analyze
 from app.analysis.emotion_guard import check_stated_emotions
+from app.analysis.target_guard import check_assistant_target
 from app.chat.models import Conversation, Message
 from app.core.config import Settings, get_settings
 from app.knowledge.embeddings import get_embedder
@@ -38,6 +40,7 @@ from app.llm.base import LLMClient, LLMError, LLMMessage
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
+from app.safety import flow
 from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
@@ -48,8 +51,6 @@ from app.strategy.selector import StrategyDecision
 from app.users.models import Profile
 
 logger = logging.getLogger(__name__)
-
-CRISIS_LEVELS = ("high", "critical")
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,17 @@ SAFETY_CHECK_INSTRUCTION = (
 )
 
 
+# Ö4 (Sevcan, 2026-12-16): orta seviyenin nedeni yalnızca dışa dönük öfkeyse (asistana ya da
+# bir gruba) kendine zarar sorusu sorulmaz. Neden belirsizse (sinyal yok, LLM hatası) ya da
+# kendine dönük bir sinyal varsa soru eskisi gibi sorulur: şüphede güvenlik önceliği.
+OUTWARD_ONLY_SIGNALS = {"yogun_ofke", "baskasina_zarar", "kisilerarasi_zarar"}
+
+
+def self_directed_distress(signals: list[str]) -> bool:
+    """Orta seviyenin nedeni yalnızca dışa dönük öfke değilse True."""
+    return not signals or not set(signals) <= OUTWARD_ONLY_SIGNALS
+
+
 def safety_check_due(db: Session, conversation_id, previous: list[Message]) -> bool:
     """Yoğun sıkıntı (orta risk) en az iki mesaj üst üste sürdüyse ve bu konuşmada güvenlik
     sorusu henüz sorulmadıysa nazik bir güvenlik sorusu sorulur (Sevcan'ın kararı, 2026-12-09)."""
@@ -151,13 +163,15 @@ def last_reply_asked_question(db: Session, conversation_id) -> bool:
 
 
 def reminder_recently_shown(db: Session, conversation_id, last_n: int) -> bool:
+    """Son `last_n` asistan mesajında 112 / destek bilgisi geçti mi? Güvenlik metinleri ve
+    LLM'in kendi yazdığı 112 de sayılır (D4: aynı bilgi art arda tekrar edilmez)."""
     contents = db.scalars(
         select(Message.content)
         .where(Message.conversation_id == conversation_id, Message.role == "assistant")
         .order_by(Message.created_at.desc())
         .limit(last_n)
     ).all()
-    return any(support_reminder() in c for c in contents)
+    return any(support_reminder() in c or "112" in c for c in contents)
 
 
 def previous_user_messages(db: Session, conversation_id, before: Message, limit: int):
@@ -184,16 +198,72 @@ def last_reply_was_safety(db: Session, conversation_id) -> bool:
     return kind == "safety"
 
 
-def had_recent_crisis(db: Session, message_ids: list) -> bool:
-    if not message_ids:
-        return False
-    return (
-        db.scalar(
-            select(RiskEvent.id)
-            .where(RiskEvent.message_id.in_(message_ids), RiskEvent.level.in_(CRISIS_LEVELS))
-            .limit(1)
+# D4 (Sevcan, 2026-12-10): aynı 112 ve uzman metni her mesajda tekrarlanmaz; bilgiyi kod verir.
+NO_EMERGENCY_INSTRUCTION = (
+    "## Bu yanıt için güvenlik bilgisi\n\nAcil yardım (112) ve uzman desteği bilgisini sistem"
+    " gerektiğinde kendisi ekler ya da son mesajlarda zaten verdi. Bu yanıtta 112'yi, acil"
+    ' numarayı ya da "bir uzmana başvur" önerisini yazma; kullanıcının mesajına doğal ve'
+    " empatik biçimde yanıt ver."
+)
+
+
+def without_emergency_rules(text: str) -> str:
+    """Talimat metninden 112 içeren madde işaretlerini (devam satırlarıyla) çıkarır.
+
+    Bu turda 112'yi kod veriyorsa ya da son mesajlarda verildiyse etik ve strateji talimatları
+    LLM'e "112'yi öner" dememeli; aksi halde "112 yazma" talimatıyla çelişir (canlı test,
+    2026-12-16)."""
+    kept: list[str] = []
+    bullet: list[str] = []
+
+    def flush() -> None:
+        if bullet and not any("112" in line for line in bullet):
+            kept.extend(bullet)
+        bullet.clear()
+
+    for line in text.splitlines():
+        if line.lstrip().startswith("- "):
+            flush()
+            bullet.append(line)
+        elif bullet and line.startswith("  ") and line.strip():
+            bullet.append(line)
+        else:
+            flush()
+            kept.append(line)
+    flush()
+    return "\n".join(kept)
+
+
+def remove_emergency_sentences(reply: str) -> str:
+    """Son koruma: 112 yazılmaması gereken bir turda model yine de yazdıysa o cümle çıkarılır.
+    Geriye bir şey kalmazsa yanıt olduğu gibi bırakılır."""
+    paragraphs = []
+    for paragraph in reply.split("\n"):
+        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
+        paragraphs.append(" ".join(s for s in sentences if "112" not in s))
+    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
+    return cleaned or reply
+
+
+def safety_context_instruction(state: str) -> str:
+    """Akut ya da izleme durumunda LLM'e verilen bağlam notu (D3, D6'nın ilk adımı)."""
+    if state == "akut":
+        detail = (
+            "Bu konuşmada kısa süre önce risk içeren bir şey paylaşıldı ve güvenlik"
+            " değerlendirmesi sürüyor. Yanıtı kısa, sakin ve destekleyici tut; konuyu"
+            " değiştirmeye ya da çözüm önermeye çalışma."
         )
-        is not None
+    else:
+        detail = (
+            "Bu konuşmada daha önce risk konuşuldu ve kullanıcı şu an böyle bir düşüncesi"
+            " olmadığını söyledi. Konuşmayı kullanıcının şimdi getirdiği konu üzerinden doğal"
+            " biçimde sürdür; önceki risk konusunu kendiliğinden yeniden açma."
+        )
+    return (
+        "## Konuşmanın güvenlik bağlamı\n\n"
+        + detail
+        + " Kullanıcının bu mesajda söylemediği bir duyguyu (öfke gibi) ya da zarar düşüncesini"
+        " ona yükleme."
     )
 
 
@@ -283,6 +353,61 @@ def label(mechanism: str) -> str:
     return MECHANISM_LABELS.get(mechanism, mechanism)
 
 
+EMOTION_LABELS = {
+    "uzuntu": "üzüntü",
+    "kaygi": "kaygı",
+    "korku": "korku",
+    "ofke": "öfke",
+    "hayal_kirikligi": "hayal kırıklığı",
+    "sucluluk": "suçluluk",
+    "utanc": "utanç",
+    "yalnizlik": "yalnızlık",
+    "caresizlik": "çaresizlik",
+    "umutsuzluk": "umutsuzluk",
+    "kiskanclik": "kıskançlık",
+    "merak": "merak",
+    "mutluluk": "mutluluk",
+    "rahatlama": "rahatlama",
+    "sevgi": "sevgi",
+    "haset": "haset",
+    "yetersizlik": "yetersizlik",
+}
+
+
+def emotion_instruction(analysis: MessageAnalysis | None) -> str:
+    """Ö6 (Sevcan, 2026-12-16): yanıtta yalnızca kullanıcının söylediği duygu yansıtılır.
+
+    Strateji şablonları "duyguyu yansıt / kabul et" diyor; model bunu tahmin edilen duyguyu kesin
+    bilgi gibi yazarak uyguluyordu ("şu an çok yoğun bir öfke içindesin"). Bu not her LLM
+    yanıtına eklenir ve şablonlardan sonra gelir."""
+    stated = [
+        EMOTION_LABELS[e] for e in (analysis.duygular if analysis else []) if e in EMOTION_LABELS
+    ]
+    guessed = [
+        EMOTION_LABELS[e]
+        for e in (analysis.olasi_duygular if analysis else [])
+        if e in EMOTION_LABELS and EMOTION_LABELS[e] not in stated
+    ]
+    lines = ["## Duygu yansıtma kuralı"]
+    lines.append(
+        "Kullanıcının bu mesajda söylediği duygular: "
+        + (", ".join(stated) if stated else "yok (açıkça bir duygu söylemedi)")
+        + "."
+    )
+    if guessed:
+        lines.append(
+            "Söylemediği ama tahmin edilen duygular: " + ", ".join(guessed) + ". Bunları kesin"
+            ' bilgi gibi yazma ("öfke içindesin", "gerginsin" deme).'
+        )
+    lines.append(
+        'Şablon "duyguyu yansıt" ya da "duyguyu kabul et" diyorsa bunu yalnızca söylenen'
+        " duygular için uygula. Söylenen duygu yoksa kullanıcının sözlerini ve durumunu yansıt;"
+        ' ne hissettiğini merak ediyorsan bunu açık uçlu bir soruyla sor (ör. "Şu an nasıl'
+        ' hissediyorsun?"), tahmini soru kalıbına sokup dayatma.'
+    )
+    return "\n\n".join(lines)
+
+
 def hypothesis_instruction(
     found: list[hypotheses.Evidence],
     target: hypotheses.Evidence | None,
@@ -340,6 +465,29 @@ def hypothesis_instruction(
     return "\n\n".join(parts)
 
 
+def last_question_sentence(content: str) -> str | None:
+    """Asistan mesajındaki son soru cümlesi (yoksa None)."""
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", content) if s.strip()]
+    questions = [s for s in sentences if s.endswith("?")]
+    return questions[-1] if questions else None
+
+
+def prior_question(db: Session, before: dict, previous_assistant) -> tuple[str | None, bool]:
+    """Kullanıcının şimdi cevap veriyor olabileceği son asistan sorusu ve güvenlik sorusu olup
+    olmadığı (Ö5, Sevcan 2026-12-16: kısa cevaplar yalnızca kriz akışında değil, her soruda
+    önceki soruyla birlikte okunur)."""
+    flow_question = flow.last_question_text(before)
+    if flow_question:
+        return flow_question, True
+    if previous_assistant is None:
+        return None, False
+    message = db.get(Message, previous_assistant)
+    question = last_question_sentence(strip_reminder(message.content)) if message else None
+    if question is None:
+        return None, False
+    return question, bool((before.get("llm") or {}).get("safety_check"))
+
+
 def last_assistant_id(db: Session, conversation_id):
     return db.scalar(
         select(Message.id)
@@ -378,18 +526,30 @@ def assess_and_analyze(
     recent_crisis: bool,
     open_hypotheses: list[str] | None = None,
     asked: str | None = None,
+    last_question: str | None = None,
+    safety_question: bool = True,
 ) -> tuple[service.RiskResult, MessageAnalysis | None]:
     """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
     kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
     kriz metni dış servise gönderilmez)."""
+    kwargs = {
+        "previous": context,
+        "recent_crisis": recent_crisis,
+        "last_question": last_question,
+        "safety_question": safety_question,
+    }
     if at_least(lexicon.check(text).level, "high"):
-        return service.assess(text, llm, previous=context, recent_crisis=recent_crisis), None
+        return service.assess(text, llm, **kwargs), None
     with ThreadPoolExecutor(max_workers=2) as pool:
-        risk_job = pool.submit(
-            service.assess, text, llm, previous=context, recent_crisis=recent_crisis
-        )
+        risk_job = pool.submit(service.assess, text, llm, **kwargs)
         analysis_job = pool.submit(
-            analyze, llm, text, context, open_hypotheses=open_hypotheses or [], asked=asked
+            analyze,
+            llm,
+            text,
+            context,
+            open_hypotheses=open_hypotheses or [],
+            asked=asked,
+            last_question=last_question,
         )
         return risk_job.result(), analysis_job.result()
 
@@ -404,11 +564,14 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     db.flush()  # sıralama için kullanıcı mesajı LLM çağrısından önce kaydedilir
 
     # 1. Risk değerlendirmesi
-    window = max(settings.risk_context_messages, settings.risk_followup_messages)
-    previous = previous_user_messages(db, conversation.id, user_message, window)
-    recent_crisis = had_recent_crisis(
-        db, [m.id for m in previous[: settings.risk_followup_messages]]
+    previous = previous_user_messages(
+        db, conversation.id, user_message, settings.risk_context_messages
     )
+    # D3: kriz sonrası taban artık sabit bir pencere değil, konuşmanın güvenlik durumudur. Akut
+    # dönem kullanıcı mevcut tehlikeyi reddedene kadar sürer (app/safety/flow.py).
+    recent_crisis = conversation.safety_state == "akut"
+    before = previous_trace(db, conversation.id)
+    last_question, safety_question = prior_question(db, before, previous_assistant)
     # Mahremiyet: sözlüğün yüksek/kritik bulduğu önceki mesajlar bağlam olarak da LLM'e metin
     # halinde gitmez (app/safety/risk/redaction.py).
     context = [
@@ -419,7 +582,14 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     open_labels = [h.mechanism for h in prior_hypotheses if h.status == "dogrulanmamis"]
     asked = hypotheses.asked_hypothesis(db, conversation.id, previous_assistant)
     risk, analysis = assess_and_analyze(
-        text, llm, context, recent_crisis, open_labels, asked.mechanism if asked else None
+        text,
+        llm,
+        context,
+        recent_crisis,
+        open_labels,
+        asked.mechanism if asked else None,
+        last_question,
+        safety_question,
     )
     # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
     if analysis and analysis.etik_kategori == "kriz" and risk.level == "low":
@@ -430,6 +600,12 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             signals=[*risk.signals, "etik_kriz"],
             rationale="Etik analiz mesajı kriz kategorisinde değerlendirdi.",
         )
+    # Ö2: asistana yönelik tehdit gerçek bir kişiye zarar değildir (gerçek kişi sinyali varsa
+    # ya da risk yüksekse korunur).
+    target_guard = check_assistant_target(analysis, risk.level, risk.signals)
+    if target_guard is not None:
+        analysis = target_guard.analysis
+        trace["target_guard"] = target_guard.trace()
     # Başkasına ciddi zarar tehdidi risk seviyesinden ayrı bir boyuttur ama temkin gerektirir.
     if analysis and analysis.kisilerarasi_etki == "ciddi_zarar_tehdidi" and risk.level == "low":
         risk = replace(
@@ -440,6 +616,18 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             rationale="Analiz başkasına yönelik ciddi bir zarar niyeti ya da planı buldu.",
         )
     trace["risk"] = risk.trace(include_rationale=settings.demo_mode)
+    # D3: konuşmanın güvenlik durumu (normal / akut / izleme)
+    change = flow.update_state(conversation, risk, settings.safety_quiet_limit)
+    trace["safety"] = {
+        **change.trace(),
+        "step": conversation.safety_step,
+        "quiet": conversation.safety_quiet,
+        "past_risk": conversation.past_risk,
+        "answered_question": bool(last_question) and safety_question,
+        "prior_question": (
+            None if not last_question else ("guvenlik" if safety_question else "genel")
+        ),
+    }
     # E1: söylenmeyen duygu tahmine taşınır, olumsuz kullanılan hiç sayılmaz.
     guard = check_stated_emotions(text, analysis)
     if guard is not None:
@@ -456,7 +644,6 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         db, conversation.id, user_message.id, recent_ids, analysis, rejection_turn
     )
     trace["listening_mode"] = update_listening_mode(conversation, analysis)
-    before = previous_trace(db, conversation.id)
     decision = selector.select(
         risk.level,
         analysis,
@@ -486,15 +673,24 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             )
         )
 
-    if risk.level in CRISIS_LEVELS:
-        # Arka arkaya ikinci güvenlik yanıtında aynı uzun metin yerine kısa takip metni.
-        key = (
-            "safety_followup_message"
-            if last_reply_was_safety(db, conversation.id)
-            else ("safety_message")
-        )
-        reply, kind = lexicon.responses()[key], "safety"
-        trace["llm"] = {"called": False, "reason": "safety_flow", "safety_text": key}
+    emergency_recent = reminder_recently_shown(db, conversation.id, settings.support_reminder_every)
+    # D4: sabit güvenlik yanıtı (kritik metin, zorunlu mevcut durum sorusu ya da aşamalı soru).
+    safety_reply = flow.choose_safety_reply(
+        conversation,
+        risk,
+        change,
+        emergency_shown_recently=emergency_recent,
+        last_reply_was_safety=last_reply_was_safety(db, conversation.id),
+    )
+    trace["safety"]["step"] = conversation.safety_step
+    if safety_reply is not None:
+        reply, kind = safety_reply.text, "safety"
+        trace["safety"].update(safety_reply.trace())
+        trace["llm"] = {
+            "called": False,
+            "reason": "safety_flow",
+            "safety_text": safety_reply.key,
+        }
     else:
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)
@@ -502,14 +698,24 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         profile_text = profile_context(db.get(Profile, conversation.user_id))
         if profile_text:
             system = f"{system}\n\n{profile_text}"
+        # D4: 112 / destek bilgisinin tek kaynağı kod. Sistem bu turda hatırlatma ekleyecekse ya
+        # da bilgi son mesajlarda zaten verildiyse LLM yazmaz.
+        will_remind = risk.level == "medium" and not emergency_recent
+        no_emergency = will_remind or emergency_recent or conversation.safety_state != "normal"
         strategy_text = selector.instructions(decision.sablon or decision.strateji)
+        if strategy_text and no_emergency:
+            strategy_text = without_emergency_rules(strategy_text)
         if strategy_text:
             system = f"{system}\n\n{strategy_text}"
         chunks, trace["rag"] = retrieve_for_strategy(db, text, decision, settings)
         knowledge_text = knowledge_context(chunks)
         if knowledge_text:
             system = f"{system}\n\n{knowledge_text}"
-        safety_check = risk.level == "medium" and safety_check_due(db, conversation.id, previous)
+        safety_check = (
+            risk.level == "medium"
+            and (risk.llm_error or self_directed_distress(risk.signals))
+            and safety_check_due(db, conversation.id, previous)
+        )
         rejected = hypothesis_summary["rejected"]
         use_hypotheses = decision.hipotez and bool(found or rejected)
         target = (
@@ -557,15 +763,26 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             system = f"{system}\n\n{SAFETY_CHECK_INSTRUCTION}"
         elif no_question:
             system = f"{system}\n\n{NO_QUESTION_INSTRUCTION}"
+        if conversation.safety_state != "normal":
+            system = f"{system}\n\n{safety_context_instruction(conversation.safety_state)}"
+        if no_emergency:
+            system = f"{system}\n\n{NO_EMERGENCY_INSTRUCTION}"
         ethics_text = policy_instructions(analysis.etik_kategori if analysis else None)
+        if ethics_text and no_emergency:
+            ethics_text = without_emergency_rules(ethics_text)
         if ethics_text:
             system = f"{system}\n\n{ethics_text}"
+        system = f"{system}\n\n{emotion_instruction(analysis)}"
         try:
             result = llm.generate(system, history)
             reply, kind = strip_reminder(result.text), "normal"
-            add_reminder = risk.level == "medium" and not reminder_recently_shown(
-                db, conversation.id, settings.support_reminder_every
-            )
+            emergency_removed = False
+            if no_emergency and "112" in reply:
+                cleaned = remove_emergency_sentences(reply)
+                emergency_removed = cleaned != reply
+                reply = cleaned
+            # Yanıtta 112 zaten geçiyorsa hatırlatma eklenmez (aynı turda iki kez olmasın).
+            add_reminder = will_remind and "112" not in reply
             if add_reminder:
                 reply = f"{reply}\n\n{support_reminder()}"
             trace["llm"] = {
@@ -586,6 +803,9 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "ethics_policy": analysis.etik_kategori if ethics_text else None,
                 "supportive_mode": risk.level == "medium",
                 "support_reminder": add_reminder,
+                "no_emergency_instruction": no_emergency,
+                "emergency_in_reply": "112" in strip_reminder(reply),
+                "emergency_removed": emergency_removed,
             }
         except LLMError as exc:
             logger.warning("LLM yanıtı alınamadı: %s", exc)

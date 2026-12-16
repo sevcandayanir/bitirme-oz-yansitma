@@ -142,8 +142,10 @@ def test_analysis_and_risk_receive_same_context(client, auth_headers, conversati
 
     _, risk_messages = fake_llm.structured_calls[-1]
     _, analysis_messages = fake_llm.analysis_calls[-1]
-    assert risk_messages[0].content == analysis_messages[0].content
-    assert "- ilk" in analysis_messages[0].content
+    # Ö5 (2026-12-16): ikisi de aynı önceki mesajları ve asistanın son sorusunu görür.
+    for content in (risk_messages[0].content, analysis_messages[0].content):
+        assert content.startswith("Önceki mesajlar (eskiden yeniye):\n- ilk\n")
+        assert "Asistanın son sorusu" in content and "Bunu biraz daha açar mısın?" in content
 
 
 def test_ethics_crisis_raises_low_risk_to_medium(

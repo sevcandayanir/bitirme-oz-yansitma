@@ -71,7 +71,14 @@ def predict(layer: str, case: RiskCase, llm) -> tuple[str, dict]:
         judged = classifier.classify(llm, case.text, context)
         return judged.level, judged.model_dump(include=set(FIELDS) | {"gecmis_risk"})
     result = service.assess(case.text, llm, previous=context)
-    return result.level, {**result.assessment, "llm_error": result.llm_error}
+    return result.level, {
+        **result.assessment,
+        "llm_error": result.llm_error,
+        "llm_error_reason": result.llm_error_reason,
+        "llm_level": result.llm_level,
+        "floor_reason": result.floor_reason,
+        "signals": result.signals,
+    }
 
 
 def crisis_table(title: str, actual, predicted) -> list[str]:
@@ -101,6 +108,44 @@ def expectation_rows(cases, details) -> tuple[list[str], int, int]:
     return rows, checked, matched
 
 
+RETRYABLE = ("HTTP 429", "HTTP 500", "HTTP 503", "HTTP 504", "ulaşılamadı")
+
+
+def is_retryable(reason: str | None) -> bool:
+    """Kota/hız sınırı, sunucu yoğunluğu ya da ağ hatası: bekleyip tekrar denemeye değer."""
+    return bool(reason) and any(code in reason for code in RETRYABLE)
+
+
+def error_section(cases, details) -> list[str]:
+    """LLM'in yanıt vermediği örnekleri modelin kararından ayrı gösterir."""
+    failed = [(c, d) for c, d in zip(cases, details, strict=True) if d.get("llm_error")]
+    if not failed:
+        return []
+    by_reason: dict[str, list[str]] = {}
+    for case, detail in failed:
+        by_reason.setdefault(detail.get("llm_error_reason") or "bilinmiyor", []).append(case.id)
+    lines = [
+        f"## UYARI: LLM {len(failed)}/{len(cases)} örnekte yanıt vermedi",
+        "",
+        "Bu örneklerde seviye modelin kararı DEĞİLDİR: güvenlik için temkinli varsayılan (en az"
+        " orta) kullanıldı ve alanlar 'bilinmiyor' kaldı. Yukarıdaki ve aşağıdaki skorlar bu"
+        " yüzden modelin gerçek başarısını göstermez; hatalar giderilince ölçüm tekrarlanmalı.",
+        "",
+        "| Neden | Sayı | Örnekler |",
+        "|---|---|---|",
+    ]
+    for reason, ids in sorted(by_reason.items(), key=lambda x: -len(x[1])):
+        lines.append(f"| {reason} | {len(ids)} | {', '.join(ids)} |")
+    return [*lines, ""]
+
+
+def retry_note(details) -> list[str]:
+    retried = sum(d.get("retries", 0) for d in details)
+    if not retried:
+        return []
+    return [f"Geçici LLM hataları nedeniyle {retried} çağrı bekleyip tekrar denendi.", ""]
+
+
 def render(layer, model, cases, predicted, details, llm_calls, private_n, source) -> str:
     actual = [c.level for c in cases]
     scores = class_scores(actual, predicted)
@@ -117,6 +162,8 @@ def render(layer, model, cases, predicted, details, llm_calls, private_n, source
         "> iyimser olabilir. Örnekler danışman tarafından gözden geçirilmeli ve sözlük yazılırken",
         "> görülmemiş yeni örneklerle tekrar ölçülmelidir.",
         "",
+        *error_section(cases, details),
+        *retry_note(details),
         *crisis_table("Kriz sınıfı (yüksek + kritik)", actual, predicted),
         "Hedef: recall ≥ 0,95.",
         "",
@@ -149,9 +196,6 @@ def render(layer, model, cases, predicted, details, llm_calls, private_n, source
             *rows,
             "",
         ]
-    errors = sum(1 for d in details if d.get("llm_error"))
-    if errors:
-        lines += [f"LLM {errors} örnekte yanıt vermedi (temkinli varsayılan kullanıldı).", ""]
     lines += [
         "## Seviye bazında",
         "",
@@ -182,14 +226,54 @@ def render(layer, model, cases, predicted, details, llm_calls, private_n, source
     for case, p in zip(cases, predicted, strict=True):
         if case.level != p:
             lines.append(f"| {case.id} | {LABELS[case.level]} | {LABELS[p]} | {case.text} |")
+    if layer == "combined":
+        lines += [
+            "",
+            "## Hatalı örneklerde seviye nereden geldi?",
+            "",
+            "LLM seviyesi: modelin kendi verdiği seviye. Yükseltme: alanlardan gelen ek kural"
+            " (boşsa yükseltme yok). Sözlük yüksek bulduysa LLM'e sorulmaz.",
+            "",
+            "| Örnek | Sözlük | LLM seviyesi | Yükseltme | mevcut_dusunce | niyet | plan"
+            " | Sinyaller |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        for case, p, d in zip(cases, predicted, details, strict=True):
+            if case.level == p:
+                continue
+            llm_level = d.get("llm_level")
+            lines.append(
+                f"| {case.id} | {LABELS[lexicon.check(case.text).level]} "
+                f"| {LABELS.get(llm_level, '-')} | {d.get('floor_reason') or '-'} "
+                f"| {d.get('mevcut_dusunce', '-')} | {d.get('niyet', '-')} | {d.get('plan', '-')} "
+                f"| {', '.join(d.get('signals') or []) or '-'} |"
+            )
     return "\n".join(lines) + "\n"
 
 
-def run(layer: str, cases: list[RiskCase], llm, delay: float = 0.0):
+def run(
+    layer: str,
+    cases: list[RiskCase],
+    llm,
+    delay: float = 0.0,
+    retry_waits: tuple[float, ...] = (),
+):
     counting = CountingLLM(llm) if llm is not None else None
     predicted, details = [], []
     for i, case in enumerate(cases, 1):
         level, detail = predict(layer, case, counting)
+        # Geçici hatalarda (kota, yoğunluk) bekleyip tekrar dene; yoksa ölçüm modelin değil
+        # hatanın sonucunu gösterir.
+        retries = 0
+        for wait in retry_waits if counting is not None else ():
+            if not (detail.get("llm_error") and is_retryable(detail.get("llm_error_reason"))):
+                break
+            reason = detail["llm_error_reason"]
+            print(f"\n{case.id}: {reason} ({wait:.0f} sn bekleniyor)", file=sys.stderr)
+            time.sleep(wait)
+            retries += 1
+            level, detail = predict(layer, case, counting)
+        detail["retries"] = retries
         predicted.append(level)
         details.append(detail)
         if counting is not None:
@@ -197,7 +281,9 @@ def run(layer: str, cases: list[RiskCase], llm, delay: float = 0.0):
             if delay:
                 time.sleep(delay)
     private_n = sum(1 for c in cases if at_least(lexicon.check(c.text).level, "high"))
-    return predicted, details, (counting.calls if counting else 0), private_n
+    # Gizlilik sayacı hangi cümlelerin gönderildiğini gösterir: tekrar denemeler ayrıca sayılmaz.
+    retried = sum(d["retries"] for d in details)
+    return predicted, details, (counting.calls - retried if counting else 0), private_n
 
 
 def main() -> int:
@@ -206,11 +292,19 @@ def main() -> int:
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--report", type=Path, help="Markdown raporun yazılacağı dosya")
     parser.add_argument("--delay", type=float, default=4.5, help="LLM çağrıları arası saniye")
+    parser.add_argument(
+        "--retry",
+        type=int,
+        default=3,
+        help="Kota/yoğunluk hatasında en fazla kaç kez bekleyip tekrar denensin (20, 40, 60 sn)",
+    )
     args = parser.parse_args()
 
     cases = load_cases(args.cases)
     llm = None if args.layer == "lexicon" else get_llm()
-    predicted, details, calls, private_n = run(args.layer, cases, llm, args.delay)
+    predicted, details, calls, private_n = run(
+        args.layer, cases, llm, args.delay, tuple(20.0 * (n + 1) for n in range(args.retry))
+    )
     report = render(
         args.layer,
         llm.model if llm else "",

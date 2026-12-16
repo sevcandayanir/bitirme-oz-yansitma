@@ -69,6 +69,17 @@ export type Trace = {
     kisilerarasi_etki?: string
     guven?: number
   }
+  safety?: {
+    before: string
+    after: string
+    reason: string
+    step: number
+    quiet: number
+    past_risk: boolean
+    answered_question?: boolean
+    safety_text?: string
+    question?: string | null
+  }
   strategy?: {
     strategy: string
     rule_id: string
@@ -81,6 +92,7 @@ export type Trace = {
   }
   listening_mode?: { active: boolean; changed: boolean }
   emotion_guard?: { moved_to_guess: string[]; dropped_negated: string[] }
+  target_guard?: { konu: string; etki_once: string; etki_sonra: string }
   hypotheses?: {
     new?: string[]
     confirmed?: string[]

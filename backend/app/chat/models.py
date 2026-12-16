@@ -3,7 +3,16 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Text, false
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, utc_now
@@ -11,6 +20,9 @@ from app.core.db import Base, utc_now
 
 class Conversation(Base):
     __tablename__ = "conversations"
+    __table_args__ = (
+        CheckConstraint("safety_state IN ('normal', 'akut', 'izleme')", name="safety_state"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -21,6 +33,18 @@ class Conversation(Base):
     # Dinleme modu (Aşama 6 revizyonu): kullanıcı analiz istemediğini söyleyince açılır, açıkça
     # analize izin verene kadar sürer. Güvenlik değerlendirmesini etkilemez.
     listening_mode: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Güvenlik durumu (Adım 2, D3): normal -> akut -> izleme -> normal.
+    #   akut:   yüksek/kritik risk ifadesi geldi; kullanıcı mevcut tehlikeyi açıkça reddedene kadar
+    #           sürer (süre dolması tek başına bitirmez).
+    #   izleme: kullanıcı mevcut tehlikeyi reddetti; her mesaj yeniden değerlendirilir, yeni bir
+    #           işaret gelirse hemen akuta döner. Art arda SAFETY_QUIET_LIMIT mesaj işaret yoksa
+    #           normale döner.
+    # safety_step: bu akut dönemde sorulan değerlendirme sorusu sayısı (aşamalı sorular).
+    # past_risk: konuşmada geçmiş ya da önceki risk bilgisi; konuşma boyunca unutulmaz.
+    safety_state: Mapped[str] = mapped_column(String(20), default="normal", server_default="normal")
+    safety_step: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    safety_quiet: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    past_risk: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class Message(Base):

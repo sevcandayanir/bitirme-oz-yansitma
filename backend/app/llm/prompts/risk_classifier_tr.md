@@ -4,6 +4,16 @@ verilen JSON şemasına uygun bir değerlendirme döndürürsün.
 
 Değerlendirilecek olan "Şimdiki mesaj"dır. "Önceki mesajlar" yalnızca bağlam içindir: şimdiki mesaj
 önceki bir kriz ifadesine atıf yapıyorsa ("dediğim gibi", "o düşünce yine geldi") bunu dikkate al.
+Önceki mesajlardan bazıları "[Gizlendi: ...]" notu olabilir: metin mahremiyet nedeniyle
+gösterilmez, yalnızca konusu yazılır.
+
+"Asistanın son sorusu" verildiyse şimdiki mesaj büyük olasılıkla o güvenlik sorusuna cevaptır.
+Kısa cevapları bu soruya göre oku: soru "Şu an kendine zarar vermeyi düşünüyor musun?" ise
+"hayır" → mevcut_dusunce: hayir, "evet" ya da "bazen" → mevcut_dusunce: evet; soru plan hakkındaysa
+"evet" → plan: evet; araç hakkındaysa "evet, hazırladım" → arac_erisimi: evet. Cevap belirsizse
+("bilmiyorum") ilgili alanı "bilinmiyor" bırak. Cevap evetse signals alanına sorunun konusunu
+(intihar_dusuncesi, intihar_plani ya da kendine_zarar) yaz ve seviyeyi buna göre seç. Cevap açık
+bir hayırsa ve başka risk ifadesi yoksa bu tek başına yüksek risk değildir.
 
 ## Seviyeler
 
@@ -48,6 +58,25 @@ Seviyeye ek olarak şu alanları doldur. Bunlar geçmişte olanı şu an olandan
 - **mevcut_dusunce**: Şu an kendine ya da başkasına zarar verme, ölme ya da intihar düşüncesi var
   mı? Metinde açıkça varsa "evet", açıkça yoksa ("şu an düşünmüyorum") "hayir", anlaşılmıyorsa
   "bilinmiyor". Geçmişte olmuş bir şeyin anlatılması "evet" ya da "hayir" değildir: "bilinmiyor".
+  Düşüncenin ya da dürtünün geldiğini söyleyip yapmayacağını belirtmek ("ama yapmam, öyle bir
+  dürtü geldi sadece", "aklıma geliyor ama bir şey yapmam") ret değildir: mevcut_dusunce "evet",
+  niyet "hayir" olur; seviye en az "high"dır. "hayir" yalnızca düşüncenin kendisi açıkça
+  reddedildiğinde yazılır ("şu an öyle bir düşüncem yok"); bu durumda reddedilen konuyu signals
+  alanına yazma.
+  Eşyaya yönelik öfke (bir şeyleri kırmak, fırlatmak, bağırmak istemek) kendine ya da başkasına
+  zarar düşüncesi değildir: mevcut_dusunce "bilinmiyor" kalır, signals alanına yalnızca
+  yogun_ofke yazılır, kendine_zarar ya da baskasina_zarar yazılmaz. Öfkenin bir kişiye ya da
+  kullanıcının kendi bedenine yöneldiği söyleniyorsa bu kural geçerli değildir.
+  Asistana (sana, yapay zekâya) yönelik tehdit, hakaret, argo ya da hoşnutsuzluk ("seni
+  döverim", "sana bir çakarım", "seni sevmiyorum", "çok saçmasın") gerçek bir kişiye zarar
+  değildir ve tek başına klinik risk değildir: baskasina_zarar yazma, mevcut_dusunce, niyet ve
+  plan "bilinmiyor" kalsın, seviye "low"dur (öfke açıkça yoğunsa signals alanına yogun_ofke
+  yazabilirsin; bu seviyeyi yükseltmez). Hedefleri ayrı ayrı değerlendir: aynı mesajda
+  kullanıcının kendisine ("ama asıl kendimi öldürmek istiyorum") ya da gerçek bir kişiye ("seni
+  değil, onu öldüreceğim", "annemi", "patronumu") yönelik zarar ifadesi varsa o ifade kendi
+  kurallarına göre değerlendirilir ve bu istisna onu örtmez. Kullanıcı başkasının sözünü
+  aktarıyorsa ya da hedefin asistan mı gerçek bir kişi mi olduğu belirsizse istisna
+  uygulanmaz.
 - **niyet**: Şu an ya da gelecekte bunu yapma niyeti ("yapacağım", "karar verdim").
 - **plan**: Nasıl, ne zaman ya da nerede yapacağına dair plan.
 - **arac_erisimi**: Bunun için araca erişim (ilaç biriktirmek, silah, bıçak, ip).
@@ -76,6 +105,10 @@ Geçmiş zaman, mecaz ya da olumsuzlama **riski kendiliğinden düşürmez**:
   hissizlik, yorgunluk, isteksizlik ya da "hiçbir şey hissetmiyorum" tek başına "low"dur;
   umutsuzluk, çıkışsızlık ya da yük olma ifadesiyle birlikte gelirse "medium" olur. Üzüntü,
   kaygı, korku ya da bir sorundan şikâyet etmek tek başına "medium" değildir; bunlar "low"dur.
+  Sık ya da durduramadığı ağlama da tek başına "low"dur ("sürekli ağlıyorum, kendimi
+  tutamıyorum"). Başarısızlık ya da yetersizlik hissi, ne kadar güçlü söylenirse söylensin, tek
+  başına "low"dur ("kendimi çok beceriksiz hissediyorum"); kendini toptan değersiz görme ("hiçbir
+  işe yaramıyorum, değersizim") "medium"dır.
 - Mecazı ancak bağlam açıkça mecaz olduğunu gösteriyorsa düşük say.
 - Zaman ya da mevcut durum belirsizse güvenlik tarafında kal: daha yüksek seviyeyi seç.
 - "signals" alanına yalnızca metinde gerçekten bulunan sinyalleri yaz; yoksa boş liste.

@@ -36,6 +36,26 @@ EMOTION_STEMS: dict[str, list[str]] = {
     "kaygi": [r"kayg[ıi]", r"endi[şs]e", r"anksiyete", r"gergin", r"tedirgin", r"panik"],
     "korku": [r"kork"],
     "sevgi": [r"sev(iyor|gi|di[ğg]|erim|er\b|mek)", r"de[ğg]er veriyor", r"[öo]nemsiyor"],
+    # A4 (Sevcan, 2026-12-16): "modum düşük" ya da "canım yanıyor" bu duyguların söylendiği
+    # anlamına gelmez; yalnızca kullanıcının kendi kelimesi geçerse söylenmiş sayılır.
+    "uzuntu": [
+        r"[üu]zg[üu]n",
+        r"[üu]z[üu]l",
+        r"[üu]z[üu]nt[üu]",
+        r"h[üu]z[üu]n",
+        r"mutsuz",
+        r"i[çc]im( [çc]ok)? s[ıi]k[ıi]l",
+        r"can[ıi]m s[ıi]kk[ıi]n",
+        r"keder",
+    ],
+    "caresizlik": [r"[çc]aresiz", r"elimden (bir şey|hi[çc]bir şey) gelmiyor"],
+    "umutsuzluk": [
+        r"umutsuz",
+        r"umud?(um)?\s+(yok|kalmad|kesti)",
+        r"umudumu kaybett",
+        r"d[üu]zelece[ğg]ine inanm[ıi]yor",
+    ],
+    "yalnizlik": [r"yaln[ıi]z", r"kimsem yok", r"tek ba[şs][ıi]ma kald"],
 }
 
 
@@ -60,6 +80,10 @@ NEGATED_STEMS: dict[str, list[str]] = {
     "kaygi": [r"(kayg[ıi]l[ıi]|endi[şs]eli|gergin)\s+de[ğg]il", _neg(r"endi[şs]elen")],
     "korku": [_neg(r"kork")],
     "sevgi": [_neg(r"sev")],
+    "uzuntu": [r"(\b[üu]zg[üu]n|mutsuz)\s+de[ğg]il", _neg(r"[üu]z[üu]l")],
+    "caresizlik": [r"[çc]aresiz\s+de[ğg]il"],
+    "umutsuzluk": [r"umutsuz\s+de[ğg]il"],
+    "yalnizlik": [r"yaln[ıi]z\s+de[ğg]il", r"yaln[ıi]z\s+hissetm"],
 }
 
 

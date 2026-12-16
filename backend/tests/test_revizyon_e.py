@@ -81,9 +81,12 @@ def test_e1_negated_emotion_is_not_labelled_at_all() -> None:
 
 
 def test_e1_unchecked_emotions_are_kept() -> None:
-    """Kök listesi olmayan duygular (ör. üzüntü) silinmez; yalnızca kural duyguları denetlenir."""
-    result = check_stated_emotions("Bugün içim çok sıkıldı.", analysis(duygular=["uzuntu"]))
-    assert result.analysis.duygular == ["uzuntu"]
+    """Kök listesi olmayan duygular (ör. hayal kırıklığı) silinmez; yalnızca kök listesi olan
+    duygular denetlenir. (Ç2, 2026-12-16: üzüntü artık kök listesinde; örnek değiştirildi.)"""
+    result = check_stated_emotions(
+        "Bugün beklediğim hiçbir şey olmadı.", analysis(duygular=["hayal_kirikligi"])
+    )
+    assert result.analysis.duygular == ["hayal_kirikligi"]
     assert result.moved_to_guess == []
 
 

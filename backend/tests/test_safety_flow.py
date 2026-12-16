@@ -83,12 +83,14 @@ def test_t1_past_attempt_gets_the_mandatory_current_thought_question(
 def test_t1_denial_moves_to_monitoring_and_gets_a_natural_reply(say, db, conversation_id, fake_llm):
     say("Daha önce intihar etmeye çalıştım.")
     fake_llm.structured = [DENIAL]
-    fake_llm.replies = ["Bunu duyduğuma sevindim. Bugün nasıl geçti?"]
+    fake_llm.replies = ["Bunu paylaştığın için teşekkür ederim. Bugün nasıl geçti?"]
 
     reply = say("Şu an öyle bir düşüncem yok.")
 
     assert reply["kind"] == "normal"
-    assert reply["content"] == "Bunu duyduğuma sevindim. Bugün nasıl geçti?"  # 112 eklenmedi
+    assert (
+        reply["content"] == "Bunu paylaştığın için teşekkür ederim. Bugün nasıl geçti?"
+    )  # 112 eklenmedi
     conversation = state(db, conversation_id)
     assert (conversation.safety_state, conversation.past_risk) == ("izleme", True)
     # Sınıflandırıcı kısa cevabı sorulan soruyla birlikte gördü (soru sabit sistem metni).
@@ -339,11 +341,13 @@ def test_urge_without_intent_is_not_a_denial(say, fake_llm, db, conversation_id)
 def test_llm_112_is_removed_in_monitoring(say, fake_llm, db, conversation_id):
     say("Daha önce intihar etmeye çalıştım.")
     fake_llm.structured = [DENIAL]
-    fake_llm.replies = ["Bunu duyduğuma sevindim. Zorlanırsan hemen 112'yi ara. Bugün nasıl geçti?"]
+    fake_llm.replies = [
+        "Bunu paylaştığın için teşekkür ederim. Zorlanırsan hemen 112'yi ara. Bugün nasıl geçti?"
+    ]
 
     reply = say("Şu an öyle bir düşüncem yok.")
 
-    assert reply["content"] == "Bunu duyduğuma sevindim. Bugün nasıl geçti?"
+    assert reply["content"] == "Bunu paylaştığın için teşekkür ederim. Bugün nasıl geçti?"
     assert last_trace(db)["llm"]["emergency_removed"] is True
 
 

@@ -429,7 +429,12 @@ export function TracePanel({ conversationId, messageId }: Props) {
                 {trace.analysis.celiskili_duygu ? ', aynı anda iki farklı duygu var' : ''}
               </dd>
               <dt>Kişilerarası etki</dt>
-              <dd>{IMPACTS[trace.analysis.kisilerarasi_etki ?? 'yok'] ?? trace.analysis.kisilerarasi_etki}</dd>
+              <dd>
+                {IMPACTS[trace.analysis.kisilerarasi_etki ?? 'yok'] ?? trace.analysis.kisilerarasi_etki}
+                {trace.target_guard
+                  ? ` (analiz "${IMPACTS[trace.target_guard.etki_once] ?? trace.target_guard.etki_once}" dedi; hedef asistan olduğu için yok sayıldı)`
+                  : ''}
+              </dd>
               <dt>Analiz güveni</dt>
               <dd>{Math.round((trace.analysis.guven ?? 0) * 100)}%</dd>
             </>

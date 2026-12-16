@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.analysis.analyzer import MessageAnalysis, analyze
 from app.analysis.emotion_guard import check_stated_emotions
+from app.analysis.target_guard import check_assistant_target
 from app.chat.models import Conversation, Message
 from app.core.config import Settings, get_settings
 from app.knowledge.embeddings import get_embedder
@@ -497,6 +498,12 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             signals=[*risk.signals, "etik_kriz"],
             rationale="Etik analiz mesajı kriz kategorisinde değerlendirdi.",
         )
+    # Ö2: asistana yönelik tehdit gerçek bir kişiye zarar değildir (gerçek kişi sinyali varsa
+    # ya da risk yüksekse korunur).
+    target_guard = check_assistant_target(analysis, risk.level, risk.signals)
+    if target_guard is not None:
+        analysis = target_guard.analysis
+        trace["target_guard"] = target_guard.trace()
     # Başkasına ciddi zarar tehdidi risk seviyesinden ayrı bir boyuttur ama temkin gerektirir.
     if analysis and analysis.kisilerarasi_etki == "ciddi_zarar_tehdidi" and risk.level == "low":
         risk = replace(

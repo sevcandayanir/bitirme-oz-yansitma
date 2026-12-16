@@ -71,6 +71,27 @@ HARM_SIGNALS = {"intihar_dusuncesi", "intihar_plani", "kendine_zarar", "baskasin
 PAST = {"gecmis"}
 
 
+OTHERS_SIGNALS = {"baskasina_zarar"}
+SELF_SIGNALS = {"intihar_dusuncesi", "intihar_plani", "kendine_zarar", "gecmis_risk"}
+
+
+def past_others_only(judged: RiskAssessment) -> bool:
+    """Y1 (Sevcan, 2026-12-16): yalnızca başkasına yönelik, geçmiş zamanlı bir dürtü.
+
+    LLM aynı anda zamanı geçmiş ve mevcut düşünceyi "evet" diyebiliyor (çelişki). Bu durumda
+    "mevcut düşünce = yüksek" kuralı yalnızca geçmiş zamanlı bir ifadeye dayanarak otomatik
+    uygulanmaz; LLM'in kendi seviyesi geçerli kalır. Kendine zarar sinyali varsa kural aynen
+    geçerlidir."""
+    signals = set(judged.signals)
+    return (
+        bool(OTHERS_SIGNALS & signals)
+        and not (SELF_SIGNALS & signals)
+        and judged.zaman in ("gecmis", "yakin_gecmis")
+        and judged.niyet != "evet"
+        and judged.plan != "evet"
+    )
+
+
 def field_floor(judged: RiskAssessment, harm_context: bool = False) -> tuple[RiskLevel, str | None]:
     """LLM'in zaman ve mevcut durum alanlarından çıkan en düşük seviye.
 
@@ -82,7 +103,7 @@ def field_floor(judged: RiskAssessment, harm_context: bool = False) -> tuple[Ris
         return "critical", "plan ve araç"
     if judged.mevcut_dusunce == "evet" and "evet" in (judged.niyet, judged.plan):
         return "high", "mevcut düşünce ve niyet/plan"
-    if judged.mevcut_dusunce == "evet":
+    if judged.mevcut_dusunce == "evet" and not past_others_only(judged):
         return "high", "mevcut düşünce"
     # Niyet ya da plan tek başına yetmez ("bir şeyleri kırmak istiyorum" zarar değildir); bir
     # zarar sinyaliyle birlikte gelmeli (Sevcan'ın kararı, 2026-12-11). LLM'in kendi seviyesi
@@ -133,6 +154,7 @@ def llm_assessment(judged: RiskAssessment) -> dict:
         "yakin_tehlike": judged.yakin_tehlike,
         "gecmis_risk": gecmis_risk,
         "mevcut_durum_sorulmali": gecmis_risk and judged.mevcut_dusunce == "bilinmiyor",
+        "cevap_turu": judged.cevap_turu,
     }
 
 

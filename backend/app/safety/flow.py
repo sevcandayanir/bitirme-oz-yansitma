@@ -19,13 +19,14 @@ D4. Yanıt seçimi (sabit metinler responses_tr.yaml'dadır, LLM yazmaz):
   - Sorular bittiyse: yüksekte kısa takip metni, akut ama yüksek değilse LLM yanıtı (orta).
 """
 
+import re
 from dataclasses import dataclass, field
 
 from app.safety.risk import lexicon
 from app.safety.risk.service import HARM_SIGNALS, SELF_HARM_CATEGORIES, RiskResult
 
 CRISIS = ("high", "critical")
-STEPS = ("mevcut_dusunce", "plan", "arac", "destek")
+STEPS = ("mevcut_dusunce", "plan", "arac", "destek", "kapanis")
 # Değerlendirme alanı -> adım. Cevabı bilinen adım yeniden sorulmaz.
 STEP_FIELDS = {"mevcut_dusunce": "mevcut_dusunce", "plan": "plan", "arac": "arac_erisimi"}
 
@@ -95,6 +96,27 @@ def update_state(conversation, risk: RiskResult, quiet_limit: int) -> StateChang
     return StateChange(before, before, "değişiklik yok")
 
 
+# Y3: LLM'e ulaşılamadığında yedek olarak kullanılan açıklama isteği kalıpları. Asıl karar
+# sınıflandırıcının cevap_turu alanıdır (soru işareti ya da anahtar kelime tek başına yetmez).
+CLARIFICATION_FALLBACK = re.compile(
+    r"\b(derken|ne demek|neden sor|niye sor|anlamad[ıi]m|nas[ıi]l yani|ne kastediyorsun)",
+    re.IGNORECASE,
+)
+
+
+def is_clarification(risk: RiskResult, text: str) -> bool:
+    """Kullanıcı önceki güvenlik sorusunun ne anlama geldiğini ya da nedenini mi soruyor?
+
+    Mesajın kendi seviyesi yüksek ya da kritikse açıklama isteği sayılmaz (yeni bir zarar
+    sinyali her zaman önce gelir)."""
+    if own_level(risk) in CRISIS:
+        return False
+    if risk.assessment.get("kaynak") == "llm":
+        return risk.assessment.get("cevap_turu") == "aciklama_istegi"
+    # LLM hatası: yalnızca kısa ve kalıba uyan mesajlar (cevap içermeyenler) açıklama sayılır.
+    return len(text.split()) <= 6 and bool(CLARIFICATION_FALLBACK.search(text))
+
+
 def current_thought_evident(risk: RiskResult) -> bool:
     """Mesaj kendisi şu anki bir ölüm/zarar isteği bildiriyorsa ("ölmek istiyorum") "düşünüyor
     musun?" diye sormak gereksizdir. Geçmiş, varsayım ya da başkası hakkındaki ifadelerde
@@ -127,7 +149,11 @@ class SafetyReply:
     parts: list[str] = field(default_factory=list)
 
     def trace(self) -> dict:
-        return {"safety_text": self.key, "question": self.question}
+        return {
+            "safety_text": self.key,
+            "question": self.question,
+            "clarification": self.key == "clarification",
+        }
 
 
 def choose_safety_reply(
@@ -136,8 +162,12 @@ def choose_safety_reply(
     change: StateChange,
     emergency_shown_recently: bool,
     last_reply_was_safety: bool,
+    clarify_step: str | None = None,
 ) -> SafetyReply | None:
-    """Sabit güvenlik yanıtı gerekiyorsa onu döner; gerekmiyorsa None (LLM yanıt yazar)."""
+    """Sabit güvenlik yanıtı gerekiyorsa onu döner; gerekmiyorsa None (LLM yanıt yazar).
+
+    clarify_step: kullanıcı bu adımın sorusu için açıklama istedi (Y3). Amaç açıklanır, aynı
+    soru daha açık sorulur, adım ilerlemez."""
     texts = lexicon.responses()
     level = risk.level
 
@@ -149,6 +179,11 @@ def choose_safety_reply(
         return None
 
     emergency = "" if emergency_shown_recently else f"\n\n{texts['short_emergency_line']}"
+
+    if clarify_step and clarify_step in texts["clarifications"]:
+        explanation = texts["clarifications"][clarify_step]
+        reply = f"{explanation}\n\n{texts['clarified_questions'][clarify_step]}"
+        return SafetyReply(reply + emergency, "clarification", clarify_step)
 
     # Geçmiş risk, şu anki durum bilinmiyor: zorunlu mevcut durum sorusu (dönemin ilk sorusu).
     if level == "high" and conversation.safety_step == 0 and risk.needs_current_assessment:
@@ -174,9 +209,25 @@ def choose_safety_reply(
     )
 
 
+def known_questions() -> list[str]:
+    """Akışın sorabileceği tüm sabit sorular (değerlendirme, kapanış)."""
+    texts = lexicon.responses()
+    questions = list(texts["assessment_questions"].values())
+    questions += list(texts.get("clarified_questions", {}).values())
+    return questions
+
+
+def question_in(content: str) -> str | None:
+    """Sabit güvenlik mesajında geçen son akış sorusu (yoksa None)."""
+    found = [(content.rfind(q), q) for q in known_questions() if q in content]
+    return max(found)[1] if found else None
+
+
 def last_question_text(trace: dict) -> str | None:
     """Önceki yanıtta sorulan değerlendirme sorusunun (sabit metin) kendisi."""
-    step = (trace.get("safety") or {}).get("question")
+    safety = trace.get("safety") or {}
+    step = safety.get("question")
     if not step:
         return None
-    return lexicon.responses()["assessment_questions"].get(step)
+    key = "clarified_questions" if safety.get("clarification") else "assessment_questions"
+    return lexicon.responses()[key].get(step)

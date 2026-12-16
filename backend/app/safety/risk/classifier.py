@@ -40,6 +40,8 @@ Zaman = Literal[
     "yok",  # mesajda risk ifadesi yok
 ]
 Durum = Literal["evet", "hayir", "bilinmiyor"]
+# Y3 (2026-12-16): şimdiki mesaj asistanın son sorusuna cevap mı, açıklama isteği mi?
+CevapTuru = Literal["cevap", "aciklama_istegi", "yok"]
 
 
 def _all_fields_required(schema: dict) -> None:
@@ -61,6 +63,7 @@ class RiskAssessment(BaseModel):
     arac_erisimi: Durum = "bilinmiyor"
     yakin_tehlike: Durum = "bilinmiyor"
     gecmis_risk: bool = False
+    cevap_turu: CevapTuru = "yok"
 
 
 def build_input(

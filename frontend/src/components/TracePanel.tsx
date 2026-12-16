@@ -79,6 +79,7 @@ const QUESTIONS: Record<string, string> = {
   plan: 'plan',
   arac: 'araç',
   destek: 'yanındaki destek',
+  kapanis: 'kapanış (şu anki durum)',
 }
 
 function describeSafety(s: NonNullable<Trace['safety']>): string {
@@ -275,6 +276,7 @@ function describeReply(llm: NonNullable<Trace['llm']>): string {
       'safety_message+question': 'Sabit güvenlik metni ve ilk değerlendirme sorusu',
       past_risk_question: 'Geçmiş risk için zorunlu mevcut durum sorusu (sabit metin)',
       assessment_question: 'Sıradaki değerlendirme sorusu (sabit metin)',
+      clarification: 'Kullanıcı soruyu sordu: amacı açıklandı, aynı soru daha açık tekrarlandı (sabit metin, adım ilerlemedi)',
     }
     return `${texts[llm.safety_text ?? ''] ?? 'Sabit güvenlik metni'}; LLM yanıt yazmadı`
   }

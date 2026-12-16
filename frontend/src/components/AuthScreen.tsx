@@ -35,17 +35,16 @@ export function AuthScreen({ onAuthenticated }: Props) {
   return (
     <main className="page auth">
       <Brand size={44} />
-      <h1>Kendinle baş başa, düşünerek.</h1>
+      <h1 lang="en">Let's make sense of it.</h1>
       <p className="lead">
-        Düşüncelerini ve duygularını keşfetmene yardımcı olan bir yapay zekâ asistanı. Gerçek adını
-        vermen gerekmez; bir takma ad yeterli.
+        Düşüncelerini ve duygularını doğru sorularla keşfetmene yardımcı olan bir yapay zekâ
+        asistanı.
       </p>
 
-      <ul className="pillars">
-        <li>Düşündüren sorular</li>
-        <li>Tanı koymaz, yargılamaz</li>
-        <li>Takma adla kullanılır</li>
-      </ul>
+      <h2 className="subhead">Sen anlat, birlikte anlamlandıralım.</h2>
+      <p className="lead">
+        Gerçek adını paylaşmana gerek yok. Kendine bir takma ad seçmen yeterli.
+      </p>
 
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={mode === 'register'} onClick={() => setMode('register')}>

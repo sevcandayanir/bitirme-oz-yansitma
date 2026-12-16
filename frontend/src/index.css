@@ -187,29 +187,12 @@ input[type='radio'] {
   margin-top: 0;
 }
 
-.pillars {
-  list-style: none;
-  padding: 0;
-  margin: 1rem 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.pillars li {
-  font-size: 0.85rem;
-  padding: 0.3rem 0.8rem;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 70%);
-  border: 1px solid var(--line);
+.subhead {
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--rose-700);
-}
-
-.pillars li::before {
-  content: '✓';
-  margin-right: 0.4rem;
-  color: var(--rose-500);
-  font-weight: 700;
+  margin: 1.4rem 0 0.25rem;
 }
 
 .tabs {

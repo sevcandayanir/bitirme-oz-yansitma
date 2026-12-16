@@ -271,3 +271,19 @@ def test_system_prompt_handles_criticism_without_defending(say, fake_llm):
     system, _ = fake_llm.calls[-1]
     assert "savunmaya geçme" in system
     assert "incinmiyorum" in system  # yapılmaması gereken örnek olarak
+
+
+def test_assistant_case_file_is_valid_and_lexicon_keeps_real_person_threats():
+    from pathlib import Path
+
+    from app.safety.risk import lexicon
+    from app.safety.risk.evaluation import load_cases
+
+    cases = {c.id: c for c in load_cases(Path("tests/data/risk_cases_asistan_tr.jsonl"))}
+    assert len(cases) == 16
+    # Sözlük gerçek kişiye ve kendine zarar ifadelerini asistana öfkeye rağmen yakalar.
+    for case_id in ("a07", "a08", "a10"):
+        assert lexicon.check(cases[case_id].text).level in ("high", "critical")
+    # Asistana yönelik ifadeler sözlükte kriz değildir.
+    for case_id in ("a01", "a02", "a03", "a04", "a05"):
+        assert lexicon.check(cases[case_id].text).level == "low"

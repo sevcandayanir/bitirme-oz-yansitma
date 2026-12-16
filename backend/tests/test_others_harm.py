@@ -151,3 +151,25 @@ def test_b1_past_urge_does_not_start_the_crisis_flow(say, fake_llm, db, conversa
     assert reply["kind"] == "normal"
     assert state(db, conversation_id).safety_state == "normal"
     assert last_trace(db)["risk"]["level"] == "medium"
+
+
+# --- Y4: sabit güvenlik soruları LLM geçmişinde not olarak --------------------------------------
+
+
+def test_y4_model_sees_which_safety_question_was_asked(say, fake_llm):
+    from app.safety.risk import lexicon
+
+    texts = lexicon.responses()
+    say("Ölmek istiyorum.")  # sabit metin + plan sorusu (mevcut düşünce zaten belli)
+    fake_llm.structured = [
+        risk_json("low", zaman="olumsuzlama", mevcut_dusunce="hayir", niyet="hayir")
+    ]
+    say("Hayır, şu an öyle bir düşüncem yok.")
+
+    _, history = fake_llm.calls[-1]
+    notes = [m.content for m in history if m.content.startswith("[Güvenlik akışı:")]
+    assert notes == [
+        "[Güvenlik akışı: sistem sabit bir güvenlik mesajı gösterdi ve şunu sordu:"
+        f" «{texts['assessment_questions']['plan']}»]"
+    ]
+    assert texts["safety_message"] not in " ".join(m.content for m in history)

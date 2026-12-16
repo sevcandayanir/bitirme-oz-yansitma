@@ -174,6 +174,20 @@ def choose_safety_reply(
     )
 
 
+def known_questions() -> list[str]:
+    """Akışın sorabileceği tüm sabit sorular (değerlendirme, kapanış)."""
+    texts = lexicon.responses()
+    questions = list(texts["assessment_questions"].values())
+    questions += list(texts.get("clarified_questions", {}).values())
+    return questions
+
+
+def question_in(content: str) -> str | None:
+    """Sabit güvenlik mesajında geçen son akış sorusu (yoksa None)."""
+    found = [(content.rfind(q), q) for q in known_questions() if q in content]
+    return max(found)[1] if found else None
+
+
 def last_question_text(trace: dict) -> str | None:
     """Önceki yanıtta sorulan değerlendirme sorusunun (sabit metin) kendisi."""
     step = (trace.get("safety") or {}).get("question")

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Brand } from './Logo'
 import { AGE_RANGES, EMPTY_PROFILE, getProfile, saveProfile, type Profile } from '../api/profile'
 
 type Props = {
@@ -55,6 +56,7 @@ export function ProfileScreen({ mode, onDone }: Props) {
 
   return (
     <main className="page">
+      <Brand />
       <h1>{mode === 'onboarding' ? 'Biraz tanışalım mı?' : 'Profilim'}</h1>
       <p className="lead">
         Hepsi isteğe bağlı. Paylaştıkların yalnızca yanıtları sana daha uygun hâle getirmek için
@@ -121,7 +123,7 @@ export function ProfileScreen({ mode, onDone }: Props) {
         {text('important_events', 'Son dönemde önemli bir olay', 'Paylaşmak istersen.', true)}
         {error && <p className="error">{error}</p>}
         <div className="actions">
-          <button type="submit" disabled={busy}>
+          <button type="submit" className="primary" disabled={busy}>
             Kaydet
           </button>
           {mode === 'onboarding' ? (

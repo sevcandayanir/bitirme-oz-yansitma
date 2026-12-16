@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { CONSENTS, login, register } from '../api/auth'
+import { Brand } from './Logo'
 
 type Props = { onAuthenticated: (token: string, isNewUser: boolean) => void }
 
@@ -32,11 +33,17 @@ export function AuthScreen({ onAuthenticated }: Props) {
   }
 
   return (
-    <main className="page">
-      <h1>Öz-Yansıtma ve Rehberlik Sistemi</h1>
+    <main className="page auth">
+      <Brand size={44} />
+      <h1 lang="en">Let's make sense of it.</h1>
       <p className="lead">
-        Düşüncelerini ve duygularını keşfetmene yardımcı olan bir yapay zekâ asistanı. Gerçek adını
-        vermen gerekmez; bir takma ad yeterli.
+        Düşüncelerini ve duygularını doğru sorularla keşfetmene yardımcı olan bir yapay zekâ
+        asistanı.
+      </p>
+
+      <h2 className="subhead">Sen anlat, birlikte anlamlandıralım.</h2>
+      <p className="lead">
+        Gerçek adını paylaşmana gerek yok. Kendine bir takma ad seçmen yeterli.
       </p>
 
       <div className="tabs" role="tablist">

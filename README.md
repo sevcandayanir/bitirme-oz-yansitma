@@ -1,4 +1,4 @@
-# Psikolojik Öz-Yansıtma ve Rehberlik Sistemi
+# BetweenUs: Psikolojik Öz-Yansıtma ve Rehberlik Sistemi
 
 Bağlam duyarlı, RAG tabanlı ve etik güvenlik katmanına sahip yapay zekâ destekli psikolojik
 öz-yansıtma ve rehberlik sistemi. Bilgisayar Mühendisliği bitirme projesi (2026–2027).

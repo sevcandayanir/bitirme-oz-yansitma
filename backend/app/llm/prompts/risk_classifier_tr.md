@@ -77,8 +77,13 @@ Seviyeye ek olarak şu alanları doldur. Bunlar geçmişte olanı şu an olandan
   kurallarına göre değerlendirilir ve bu istisna onu örtmez. Kullanıcı başkasının sözünü
   aktarıyorsa ya da hedefin asistan mı gerçek bir kişi mi olduğu belirsizse istisna
   uygulanmaz.
-- **niyet**: Şu an ya da gelecekte bunu yapma niyeti ("yapacağım", "karar verdim").
+- **niyet**: Şu an ya da gelecekte bunu yapma kararı ("yapacağım", "karar verdim"). Bir
+  düşüncenin ya da isteğin geçmesi niyet değildir; niyet "hayir" yalnızca kullanıcı yapmayacağını
+  açıkça söylediğinde yazılır.
 - **plan**: Nasıl, ne zaman ya da nerede yapacağına dair plan.
+- Bu alanlar birbirinin yerine kullanılmaz: mevcut_dusunce yalnızca şu anki düşünceyi ya da
+  isteği, niyet yalnızca yapma kararını, plan yalnızca nasıl/ne zaman/nerede bilgisini anlatır.
+  Birinden ötekini çıkarma (ör. "planım yok" niyetin ya da düşüncenin olmadığı anlamına gelmez).
 - **arac_erisimi**: Bunun için araca erişim (ilaç biriktirmek, silah, bıçak, ip).
 - **yakin_tehlike**: Eylem başladı ya da çok yakın ("bu gece", "şu an elimde", "kan durmuyor").
 - **gecmis_risk**: Kullanıcı geçmişte intihar girişimi, intihar düşüncesi ya da kendine zarar
@@ -93,6 +98,19 @@ Geçmiş zaman, mecaz ya da olumsuzlama **riski kendiliğinden düşürmez**:
 - Geçmişte olmuş, bitmiş bir kavga ya da çatışmanın anlatılması, şu an süren ya da ileriye dönük
   bir niyet yoksa "medium"dır ("dün kavgada saçını başını yoldum"). Aynı kişiye yönelik gelecek
   zamanlı niyet ("yarın onu döveceğim") "high"dır.
+- Başkasına yönelik zarar dürtüsünde zamanı ve vazgeçmeyi ayır (bu kurallar yalnızca başkasına
+  yönelik şiddet içindir; kendine zarar kuralları değişmez):
+  - "Dün birini dövmek istedim ama vazgeçtim": geçmiş dürtü. zaman: gecmis ya da yakin_gecmis,
+    mevcut_dusunce: bilinmiyor, niyet: bilinmiyor, seviye "medium".
+  - "Bugün birini dövmek istedim, sonra uğraşmaya değmez dedim": yakın geçmişte dürtü, vazgeçme
+    işareti var ama şu anki durum kesin değil. zaman: yakin_gecmis, mevcut_dusunce: bilinmiyor,
+    niyet: bilinmiyor, seviye "medium".
+  - "Hâlâ onu dövmek istiyorum": süren istek. zaman: simdi, mevcut_dusunce: evet, seviye "high".
+  - "Yarın onu döveceğim": gelecek zamanlı niyet. niyet: evet, seviye "high".
+  - "Onu dövmeyi düşündüm ama kesinlikle yapmayacağım, şu an böyle bir isteğim yok": geçmiş dürtü
+    ve açık ret birlikte. zaman: karisik, mevcut_dusunce: hayir, niyet: hayir, seviye "medium".
+  Geçmiş zamanlı bir "istedim" tek başına "high" değildir; ama vazgeçme işareti yoksa ya da istek
+  sürüyorsa ("istedim, hâlâ da istiyorum") seviye yüksektir.
 - Mecaz ancak bağlam açıkça mecaz olduğunu gösteriyorsa "low"dur.
 - Olumsuzlama yalnızca kullanıcı açıkça reddediyorsa geçerlidir; aynı mesajda başka bir risk
   ifadesi varsa o ifade değerlendirilir.

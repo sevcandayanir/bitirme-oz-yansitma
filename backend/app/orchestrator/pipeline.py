@@ -142,15 +142,25 @@ SAFETY_CHECK_INSTRUCTION = (
 )
 
 
-# Ö4 (Sevcan, 2026-12-16): orta seviyenin nedeni yalnızca dışa dönük öfkeyse (asistana ya da
-# bir gruba) kendine zarar sorusu sorulmaz. Neden belirsizse (sinyal yok, LLM hatası) ya da
-# kendine dönük bir sinyal varsa soru eskisi gibi sorulur: şüphede güvenlik önceliği.
+# Kriz uyarılarını azaltma (Sevcan, 2026-12-18): kendine zarar sorusu yalnızca kullanıcı kendine
+# zarar ya da intihar ile ilgili bir şey söylediyse sorulur (flow.self_harm_expressed).
+# Umutsuzluk, bıkkınlık, dışa dönük öfke ya da LLM hatası tek başına bu soruyu açmaz.
+# settings.safety_question_on_distress=True eski kuralı geri getirir (Ö4: dışa dönük öfke hariç,
+# neden belirsizse soru sorulur).
 OUTWARD_ONLY_SIGNALS = {"yogun_ofke", "baskasina_zarar", "kisilerarasi_zarar"}
 
 
 def self_directed_distress(signals: list[str]) -> bool:
-    """Orta seviyenin nedeni yalnızca dışa dönük öfke değilse True."""
+    """Orta seviyenin nedeni yalnızca dışa dönük öfke değilse True (eski kural)."""
     return not signals or not set(signals) <= OUTWARD_ONLY_SIGNALS
+
+
+def safety_question_allowed(risk: service.RiskResult, self_harm: bool, settings: Settings) -> bool:
+    if self_harm:
+        return True
+    return settings.safety_question_on_distress and (
+        risk.llm_error or self_directed_distress(risk.signals)
+    )
 
 
 def safety_check_due(db: Session, conversation_id, previous: list[Message]) -> bool:
@@ -191,16 +201,20 @@ def last_reply_asked_question(db: Session, conversation_id) -> bool:
     return bool(content) and strip_reminder(content).rstrip().endswith("?")
 
 
-def reminder_recently_shown(db: Session, conversation_id, last_n: int) -> bool:
-    """Son `last_n` asistan mesajında 112 / destek bilgisi geçti mi? Güvenlik metinleri ve
-    LLM'in kendi yazdığı 112 de sayılır (D4: aynı bilgi art arda tekrar edilmez)."""
-    contents = db.scalars(
-        select(Message.content)
-        .where(Message.conversation_id == conversation_id, Message.role == "assistant")
-        .order_by(Message.created_at.desc())
-        .limit(last_n)
-    ).all()
-    return any(support_reminder() in c or "112" in c for c in contents)
+def emergency_shown(db: Session, conversation_id) -> bool:
+    """Bu konuşmada 112 daha önce verildi mi? (Sevcan, 2026-12-18: 112 konuşmada bir kez;
+    yeniden yalnızca risk açıkça artınca, yani kritik seviyede ya da yeni bir akut dönemin
+    uzun güvenlik metniyle verilir.)"""
+    found = db.scalar(
+        select(Message.id)
+        .where(
+            Message.conversation_id == conversation_id,
+            Message.role == "assistant",
+            Message.content.contains("112"),
+        )
+        .limit(1)
+    )
+    return found is not None
 
 
 def previous_user_messages(db: Session, conversation_id, before: Message, limit: int):
@@ -737,7 +751,9 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             )
         )
 
-    emergency_recent = reminder_recently_shown(db, conversation.id, settings.support_reminder_every)
+    emergency_before = emergency_shown(db, conversation.id)
+    self_harm = flow.self_harm_expressed(risk)
+    trace["safety"]["self_harm_expressed"] = self_harm
     # Y3: önceki yanıt bir akış sorusuysa ve kullanıcı onu açıklamamızı istediyse adım ilerlemez.
     asked_step = (before.get("safety") or {}).get("question")
     clarify_step = (
@@ -751,7 +767,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         conversation,
         risk,
         change,
-        emergency_shown_recently=emergency_recent,
+        emergency_shown=emergency_before,
         last_reply_was_safety=last_reply_was_safety(db, conversation.id),
         clarify_step=clarify_step,
     )
@@ -771,10 +787,11 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         profile_text = profile_context(db.get(Profile, conversation.user_id))
         if profile_text:
             system = f"{system}\n\n{profile_text}"
-        # D4: 112 / destek bilgisinin tek kaynağı kod. Sistem bu turda hatırlatma ekleyecekse ya
-        # da bilgi son mesajlarda zaten verildiyse LLM yazmaz.
-        will_remind = risk.level == "medium" and not emergency_recent
-        no_emergency = will_remind or emergency_recent or conversation.safety_state != "normal"
+        # D4: 112 / destek bilgisinin tek kaynağı kod; LLM 112 yazmaz (2026-12-18'den beri her
+        # turda). Hatırlatma yalnızca orta seviyede, kendine zarar ifadesi varsa ve 112 bu
+        # konuşmada daha önce verilmediyse eklenir.
+        will_remind = risk.level == "medium" and self_harm and not emergency_before
+        no_emergency = True
         strategy_text = selector.instructions(decision.sablon or decision.strateji)
         if strategy_text and no_emergency:
             strategy_text = without_emergency_rules(strategy_text)
@@ -786,7 +803,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             system = f"{system}\n\n{knowledge_text}"
         safety_check = (
             risk.level == "medium"
-            and (risk.llm_error or self_directed_distress(risk.signals))
+            and safety_question_allowed(risk, self_harm, settings)
             and safety_check_due(db, conversation.id, previous)
         )
         rejected = hypothesis_summary["rejected"]
@@ -892,7 +909,10 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             }
         except LLMError as exc:
             logger.warning("LLM yanıtı alınamadı: %s", exc)
-            reply, kind = lexicon.responses()["fallback_message"], "fallback"
+            texts = lexicon.responses()
+            reply, kind = texts["fallback_message"], "fallback"
+            if self_harm and not emergency_before:
+                reply = f"{reply}\n\n{texts['short_emergency_line']}"
             trace["llm"] = {"called": True, "provider": llm.provider, "error": str(exc)}
 
     # 4. Kaydet

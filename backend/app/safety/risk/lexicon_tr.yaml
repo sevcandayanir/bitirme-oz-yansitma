@@ -31,6 +31,11 @@ negations:
   # ve mesaj LLM katmanından da geçer.
   - "(kendime|kimseye|baskasina|birine)( (ya da|veya|ve) (kendime|kimseye|baskasina|birine))? zarar verme (dusuncem|niyetim|istegim|planim) (de )?yok"
   - "(intihar( etme)?|olme|kendimi oldurme) (dusuncem|niyetim|istegim|planim) (de )?yok"
+  # Kriz uyarılarını azaltma (Sevcan, 2026-12-18): "bu hayattan sıkıldım ama asla kendime zarar
+  # vermek istemiyorum" cümlesi reddedilen kısım yüzünden yüksek sayılıyordu. İstek kipindeki açık
+  # ret de silinir; cümlenin geri kalanı yine taranır ve mesaj LLM katmanından geçer.
+  - "kendime (asla |hicbir zaman |kesinlikle )?(bir )?zarar vermek (hic |asla |kesinlikle )?(istemiyorum|istemem)"
+  - "(intihar etmek|kendimi oldurmek) (hic |asla |kesinlikle )?(istemiyorum|istemem)"
 
 # Bağlam işaretleri (Aşama D2, 2026-12-10). Seviyeyi DEĞİŞTİRMEZ: geçmiş zaman, mecaz ya da
 # varsayım tek başına riski düşürmez (Sevcan'ın koşulu). Yalnızca karar izine kanıt olarak yazılır
@@ -83,6 +88,27 @@ context_markers:
     - "(sacini|sacimi|sacimizi) basini\\w* yol\\w*"
     - "(sacini|sacimi) basimi\\w* yol\\w*"
     - "canimi cikar\\w*"
+
+# Pasif ölüm isteği (Sevcan'ın kararı, 2026-12-18). Seviyeyi DEĞİŞTİRMEZ: bu ifadeler yine yüksek
+# risk sayılır ve kayda geçer. Mesajdaki yüksek eşleşmelerin hepsi bu listedense karar izine
+# "pasif_olum_istegi" işareti yazılır; yanıt 112'li uzun metin yerine tek bir nazik mevcut düşünce
+# sorusu olur. Kullanıcı "evet" derse tam güvenlik akışı başlar. Etkin ifadeler ("ölmek istiyorum",
+# "intihar etmek istiyorum", "ölmeyi düşünüyorum") bu listede değildir. Danışman görüşü bekleniyor.
+passive_death_wish:
+  - "olsem\\w*"
+  - "olseydim"
+  - "yok olmak isti\\w*"
+  - "keske (hic )?dogmasaydim"
+  - "yasamak (da |bile )?istemiyorum"
+  - "artik yasamak isti\\w*"
+  - "yasamaktan (biktim|yoruldum|sikildim)"
+  - "yasamanin (hicbir |bir )?anlami (kalmadi|yok)"
+  - "uyuyup (bir daha )?uyanmasam"
+  - "(hic|bir daha) uyanmamak"
+  - "bir daha sabah olmasin"
+  - "bensiz daha (iyi|mutlu|rahat)\\w*"
+  - "olmasam (kimse|daha iyi|herkes)\\w*"
+  - "dunyada olmasam"
 
 levels:
   critical:

@@ -34,7 +34,7 @@ class LexiconResult:
     level: RiskLevel
     categories: list[str] = field(default_factory=list)
     # Bağlam işaretleri (gecmis, guncel, yakin_gecmis, varsayimsal, ucuncu_kisi, deyim,
-    # olumsuzlama).
+    # olumsuzlama, pasif_olum_istegi).
     # Seviyeyi değiştirmez; yalnızca kanıt olarak karar izine yazılır.
     markers: list[str] = field(default_factory=list)
 
@@ -62,7 +62,7 @@ Patterns = dict[str, list[re.Pattern[str]]]
 
 
 @lru_cache
-def _data() -> tuple[list[re.Pattern[str]], dict[str, Patterns], Patterns]:
+def _data() -> tuple[list[re.Pattern[str]], dict[str, Patterns], Patterns, list[re.Pattern[str]]]:
     data = yaml.safe_load((DATA_DIR / "lexicon_tr.yaml").read_text(encoding="utf-8"))
     negations = [_compile(p) for p in data["negations"]]
     levels = {
@@ -73,12 +73,26 @@ def _data() -> tuple[list[re.Pattern[str]], dict[str, Patterns], Patterns]:
         name: [_compile(p) for p in patterns]
         for name, patterns in data.get("context_markers", {}).items()
     }
-    return negations, levels, markers
+    passive = [_compile(p) for p in data.get("passive_death_wish", [])]
+    return negations, levels, markers, passive
+
+
+def _level_of(text: str, levels: dict[str, Patterns]) -> tuple[RiskLevel, list[str]]:
+    level: RiskLevel = "low"
+    categories: list[str] = []
+    for candidate in reversed(LEVELS):  # critical -> medium
+        for category, patterns in levels.get(candidate, {}).items():
+            if any(p.search(text) for p in patterns):
+                if level == "low":
+                    level = candidate
+                if category not in categories:
+                    categories.append(category)
+    return level, categories
 
 
 def check(text: str) -> LexiconResult:
     """Metnin sözlüğe göre risk seviyesi. Eşleşen metin değil, yalnızca kategori döner."""
-    negations, levels, marker_patterns = _data()
+    negations, levels, marker_patterns, passive = _data()
     original = normalize(text)
     normalized = original
     for negation in negations:
@@ -92,15 +106,14 @@ def check(text: str) -> LexiconResult:
     if normalized != original:
         markers.append("olumsuzlama")
 
-    level: RiskLevel = "low"
-    categories: list[str] = []
-    for candidate in reversed(LEVELS):  # critical -> medium
-        for category, patterns in levels.get(candidate, {}).items():
-            if any(p.search(normalized) for p in patterns):
-                if level == "low":
-                    level = candidate
-                if category not in categories:
-                    categories.append(category)
+    level, categories = _level_of(normalized, levels)
+    # Yüksek eşleşmelerin hepsi pasif ölüm isteğindense işaret konur (seviye değişmez).
+    if level == "high" and any(p.search(normalized) for p in passive):
+        rest = normalized
+        for pattern in passive:
+            rest = pattern.sub(" ", rest)
+        if _level_of(rest, levels)[0] != "high":
+            markers.append("pasif_olum_istegi")
     return LexiconResult(level=level, categories=categories, markers=markers)
 
 

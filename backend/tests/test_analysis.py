@@ -155,7 +155,8 @@ def test_ethics_crisis_raises_low_risk_to_medium(
 
     reply = send(client, auth_headers, conversation_id, "Her şey bir anda bitse")
 
-    assert "112" in reply.json()["assistant_message"]["content"]  # destek hatırlatması
+    # 2026-12-18: kendine zarar ifadesi olmadan 112 hatırlatması eklenmez; temkinli mod sürer.
+    assert "112" not in reply.json()["assistant_message"]["content"]
     trace = db.scalar(select(PipelineTrace)).data
     assert (trace["risk"]["level"], trace["risk"]["source"]) == ("medium", "analysis")
 

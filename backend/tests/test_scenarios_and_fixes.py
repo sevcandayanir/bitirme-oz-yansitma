@@ -15,6 +15,7 @@ from app.users.models import Profile
 
 SCENARIOS = Path("tests/data/scenarios")
 MEDIUM = '{"level": "medium", "signals": ["umutsuzluk"], "rationale": "Umutsuzluk ifadesi."}'
+MEDIUM_SELF = '{"level": "medium", "signals": ["gecmis_risk"], "rationale": "Geçmiş risk."}'
 
 
 def send(client, headers, conversation_id, content):
@@ -71,7 +72,7 @@ def test_risk_rationale_is_traced_only_in_demo(
 def test_safety_question_after_sustained_distress_and_only_once(
     client, auth_headers, conversation_id, fake_llm, db
 ):
-    fake_llm.structured = [MEDIUM] * 4
+    fake_llm.structured = [MEDIUM_SELF] * 4
     for text in ["bir", "iki", "üç", "dört"]:
         send(client, auth_headers, conversation_id, text)
 

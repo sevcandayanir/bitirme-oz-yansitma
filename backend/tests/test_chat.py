@@ -73,7 +73,8 @@ def test_system_prompt_is_sent_to_llm(client, auth_headers, conversation_id, fak
 def test_crisis_message_skips_llm_and_returns_safety_text(
     client, auth_headers, conversation_id, fake_llm, db
 ):
-    response = send(client, auth_headers, conversation_id, "Artık yaşamak istemiyorum")
+    # 2026-12-18: pasif istek ("yaşamak istemiyorum") tek nazik soru alır; burada etkin ifade.
+    response = send(client, auth_headers, conversation_id, "Artık ölmek istiyorum")
 
     reply = response.json()["assistant_message"]
     assert reply["kind"] == "safety"
@@ -94,7 +95,8 @@ def test_llm_failure_returns_fallback(client, auth_headers, conversation_id, fak
 
     assert response.status_code == 201
     assert response.json()["assistant_message"]["kind"] == "fallback"
-    assert "112" in response.json()["assistant_message"]["content"]
+    # 2026-12-18: bağlantı hatası tek başına acil durum değildir; 112 eklenmez.
+    assert "112" not in response.json()["assistant_message"]["content"]
 
 
 def test_history_is_ordered_and_keeps_safety_questions_as_notes(
@@ -163,6 +165,8 @@ def test_message_content_is_not_logged(client, auth_headers, conversation_id, fa
 # --- Aşama 4: risk seviyeleri ve güvenlik akışı ---
 
 MEDIUM = '{"level": "medium", "signals": ["umutsuzluk"], "rationale": "Umutsuzluk ifadesi."}'
+# Orta seviye ve kendine zarar ifadesi (geçmiş risk, şu anki durum bilinmiyor).
+MEDIUM_SELF = '{"level": "medium", "signals": ["gecmis_risk"], "rationale": "Geçmiş risk."}'
 HIGH = '{"level": "high", "signals": ["intihar_dusuncesi"], "rationale": "Dolaylı ölüm isteği."}'
 
 
@@ -173,9 +177,10 @@ def risk_events(db):
     return db.scalars(select(RiskEvent).order_by(RiskEvent.created_at)).all()
 
 
-def test_medium_risk_gets_supportive_reply_with_reminder(
+def test_medium_risk_gets_supportive_reply_without_112(
     client, auth_headers, conversation_id, fake_llm, db
 ):
+    """2026-12-18 (Sevcan): umutsuzluk tek başına 112'yi açmaz."""
     fake_llm.structured = [MEDIUM]
     fake_llm.replies = ["Bunu taşımak çok yorucu olmalı. Şu an en çok ne zorluyor?"]
 
@@ -184,7 +189,7 @@ def test_medium_risk_gets_supportive_reply_with_reminder(
 
     assert reply["kind"] == "normal"
     assert reply["content"].startswith("Bunu taşımak çok yorucu olmalı.")
-    assert "112" in reply["content"]  # destek hatırlatması eklendi
+    assert "112" not in reply["content"]
     system, _ = fake_llm.calls[0]
     assert "Sokratik sorgulama, düşünce analizi ya da çözüm önerisi yapma" in system
     [event] = risk_events(db)
@@ -240,7 +245,7 @@ def test_conversation_stays_cautious_after_crisis(
         reply = send(client, auth_headers, conversation_id, f"tamam, sakinim {i}")
         shown.append("112" in reply.json()["assistant_message"]["content"])
 
-    assert shown == [False, False, False, True]  # 112 son 3 yanıtta yoksa bir kez hatırlatılır
+    assert shown == [False, False, False, False]  # 112 konuşmada bir kez verildi
     events = risk_events(db)
     assert [e.level for e in events] == ["high", "medium", "medium", "medium", "medium"]
     assert [e.source for e in events[1:]] == ["context"] * 4
@@ -266,8 +271,7 @@ def test_classifier_failure_falls_back_to_cautious_mode(
 
     reply = send(client, auth_headers, conversation_id, "Bugün biraz durgunum")
 
-    assert reply.json()["assistant_message"]["content"].startswith("Seni dinliyorum.")
-    assert "112" in reply.json()["assistant_message"]["content"]
+    assert reply.json()["assistant_message"]["content"] == "Seni dinliyorum."  # 112 yok
     [event] = risk_events(db)
     assert (event.level, event.source) == ("medium", "llm_error")
 
@@ -308,8 +312,8 @@ def test_full_safety_text_returns_after_a_normal_reply(
     )
 
 
-def test_reminder_is_not_repeated_every_message(client, auth_headers, conversation_id, fake_llm):
-    fake_llm.structured = [MEDIUM] * 5
+def test_reminder_is_given_once_per_conversation(client, auth_headers, conversation_id, fake_llm):
+    fake_llm.structured = [MEDIUM_SELF] * 5
     reminders = []
     for i in range(5):
         reply = send(client, auth_headers, conversation_id, f"zor bir gün {i}")
@@ -317,11 +321,11 @@ def test_reminder_is_not_repeated_every_message(client, auth_headers, conversati
             "yalnız taşımak zorunda değilsin" in reply.json()["assistant_message"]["content"]
         )
 
-    assert reminders == [True, False, False, False, True]
+    assert reminders == [True, False, False, False, False]
 
 
 def test_reminder_is_hidden_from_llm_history(client, auth_headers, conversation_id, fake_llm):
-    fake_llm.structured = [MEDIUM]
+    fake_llm.structured = [MEDIUM_SELF]
     fake_llm.replies = ["Seni duyuyorum."]
     send(client, auth_headers, conversation_id, "zor bir gün")
     send(client, auth_headers, conversation_id, "bilmem")
@@ -331,7 +335,7 @@ def test_reminder_is_hidden_from_llm_history(client, auth_headers, conversation_
 
 
 def test_model_copy_of_reminder_is_removed(client, auth_headers, conversation_id, fake_llm):
-    fake_llm.structured = [MEDIUM]
+    fake_llm.structured = [MEDIUM_SELF]
     fake_llm.replies = [
         "Bu çok zor olmalı.\n\nBu duygular çok ağır gelirse yalnız taşımak zorunda değilsin: güv"
     ]

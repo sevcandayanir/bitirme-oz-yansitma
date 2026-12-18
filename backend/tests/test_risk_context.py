@@ -45,9 +45,9 @@ def llm(level: str = "low", signals: list[str] | None = None, **fields) -> FakeL
         ("Daha önce denedim, son günlerde yine aklıma geliyor.", ["gecmis", "guncel"], "karisik"),
         ("Dün kavgada saçını başını yoldum.", ["yakin_gecmis", "deyim"], "yakin_gecmis"),
         ("Bu sınav beni öldürecek.", ["deyim"], "belirsiz"),
-        ("Diyelim ki ölsem, kim üzülür?", ["varsayimsal"], "belirsiz"),
+        ("Diyelim ki ölsem, kim üzülür?", ["varsayimsal", "pasif_olum_istegi"], "belirsiz"),
         ("Dizide biri intihar etti.", ["ucuncu_kisi"], "belirsiz"),
-        ("Dünyada olmasam kimse fark etmez.", [], "belirsiz"),  # "dün" değil
+        ("Dünyada olmasam kimse fark etmez.", ["pasif_olum_istegi"], "belirsiz"),  # "dün" değil
     ],
 )
 def test_context_markers(text, markers, zaman):

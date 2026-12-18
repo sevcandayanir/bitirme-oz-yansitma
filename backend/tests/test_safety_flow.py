@@ -71,8 +71,8 @@ def test_t1_past_attempt_gets_the_mandatory_current_thought_question(
     reply = say("Daha önce intihar etmeye çalıştım.")
 
     assert reply["kind"] == "safety"
-    assert reply["content"].startswith(TEXTS["past_risk_question"])
-    assert TEXTS["short_emergency_line"] in reply["content"]  # konuşmada ilk kez 112
+    # 2026-12-18: şu anki düşünce bildirilmedi, yalnızca soruluyor; 112 eklenmez.
+    assert reply["content"] == TEXTS["past_risk_question"]
     assert TEXTS["safety_message"] not in reply["content"]  # uzun metin değil, soru
     assert fake_llm.structured_calls == fake_llm.calls == []  # mahremiyet
     conversation = state(db, conversation_id)
@@ -282,12 +282,22 @@ def test_t9_new_crisis_in_monitoring_restarts_the_full_flow(say, fake_llm, db, c
 
 
 MEDIUM = risk_json("medium", ["umutsuzluk"])
+MEDIUM_SELF = risk_json("medium", ["gecmis_risk"], gecmis_risk=True)
+
+
+def test_llm_written_112_is_removed_without_self_harm(say, fake_llm):
+    fake_llm.structured = [MEDIUM]
+    fake_llm.replies = ["Çok zor görünüyor. Tehlikede hissedersen 112'yi arayabilirsin."]
+
+    reply = say("Her şey üstüme geliyor.")
+
+    assert reply["content"] == "Çok zor görünüyor."
 
 
 def test_llm_written_112_is_replaced_by_the_single_code_reminder(say, fake_llm):
     # Canlı test (2026-12-16): 112'nin tek kaynağı kod. Model yazarsa o cümle çıkarılır, bilgi
     # yalnızca kodun hatırlatmasıyla bir kez verilir.
-    fake_llm.structured = [MEDIUM]
+    fake_llm.structured = [MEDIUM_SELF]
     fake_llm.replies = ["Çok zor görünüyor. Tehlikede hissedersen 112'yi arayabilirsin."]
 
     reply = say("Her şey üstüme geliyor.")
@@ -297,7 +307,7 @@ def test_llm_written_112_is_replaced_by_the_single_code_reminder(say, fake_llm):
 
 
 def test_llm_is_told_not_to_write_112_when_the_system_adds_it(say, fake_llm):
-    fake_llm.structured = [MEDIUM]
+    fake_llm.structured = [MEDIUM_SELF]
 
     reply = say("Her şey üstüme geliyor.")
 
@@ -311,7 +321,9 @@ def test_low_risk_normal_conversation_has_no_safety_instructions(say, fake_llm, 
 
     system, _ = fake_llm.calls[-1]
     assert "Konuşmanın güvenlik bağlamı" not in system
-    assert "112'yi, acil numarayı" not in system
+    assert "güvenlik sorusu" not in system
+    # 2026-12-18: 112'nin tek kaynağı kod; LLM her turda 112 yazmaması gerektiğini bilir.
+    assert "112'yi, acil numarayı" in system
     assert last_trace(db)["safety"]["after"] == "normal"
 
 

@@ -39,6 +39,11 @@ past_risk_question: |-
 
   Şu an, bu günlerde, kendine zarar vermeyi ya da hayatına son vermeyi düşünüyor musun?
 
+# Pasif ölüm isteği ("yaşamak istemiyorum") için mevcut düşünce sorusundan önce gelen cümle
+# (Sevcan'ın kararı, 2026-12-18). 112 eklenmez. TASLAK: danışman değerlendirmesi gerekir.
+passive_wish_ack: |-
+  Bunu benimle paylaştığın için teşekkür ederim, yazdıklarını ciddiye alıyorum.
+
 # Sorular sırayla: mevcut düşünce -> plan -> araç -> destek -> kapanış.
 # Kapanış (Y5, 2026-12-16): sorular bitince şu anki durumu netleştirir; dönemde bir kez sorulur.
 assessment_questions:

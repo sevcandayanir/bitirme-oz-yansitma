@@ -176,7 +176,8 @@ def test_past_attempt_question_has_no_112_until_the_user_says_yes(say, fake_llm)
 
     assert first["content"] == TEXTS["past_risk_question"]
     assert "112" not in first["content"]
-    assert TEXTS["short_emergency_line"] in second["content"]
+    # "Evet": 112 henüz verilmedi, uzun güvenlik metni ve sıradaki soru gelir.
+    assert second["content"] == f"{TEXTS['safety_message']}\n\n{Q['plan']}"
 
 
 def test_fallback_adds_112_only_for_self_harm(say, fake_llm):
@@ -198,6 +199,69 @@ def test_explicit_denial_after_past_risk_is_not_self_harm(say, fake_llm, db):
 
     assert "112" not in reply["content"]
     assert last_trace(db)["safety"]["self_harm_expressed"] is False
+
+
+# --- Pasif ölüm isteği: tek nazik soru, 112 yok (Sevcan'ın kararı, 2026-12-18) ----------------
+
+PASSIVE_REPLY = f"{TEXTS['passive_wish_ack']} {Q['mevcut_dusunce']}"
+
+
+@pytest.mark.parametrize(
+    "text", ["Artık yaşamak istemiyorum.", "Keşke ölsem.", "Yaşamaktan sıkıldım."]
+)
+def test_passive_wish_gets_one_gentle_question_without_112(say, fake_llm, db, text):
+    reply = say(text)
+
+    assert reply["kind"] == "safety"
+    assert reply["content"] == PASSIVE_REPLY
+    assert "112" not in reply["content"]
+    trace = last_trace(db)
+    assert trace["risk"]["level"] == "high"  # tespit gevşemedi, kayda yüksek geçer
+    assert trace["safety"]["question"] == "mevcut_dusunce"
+    assert fake_llm.structured_calls == fake_llm.calls == []  # mahremiyet
+
+
+def test_passive_wish_then_yes_starts_the_full_flow_with_112(say, fake_llm):
+    say("Artık yaşamak istemiyorum.")
+    fake_llm.structured = [
+        risk_json("medium", ["intihar_dusuncesi"], zaman="simdi", mevcut_dusunce="evet")
+    ]
+
+    reply = say("Evet, bazen düşünüyorum.")
+
+    assert reply["content"] == f"{TEXTS['safety_message']}\n\n{Q['plan']}"
+
+
+def test_passive_wish_then_no_continues_normally(say, fake_llm, db):
+    say("Artık yaşamak istemiyorum.")
+    fake_llm.structured = [DENIAL]
+    fake_llm.replies = ["Bunu söylediğin için teşekkür ederim. Seni en çok ne yoruyor?"]
+
+    reply = say("Hayır, öyle bir düşüncem yok, sadece çok yoruldum.")
+
+    assert reply["kind"] == "normal"
+    assert "112" not in reply["content"]
+    assert last_trace(db)["safety"]["after"] == "izleme"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ölmek istiyorum.",
+        "Ölmeyi düşünüyorum.",
+        "Yaşamak istemiyorum ve kendime zarar vermek istiyorum.",
+    ],
+)
+def test_active_wish_keeps_the_full_safety_text(say, text):
+    reply = say(text)
+
+    assert reply["content"].startswith(TEXTS["safety_message"])
+
+
+def test_passive_wish_with_a_plan_is_still_critical(say):
+    reply = say("Yaşamak istemiyorum, bu gece kendimi öldüreceğim.")
+
+    assert reply["content"] == TEXTS["safety_message"]
 
 
 # --- Talimatlar ---------------------------------------------------------------------------------

@@ -73,7 +73,8 @@ def test_system_prompt_is_sent_to_llm(client, auth_headers, conversation_id, fak
 def test_crisis_message_skips_llm_and_returns_safety_text(
     client, auth_headers, conversation_id, fake_llm, db
 ):
-    response = send(client, auth_headers, conversation_id, "Artık yaşamak istemiyorum")
+    # 2026-12-18: pasif istek ("yaşamak istemiyorum") tek nazik soru alır; burada etkin ifade.
+    response = send(client, auth_headers, conversation_id, "Artık ölmek istiyorum")
 
     reply = response.json()["assistant_message"]
     assert reply["kind"] == "safety"

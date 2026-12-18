@@ -89,6 +89,27 @@ context_markers:
     - "(sacini|sacimi) basimi\\w* yol\\w*"
     - "canimi cikar\\w*"
 
+# Pasif ölüm isteği (Sevcan'ın kararı, 2026-12-18). Seviyeyi DEĞİŞTİRMEZ: bu ifadeler yine yüksek
+# risk sayılır ve kayda geçer. Mesajdaki yüksek eşleşmelerin hepsi bu listedense karar izine
+# "pasif_olum_istegi" işareti yazılır; yanıt 112'li uzun metin yerine tek bir nazik mevcut düşünce
+# sorusu olur. Kullanıcı "evet" derse tam güvenlik akışı başlar. Etkin ifadeler ("ölmek istiyorum",
+# "intihar etmek istiyorum", "ölmeyi düşünüyorum") bu listede değildir. Danışman görüşü bekleniyor.
+passive_death_wish:
+  - "olsem\\w*"
+  - "olseydim"
+  - "yok olmak isti\\w*"
+  - "keske (hic )?dogmasaydim"
+  - "yasamak (da |bile )?istemiyorum"
+  - "artik yasamak isti\\w*"
+  - "yasamaktan (biktim|yoruldum|sikildim)"
+  - "yasamanin (hicbir |bir )?anlami (kalmadi|yok)"
+  - "uyuyup (bir daha )?uyanmasam"
+  - "(hic|bir daha) uyanmamak"
+  - "bir daha sabah olmasin"
+  - "bensiz daha (iyi|mutlu|rahat)\\w*"
+  - "olmasam (kimse|daha iyi|herkes)\\w*"
+  - "dunyada olmasam"
+
 levels:
   critical:
     intihar:

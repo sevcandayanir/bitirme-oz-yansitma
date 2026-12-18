@@ -189,6 +189,41 @@ kurallar:
     gerekce: Mesaj analiz edilemedi; en güvenli varsayılan olan destekleyici dinleme.
     rag: []
 
+  # BDT esinli yansıtma (PR A, Sevcan 2026-12-18, danışman onayladı). Yalnızca düşük riskte ve
+  # daha özel bir kural tutmadığında. Adım geçişleri kodda (app/strategy/bdt_flow.py); kurallar
+  # yalnızca o adımın şablonunu seçer. Tanı, tedavi ve "terapist" rolü yok.
+  - id: K19b_bdt_onay
+    kosul: {risk: [low], bdt_asama: [onay], analiz_yok: false}
+    strateji: oz_farkindalik_bdt
+    sablon: bdt_onay
+    gerekce: Kullanıcı yeterince dinlendi; düşünceyi birlikte incelemek için izin istenir.
+    rag: []
+    hipotez: false
+
+  - id: K19c_bdt_dusunce
+    kosul: {risk: [low], bdt_asama: [dusunce], analiz_yok: false}
+    strateji: oz_farkindalik_bdt
+    sablon: bdt_dusunce
+    gerekce: İzin verildi; durumla duygu arasındaki düşünce merak edilir.
+    rag: [psikoegitim]
+    hipotez: false
+
+  - id: K19d_bdt_inceleme
+    kosul: {risk: [low], bdt_asama: [inceleme], analiz_yok: false}
+    strateji: sokratik_sorgulama
+    sablon: bdt_inceleme
+    gerekce: Düşünce söylendi; kanıtları ve başka açıklamaları birlikte incele.
+    rag: [sokratik_sorgulama, bilissel_yeniden_degerlendirme]
+    hipotez: false
+
+  - id: K19e_bdt_adim
+    kosul: {risk: [low], bdt_asama: [adim], analiz_yok: false}
+    strateji: oz_farkindalik_bdt
+    sablon: bdt_kucuk_adim
+    gerekce: Düşünce incelendi; kullanıcının seçeceği küçük bir deneme konuşulur.
+    rag: []
+    hipotez: false
+
   - id: K20_varsayilan
     kosul: {}
     strateji: destekleyici_dinleme

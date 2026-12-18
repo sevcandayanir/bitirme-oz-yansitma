@@ -128,7 +128,8 @@ def test_e2_repeated_guess_never_selects_jealousy_rule(
     fake_llm.analyses = [analysis_json(olasi_mekanizmalar=["haset"]) for _ in range(4)]
     for text in ("Onun başarısı.", "Yine o.", "Hep o.", "Sürekli o."):
         send(client, auth_headers, conversation_id, text)
-        assert last_trace(db)["strategy"]["rule_id"] == "K20_varsayilan"
+        # PR A: 3. mesajdan sonra BDT izin sorusu gelebilir; kıskançlık kuralı hiç seçilmez.
+        assert last_trace(db)["strategy"]["rule_id"] in ("K20_varsayilan", "K19b_bdt_onay")
 
 
 def test_e2_stated_emotion_still_counts(client, auth_headers, conversation_id, fake_llm, db):

@@ -96,6 +96,9 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
   - analize_izin: kullanıcı açıkça yorum, analiz ya da birlikte düşünmeyi istiyor ("tamam, neden
     böyle yaptığımı anlamak istiyorum", "ne düşünüyorsun?")
   - yok: ikisi de değil
+  "Asistanın son sorusu" birlikte incelemeyi öneriyorsa ("Bunu birlikte biraz incelemek ister
+  misin?") kullanıcının kabulü ("olur", "evet", "tamam, bakalım") analize_izin, reddi ("şimdi
+  değil", "istemiyorum, sadece anlatmak istiyorum") yalnizca_dinlenmek olur. Belirsizse yok.
 - **guven**: Değerlendirmene ne kadar güvendiğin (0-1). Kalibre ol: 0,9 ve üzeri yalnızca her alan
   metinde açıkça görünüyorsa. Kısa, belirsiz ya da tek kelimelik mesajlarda ve çarpıtmayı
   tahmin ettiğin durumlarda 0,4-0,7 arası ver.

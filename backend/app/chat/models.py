@@ -54,6 +54,8 @@ class Conversation(Base):
     bdt_phase: Mapped[str] = mapped_column(String(20), default="anlama", server_default="anlama")
     bdt_turns: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     bdt_asked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # PR B: bu konuşma sohbetler arası özete katıldı mı (her konuşma en fazla bir kez özetlenir).
+    summarized: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class Message(Base):

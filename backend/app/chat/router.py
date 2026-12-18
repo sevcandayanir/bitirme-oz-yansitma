@@ -17,9 +17,11 @@ from app.chat.schemas import (
 from app.core.config import get_settings
 from app.llm.base import LLMClient
 from app.llm.factory import get_llm
+from app.memory.summary import summarize_previous
 from app.orchestrator.models import PipelineTrace
 from app.orchestrator.pipeline import handle_message
 from app.users.deps import CurrentUser, DbSession
+from app.users.models import Profile
 
 router = APIRouter(prefix="/conversations", tags=["sohbet"])
 
@@ -45,8 +47,10 @@ def demo_mode(_: CurrentUser) -> dict[str, bool]:
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_conversation(
-    body: ConversationCreate, user: CurrentUser, db: DbSession
+    body: ConversationCreate, user: CurrentUser, db: DbSession, llm: LLM
 ) -> ConversationResponse:
+    # PR B: kullanıcı onay verdiyse önceki konuşma kısa özete eklenir (hata akışı durdurmaz).
+    summarize_previous(db, user.id, llm)
     conversation = Conversation(user_id=user.id, title=body.title)
     db.add(conversation)
     db.commit()
@@ -61,6 +65,19 @@ def list_conversations(user: CurrentUser, db: DbSession) -> list[ConversationRes
         .order_by(Conversation.created_at.desc())
     )
     return [ConversationResponse.model_validate(c) for c in rows]
+
+
+@router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_conversation(conversation: OwnConversation, db: DbSession) -> None:
+    """Konuşmayı ve bağlı tüm kayıtlarını (mesajlar, karar izleri, risk olayları) siler.
+
+    Konuşma özete katıldıysa özet de silinir: hangi cümlenin bu konuşmadan geldiği ayrılamaz."""
+    if conversation.summarized:
+        profile = db.get(Profile, conversation.user_id)
+        if profile is not None:
+            profile.memory_summary = None
+    db.delete(conversation)
+    db.commit()
 
 
 @router.get("/{conversation_id}/messages")

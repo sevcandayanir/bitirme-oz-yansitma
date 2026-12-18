@@ -95,6 +95,23 @@ class ProfileData(BaseModel):
         return value or None
 
 
+class MemoryData(BaseModel):
+    """Sohbetler arası onaylı kısa özet (PR B). Onay kapalıyken özet tutulmaz."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    memory_opt_in: bool = False
+    memory_summary: str | None = Field(default=None, max_length=800)
+
+    @field_validator("memory_summary")
+    @classmethod
+    def blank_to_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+
 class ConsentRequest(BaseModel):
     consent_type: ConsentType
 

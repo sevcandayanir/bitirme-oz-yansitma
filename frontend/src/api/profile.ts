@@ -26,6 +26,14 @@ export const EMPTY_PROFILE: Profile = {
 
 export const AGE_RANGES = ['18-24', '25-34', '35-44', '45-54', '55-64', '65+']
 
+// Sohbetler arası onaylı kısa özet (varsayılan kapalı).
+export type Memory = { memory_opt_in: boolean; memory_summary: string | null }
+
+export const getMemory = () => api<Memory>('/me/memory')
+
+export const saveMemory = (memory: Memory) =>
+  api<Memory>('/me/memory', { method: 'PUT', body: JSON.stringify(memory) })
+
 export const getProfile = () => api<Profile>('/me/profile')
 
 export const saveProfile = (profile: Profile) =>

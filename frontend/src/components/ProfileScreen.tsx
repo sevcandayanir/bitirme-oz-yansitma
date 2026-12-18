@@ -1,6 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Brand } from './Logo'
-import { AGE_RANGES, EMPTY_PROFILE, getProfile, saveProfile, type Profile } from '../api/profile'
+import {
+  AGE_RANGES,
+  EMPTY_PROFILE,
+  getMemory,
+  getProfile,
+  saveMemory,
+  saveProfile,
+  type Memory,
+  type Profile,
+} from '../api/profile'
 
 type Props = {
   // Kayıttan hemen sonra "tanışma" olarak, sonra sohbet ekranından "Profilim" olarak açılır.
@@ -14,12 +23,30 @@ export function ProfileScreen({ mode, onDone }: Props) {
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [memory, setMemory] = useState<Memory>({ memory_opt_in: false, memory_summary: null })
+  const [memoryNote, setMemoryNote] = useState<string | null>(null)
 
   useEffect(() => {
     getProfile()
       .then(setProfile)
       .catch((err) => setError(err.message))
+    getMemory()
+      .then(setMemory)
+      .catch((err) => setError(err.message))
   }, [])
+
+  async function persistMemory(next: Memory) {
+    setBusy(true)
+    setError(null)
+    try {
+      setMemory(await saveMemory(next))
+      setMemoryNote('Kaydedildi.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Kaydedilemedi.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) =>
     setProfile((prev) => ({ ...prev, [key]: value || null }))
@@ -147,6 +174,59 @@ export function ProfileScreen({ mode, onDone }: Props) {
           )}
         </div>
       </form>
+      {mode === 'edit' && (
+        <section className="card" aria-labelledby="memory-title">
+          <h2 id="memory-title">Önceki sohbetlerden kısa not</h2>
+          <p className="hint">
+            İstersen yeni bir sohbet başlattığında önceki sohbetinden en fazla üç cümlelik kısa bir
+            not çıkarılır, böylece seni daha iyi takip edebilirim. Kriz, sağlık, travma ve isim
+            bilgileri nota girmez. Varsayılan olarak kapalıdır. Notu buradan görebilir,
+            düzeltebilir ya da silebilirsin. Kapatırsan not silinir.
+          </p>
+          <label className="consent">
+            <input
+              type="checkbox"
+              checked={memory.memory_opt_in}
+              onChange={(e) => persistMemory({ ...memory, memory_opt_in: e.target.checked })}
+              disabled={busy}
+            />
+            Sohbetlerimden kısa bir not tutulsun
+          </label>
+          {memory.memory_opt_in && (
+            <>
+              <label>
+                Not
+                <textarea
+                  rows={3}
+                  maxLength={800}
+                  value={memory.memory_summary ?? ''}
+                  onChange={(e) => setMemory({ ...memory, memory_summary: e.target.value || null })}
+                  placeholder="Henüz not yok."
+                />
+              </label>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => persistMemory(memory)}
+                >
+                  Notu kaydet
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => persistMemory({ ...memory, memory_summary: null })}
+                >
+                  Notu sil
+                </button>
+              </div>
+            </>
+          )}
+          {memoryNote && <p className="hint">{memoryNote}</p>}
+        </section>
+      )}
     </main>
   )
 }

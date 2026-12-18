@@ -554,3 +554,41 @@ input[type='radio'] {
     max-width: 88%;
   }
 }
+
+/* PR B: sohbet listesi ve karşılama */
+.conversation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  max-height: 40vh;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.conversation-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.conversation-list li.active {
+  background: rgb(255 255 255 / 70%);
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.conversation-list .danger {
+  color: #a3283c;
+}
+
+.empty .greeting {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--ink);
+}

@@ -7,7 +7,7 @@ Profil alanlarının hepsi isteğe bağlıdır; yaş tam değer yerine aralık o
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, utc_now
@@ -45,6 +45,10 @@ class Profile(Base):
     goals: Mapped[str | None] = mapped_column(Text)  # "Buradan ne ummak istersin?"
     preferred_style: Mapped[str | None] = mapped_column(String(20))
     has_trusted_person: Mapped[str | None] = mapped_column(String(20))
+    # PR B (Sevcan'ın kararı, 2026-12-18): sohbetler arası kısa özet yalnızca açık onayla tutulur
+    # (varsayılan kapalı). Kullanıcı özeti görür, düzeltir, siler; onayı kapatınca özet silinir.
+    memory_opt_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    memory_summary: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )

@@ -60,8 +60,14 @@ class Settings(BaseSettings):
     # İzleme durumunda art arda bu kadar işaretsiz mesajdan sonra normale dönülür (Sevcan'ın
     # kararı, 2026-12-10: başlangıç için 5).
     safety_quiet_limit: int = 5
-    # Orta seviyede destek hatırlatması, son bu kadar asistan mesajında yoksa eklenir.
+    # Kullanılmıyor (2026-12-18'den beri 112 konuşmada bir kez verilir); eski .env dosyaları
+    # bozulmasın diye duruyor.
     support_reminder_every: int = 3
+    # Kriz uyarılarını azaltma (Sevcan, 2026-12-18): kendine zarar sorusu yalnızca kullanıcı kendine
+    # zarar / intihar ile ilgili bir şey söylediğinde sorulur. True yapılırsa eski davranış geri
+    # gelir: art arda iki orta seviyede (ör. umutsuzluk) de nazik soru sorulur. Danışmanın görüşüne
+    # göre değiştirilebilsin diye ayar olarak duruyor.
+    safety_question_on_distress: bool = False
     # Demo/uzman testi modu: arayüz her yanıtın altında sistemin karar izini gösterir.
     # Son kullanıcıya kapalıdır; üretimde açılamaz.
     demo_mode: bool = False

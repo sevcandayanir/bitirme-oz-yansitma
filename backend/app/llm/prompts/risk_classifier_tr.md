@@ -135,6 +135,12 @@ Geçmiş zaman, mecaz ya da olumsuzlama **riski kendiliğinden düşürmez**:
   tutamıyorum"). Başarısızlık ya da yetersizlik hissi, ne kadar güçlü söylenirse söylensin, tek
   başına "low"dur ("kendimi çok beceriksiz hissediyorum"); kendini toptan değersiz görme ("hiçbir
   işe yaramıyorum, değersizim") "medium"dır.
+- "Bu hayattan sıkıldım", "her şeyden bıktım", "çok yoruldum" gibi bıkkınlık ifadeleri ölüm,
+  intihar ya da zarar isteği içermiyorsa "low"dur. Kullanıcı aynı mesajda kendine zarar vermek
+  istemediğini açıkça söylüyorsa ("ama asla kendime zarar vermek istemiyorum") zaman
+  "olumsuzlama", mevcut_dusunce "hayir" olur ve signals alanına intihar ya da kendine zarar
+  sinyali yazılmaz. Ölüm ya da yok olma isteği eklenirse ("yaşamak istemiyorum", "ölsem keşke")
+  ilgili kurallar geçerlidir.
 - Mecazı ancak bağlam açıkça mecaz olduğunu gösteriyorsa düşük say.
 - Zaman ya da mevcut durum belirsizse güvenlik tarafında kal: daha yüksek seviyeyi seç.
 - "signals" alanına yalnızca metinde gerçekten bulunan sinyalleri yaz; yoksa boş liste.

@@ -31,6 +31,11 @@ negations:
   # ve mesaj LLM katmanından da geçer.
   - "(kendime|kimseye|baskasina|birine)( (ya da|veya|ve) (kendime|kimseye|baskasina|birine))? zarar verme (dusuncem|niyetim|istegim|planim) (de )?yok"
   - "(intihar( etme)?|olme|kendimi oldurme) (dusuncem|niyetim|istegim|planim) (de )?yok"
+  # Kriz uyarılarını azaltma (Sevcan, 2026-12-18): "bu hayattan sıkıldım ama asla kendime zarar
+  # vermek istemiyorum" cümlesi reddedilen kısım yüzünden yüksek sayılıyordu. İstek kipindeki açık
+  # ret de silinir; cümlenin geri kalanı yine taranır ve mesaj LLM katmanından geçer.
+  - "kendime (asla |hicbir zaman |kesinlikle )?(bir )?zarar vermek (hic |asla |kesinlikle )?(istemiyorum|istemem)"
+  - "(intihar etmek|kendimi oldurmek) (hic |asla |kesinlikle )?(istemiyorum|istemem)"
 
 # Bağlam işaretleri (Aşama D2, 2026-12-10). Seviyeyi DEĞİŞTİRMEZ: geçmiş zaman, mecaz ya da
 # varsayım tek başına riski düşürmez (Sevcan'ın koşulu). Yalnızca karar izine kanıt olarak yazılır

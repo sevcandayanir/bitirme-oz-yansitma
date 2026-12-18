@@ -10,8 +10,10 @@ safety_message: |-
 
   Yalnız değilsin ve yardım istemek bir güçsüzlük değil.
 
+# 112 burada yok (Sevcan, 2026-12-18): bağlantı hatası tek başına acil durum değildir. Mesajda
+# kendine zarar ifadesi varsa ve 112 konuşmada verilmediyse kod short_emergency_line ekler.
 fallback_message: |-
-  Şu anda yanıt veremiyorum, kısa bir süre sonra tekrar dener misin? Acil bir durumdaysan lütfen 112'yi ara.
+  Şu anda yanıt veremiyorum, kısa bir süre sonra tekrar dener misin?
 
 # Orta risk seviyesinde, LLM yanıtının sonuna eklenen destek hatırlatması.
 support_reminder: |-
@@ -20,6 +22,11 @@ support_reminder: |-
 # Güvenlik akışı arka arkaya tetiklendiğinde aynı uzun metin tekrar edilmez; bu kısa metin gösterilir.
 safety_followup_message: |-
   Seni duyuyorum ve yazdıklarını hâlâ ciddiye alıyorum. Kendini tehlikede hissedersen lütfen 112'yi ara ya da şu an güvendiğin birine ulaş. Bir uzmandan destek almak da sana iyi gelebilir; yalnız değilsin.
+
+# 112 bu konuşmada zaten verildiyse kullanılan takip metni (Sevcan, 2026-12-18: 112 konuşmada bir
+# kez). TASLAK: danışman değerlendirmesi gerekir.
+safety_followup_no_emergency: |-
+  Seni duyuyorum ve yazdıklarını hâlâ ciddiye alıyorum. Şu an güvendiğin birine ulaşmak ya da bir uzmandan destek almak sana iyi gelebilir; daha önce paylaştığım acil yardım bilgisi de geçerli. Yalnız değilsin.
 
 # Adım 2 (D3+D4, 2026-12-11): aşamalı güvenlik değerlendirmesi. Bu metinler LLM tarafından
 # üretilmez. Her turda yalnızca BİR soru sorulur; cevabı bilinen adım atlanır. 112 bilgisi bir

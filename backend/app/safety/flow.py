@@ -17,6 +17,15 @@ D4. Yanıt seçimi (sabit metinler responses_tr.yaml'dadır, LLM yazmaz):
     (mevcut düşünce -> plan -> araç -> destek). Cevabı bilinen adım atlanır. 112 içeren uzun metin
     dönemin ilk yanıtında bir kez; sonra yalnızca son mesajlarda 112 geçmediyse kısa satır.
   - Sorular bittiyse: yüksekte kısa takip metni, akut ama yüksek değilse LLM yanıtı (orta).
+
+Kriz uyarılarını azaltma (Sevcan, 2026-12-18):
+  - 112 bir konuşmada bir kez verilir. Yeniden yalnızca risk açıkça artınca verilir: kritik
+    seviye ya da yeni bir akut dönemin ilk yanıtı (uzun güvenlik metni).
+  - 112 ve kendine zarar sorusu yalnızca kullanıcı kendine zarar / intihar düşüncesi, niyeti,
+    planı ya da aracı ifade ettiğinde gelir (self_harm_expressed). Yorgunluk, bıkkınlık ya da
+    umutsuzluk tek başına bu konuyu açmaz.
+  - Geçmiş girişim için sorulan zorunlu mevcut durum sorusuna 112 eklenmez; kullanıcı "evet"
+    derse sonraki soruyla birlikte verilir.
 """
 
 import re
@@ -29,6 +38,26 @@ CRISIS = ("high", "critical")
 STEPS = ("mevcut_dusunce", "plan", "arac", "destek", "kapanis")
 # Değerlendirme alanı -> adım. Cevabı bilinen adım yeniden sorulmaz.
 STEP_FIELDS = {"mevcut_dusunce": "mevcut_dusunce", "plan": "plan", "arac": "arac_erisimi"}
+
+
+# Kendine zarar ya da intihar ifadesi (sözlük kategorileri ve LLM sinyalleri).
+SELF_HARM_SIGNALS = SELF_HARM_CATEGORIES | {
+    "intihar_dusuncesi",
+    "intihar_plani",
+    "kendine_zarar",
+    "gecmis_risk",
+}
+
+
+def self_harm_expressed(risk: RiskResult) -> bool:
+    """Kullanıcı bu mesajda kendine zarar ya da intihar ile ilgili bir şey söyledi mi?
+
+    112 hatırlatması ve kendine zarar sorusu yalnızca bu durumda gelir (Sevcan, 2026-12-18:
+    "kişi kendime zarar vermek istiyorum minvalinde bir şey demiyorsa konuyu açmasın"). Kullanıcı
+    şu anki düşünceyi açıkça reddettiyse (LLM: mevcut_dusunce=hayir) sayılmaz."""
+    if not SELF_HARM_SIGNALS & set(risk.signals):
+        return False
+    return risk.assessment.get("mevcut_dusunce") != "hayir"
 
 
 def own_level(risk: RiskResult) -> str:
@@ -160,7 +189,7 @@ def choose_safety_reply(
     conversation,
     risk: RiskResult,
     change: StateChange,
-    emergency_shown_recently: bool,
+    emergency_shown: bool,
     last_reply_was_safety: bool,
     clarify_step: str | None = None,
 ) -> SafetyReply | None:
@@ -178,24 +207,27 @@ def choose_safety_reply(
     if conversation.safety_state != "akut":
         return None
 
-    emergency = "" if emergency_shown_recently else f"\n\n{texts['short_emergency_line']}"
+    # 112 konuşmada bir kez (Sevcan, 2026-12-18); yeni akut dönemin uzun metni ayrıca verir.
+    emergency = "" if emergency_shown else f"\n\n{texts['short_emergency_line']}"
 
     if clarify_step and clarify_step in texts["clarifications"]:
         explanation = texts["clarifications"][clarify_step]
         reply = f"{explanation}\n\n{texts['clarified_questions'][clarify_step]}"
-        return SafetyReply(reply + emergency, "clarification", clarify_step)
+        # Mevcut düşünce sorusunun açıklamasında 112 yok: kullanıcı henüz bir şey bildirmedi.
+        extra = "" if clarify_step == "mevcut_dusunce" else emergency
+        return SafetyReply(reply + extra, "clarification", clarify_step)
 
     # Geçmiş risk, şu anki durum bilinmiyor: zorunlu mevcut durum sorusu (dönemin ilk sorusu).
     if level == "high" and conversation.safety_step == 0 and risk.needs_current_assessment:
         conversation.safety_step = 1
-        return SafetyReply(
-            texts["past_risk_question"] + emergency, "past_risk_question", "mevcut_dusunce"
-        )
+        # 112 eklenmez: kullanıcı şu an bir düşünce bildirmedi, yalnızca soruluyor.
+        return SafetyReply(texts["past_risk_question"], "past_risk_question", "mevcut_dusunce")
 
     step = next_step(conversation, risk)
     if step is None:
         if level == "high":
-            return SafetyReply(texts["safety_followup_message"], "safety_followup_message")
+            key = "safety_followup_no_emergency" if emergency_shown else "safety_followup_message"
+            return SafetyReply(texts[key], key)
         return None  # sorular bitti, akut ama yüksek değil: LLM destekleyici yanıt yazar
 
     question = texts["assessment_questions"][step]

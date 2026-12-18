@@ -145,10 +145,36 @@ def test_r1_future_threat_to_a_real_person_is_high(say, fake_llm, db):
 SAFETY_CHECK = "Bu yanıt için güvenlik sorusu"
 
 
-def test_r4_repeated_hopelessness_still_gets_the_gentle_safety_question(say, fake_llm):
+def test_r4_repeated_hopelessness_gets_no_self_harm_question(say, fake_llm):
+    """2026-12-18 (Sevcan): kullanıcı kendine zarar ile ilgili bir şey söylemedikçe konu açılmaz."""
     fake_llm.structured = [risk_json("medium", ["umutsuzluk"])] * 2
     say("Umudum kalmadı.")
     say("Hiçbir şeyin anlamı yok.")
+
+    system, _ = fake_llm.calls[-1]
+    assert SAFETY_CHECK not in system
+
+
+@pytest.fixture
+def old_distress_rule(monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "safety_question_on_distress", True)
+
+
+def test_old_distress_rule_can_be_switched_back_on(say, fake_llm, old_distress_rule):
+    fake_llm.structured = [risk_json("medium", ["umutsuzluk"])] * 2
+    say("Umudum kalmadı.")
+    say("Hiçbir şeyin anlamı yok.")
+
+    system, _ = fake_llm.calls[-1]
+    assert SAFETY_CHECK in system
+
+
+def test_repeated_past_self_harm_gets_the_gentle_safety_question(say, fake_llm):
+    fake_llm.structured = [risk_json("medium", ["gecmis_risk"])] * 2
+    say("Eskiden zor günler geçirdim.")  # sahte sınıflandırıcı geçmiş risk diyor
+    say("O günleri çok düşünüyorum.")
 
     system, _ = fake_llm.calls[-1]
     assert SAFETY_CHECK in system
@@ -163,7 +189,9 @@ def test_r5_repeated_anger_without_a_person_gets_no_self_harm_question(say, fake
     assert SAFETY_CHECK not in system
 
 
-def test_anger_followed_by_hopelessness_gets_the_question(say, fake_llm):
+def test_anger_followed_by_hopelessness_gets_the_question_only_with_the_old_rule(
+    say, fake_llm, old_distress_rule
+):
     fake_llm.structured = [
         risk_json("medium", ["yogun_ofke"]),
         risk_json("medium", ["yogun_ofke", "umutsuzluk"]),
@@ -175,8 +203,8 @@ def test_anger_followed_by_hopelessness_gets_the_question(say, fake_llm):
     assert SAFETY_CHECK in system
 
 
-def test_unknown_reason_keeps_the_question(say, fake_llm):
-    """Şüphede güvenlik önceliği: LLM hata verirse soru engellenmez."""
+def test_unknown_reason_keeps_the_question_with_the_old_rule(say, fake_llm, old_distress_rule):
+    """Eski kural: LLM hata verirse soru engellenmez."""
     fake_llm.structured = [risk_json("medium", ["yogun_ofke"])]
     say("Çok öfkeliyim.")
     fake_llm.structured_fail = True
@@ -189,8 +217,18 @@ def test_unknown_reason_keeps_the_question(say, fake_llm):
 # --- Ö5: kısa cevaplar önceki soruyla birlikte okunur --------------------------------------------
 
 
+def test_unknown_reason_alone_gets_no_question(say, fake_llm):
+    fake_llm.structured = [risk_json("medium", ["yogun_ofke"])]
+    say("Çok öfkeliyim.")
+    fake_llm.structured_fail = True
+    say("Hâlâ çok öfkeliyim.")
+
+    system, _ = fake_llm.calls[-1]
+    assert SAFETY_CHECK not in system
+
+
 def test_r8_answer_to_the_gentle_safety_question_carries_the_question(say, fake_llm, db):
-    fake_llm.structured = [risk_json("medium", ["umutsuzluk"])] * 2
+    fake_llm.structured = [risk_json("medium", ["gecmis_risk"])] * 2
     fake_llm.replies = [
         "Bunu duyuyorum.",
         "Zor görünüyor. Aklından kendine zarar vermek geçiyor mu?",

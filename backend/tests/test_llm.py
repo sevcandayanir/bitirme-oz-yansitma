@@ -149,7 +149,7 @@ def test_factory_rejects_unknown_provider(settings_env):
 def test_system_prompt_states_boundaries():
     prompt = load_prompt("system_tr")
 
-    for phrase in ("yapay zekâ", "Tanı koymazsın", "romantik", "112", "karar vermezsin"):
+    for phrase in ("yapay zekâ", "Tanı koymazsın", "romantik", "Acil yardım", "karar vermezsin"):
         assert phrase in prompt
 
 

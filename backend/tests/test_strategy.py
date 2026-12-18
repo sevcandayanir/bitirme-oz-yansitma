@@ -27,7 +27,7 @@ def as_evidence(result, basis="ifade_edilen_duygu"):
     return [Evidence(m, "dogrulanmamis", "bu_mesaj", basis) for m in result.olasi_mekanizmalar]
 
 
-def choose(risk, result, previous=None, listening=False, previous_rule=None):
+def choose(risk, result, previous=None, listening=False, previous_rule=None, bdt_phase=None):
     return _select(
         risk,
         result,
@@ -35,6 +35,7 @@ def choose(risk, result, previous=None, listening=False, previous_rule=None):
         previous,
         listening_mode=listening,
         previous_rule=previous_rule,
+        bdt_phase=bdt_phase,
     )
 
 
@@ -55,6 +56,13 @@ def analysis(**fields) -> MessageAnalysis:
 
 
 # --- Her kural kendi stratejisini seçer ---------------------------------------------------
+
+BDT_CASE_PHASES = {
+    "K19b_bdt_onay": "onay",
+    "K19c_bdt_dusunce": "dusunce",
+    "K19d_bdt_inceleme": "inceleme",
+    "K19e_bdt_adim": "adim",
+}
 
 RULE_CASES = [
     ("K1_kriz", "high", analysis(), "guvenlik_akisi"),
@@ -105,6 +113,10 @@ RULE_CASES = [
     ("K17_duyguyu_anlamak", "low", analysis(konusma_amaci="duyguyu_anlamak"), "duygu_kesfi"),
     ("K18_bilgi", "low", analysis(konusma_amaci="bilgi_almak"), "psikoegitim"),
     ("K19_analiz_yok", "low", None, "destekleyici_dinleme"),
+    ("K19b_bdt_onay", "low", analysis(), "oz_farkindalik_bdt"),
+    ("K19c_bdt_dusunce", "low", analysis(), "oz_farkindalik_bdt"),
+    ("K19d_bdt_inceleme", "low", analysis(), "sokratik_sorgulama"),
+    ("K19e_bdt_adim", "low", analysis(), "oz_farkindalik_bdt"),
     ("K20_varsayilan", "low", analysis(), "destekleyici_dinleme"),
     (
         "K20_varsayilan",
@@ -141,6 +153,7 @@ def test_each_rule_selects_its_strategy(rule_id, risk, result, strategy) -> None
         result,
         listening=rule_id == "K7_dinleme_modu",
         previous_rule="K15_olumsuz_davranis" if rule_id == "K15b_davranis_dogrulama" else None,
+        bdt_phase=BDT_CASE_PHASES.get(rule_id),
     )
     assert (decision.kural_id, decision.strateji) == (rule_id, strategy)
     assert decision.gerekce
@@ -545,8 +558,9 @@ def test_reproposed_hypothesis_is_not_evidence(client, auth_headers, conversatio
     send(client, auth_headers, conversation_id, "Hep onu izliyorlar.")
 
     trace = last_trace(db)
-    assert trace["strategy"]["rule_id"] == "K20_varsayilan"
-    assert trace["strategy"]["evidence"] == []
+    # PR A: 3. mesajda BDT izin sorusu gelir; tahmin kanıt sayılmadığı için K13 seçilmez.
+    assert trace["strategy"]["rule_id"] == "K19b_bdt_onay"
+    assert trace["strategy"]["evidence"] == ["risk: low", "BDT adımı: onay", "analiz yapıldı"]
     assert [h["basis"] for h in trace["hypotheses"]["active"]] == [None]
 
 
@@ -657,7 +671,7 @@ def test_rejected_hypothesis_is_not_evidence_again(
         send(client, auth_headers, conversation_id, text)
 
     trace = last_trace(db)
-    assert trace["strategy"]["strategy"] == "destekleyici_dinleme"
+    assert trace["strategy"]["rule_id"] != "K13_kiskanclik_karsilastirma"  # PR A: K19b olabilir
     assert trace["hypotheses"]["active"] == []
     assert hypotheses_rows(db)["kiskanclik"].status == "reddedildi"
 

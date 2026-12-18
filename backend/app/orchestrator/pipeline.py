@@ -46,7 +46,7 @@ from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
 from app.safety.risk.redaction import redact_for_llm
-from app.strategy import hypotheses, selector
+from app.strategy import bdt_flow, hypotheses, selector
 from app.strategy.selector import StrategyDecision
 from app.users.models import Profile
 
@@ -295,6 +295,32 @@ FEELING_RETRY_INSTRUCTION = (
     ' bildirmeden yaz. Kullanıcının cevabını onaylamak istiyorsan "Bunu paylaştığın için'
     ' teşekkür ederim" gibi duygu içermeyen bir ifade kullan.'
 )
+
+
+# PR A (BDT esinli yansıtma, 2026-12-18): asistan terapist rolüne girmez, tanı koymaz. Kural
+# system_tr.md'de; bu desen, model kurala uymadığında o cümleyi yanıttan çıkarır.
+ROLE_CLAIM = re.compile(
+    r"\b(terapistin olarak|terapist olarak|terapistiniz|terapistinim|psikolo[ğg]un olarak"
+    r"|terapi seans\w*|seans[ıi]m[ıi]z\w*|(bu|bug[üu]nk[üu]|sonraki|gelecek) seans\w*"
+    r"|[öo]dev(in)? (verelim|vereyim|veriyorum|verece[ğg]im)\b|tedavi (plan|s[üu]re[çc])\w*)"
+    r"|\b(sende|sizde) (depresyon|anksiyete bozuklu[ğg]u|bipolar|obsesif kompulsif"
+    r"|travma sonras[ıi] stres|ki[şs]ilik bozuklu[ğg]u|dikkat eksikli[ğg]i)\w*"
+    r"( \w+)? (var|olabilir|g[öo]r[üu]l[üu]yor)",
+    re.IGNORECASE,
+)
+
+# BDT adımlarında soru sormak adımın kendisidir; "art arda soru sorma" kuralı uygulanmaz.
+BDT_RULES = {"K19b_bdt_onay", "K19c_bdt_dusunce", "K19d_bdt_inceleme", "K19e_bdt_adim"}
+
+
+def remove_role_claims(reply: str) -> str:
+    """Terapist rolü ya da tanı içeren cümleyi çıkarır; geriye bir şey kalmazsa olduğu gibi."""
+    paragraphs = []
+    for paragraph in reply.split("\n"):
+        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
+        paragraphs.append(" ".join(s for s in sentences if not ROLE_CLAIM.search(s)))
+    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
+    return cleaned or reply
 
 
 def has_feeling_claim(reply: str) -> bool:
@@ -722,6 +748,8 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         db, conversation.id, user_message.id, recent_ids, analysis, rejection_turn
     )
     trace["listening_mode"] = update_listening_mode(conversation, analysis)
+    # PR A: BDT esinli adım (geçişler kodda; app/strategy/bdt_flow.py).
+    bdt_change = bdt_flow.advance(conversation, risk.level, analysis, conversation.listening_mode)
     decision = selector.select(
         risk.level,
         analysis,
@@ -729,7 +757,11 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         before.get("strategy", {}).get("strategy"),
         listening_mode=conversation.listening_mode,
         previous_rule=before.get("strategy", {}).get("rule_id"),
+        bdt_phase=conversation.bdt_phase,
     )
+    bdt_step = decision.kural_id in BDT_RULES
+    conversation.bdt_asked = bdt_step
+    trace["bdt"] = {**bdt_change.trace(), "used": bdt_step, "turns": conversation.bdt_turns}
     trace["strategy"] = decision.trace()
     trace["hypotheses"] = {
         **{k: v for k, v in hypothesis_summary.items() if v},
@@ -817,6 +849,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         # E3: ret turunda kullanıcının kendi kelimesi üzerinden tek açık soruya izin verilir.
         no_question = (
             not safety_check
+            and not bdt_step
             and not verification_question
             and not (rejection_turn and not conversation.listening_mode)
             and last_reply_asked_question(db, conversation.id)
@@ -875,6 +908,11 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 if has_feeling_claim(reply):
                     reply = remove_feeling_sentences(reply)
                     feeling["removed"] = True
+            role_removed = False
+            if ROLE_CLAIM.search(reply):
+                cleaned = remove_role_claims(reply)
+                role_removed = cleaned != reply
+                reply = cleaned
             emergency_removed = False
             if no_emergency and "112" in reply:
                 cleaned = remove_emergency_sentences(reply)
@@ -905,6 +943,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "no_emergency_instruction": no_emergency,
                 "emergency_in_reply": "112" in strip_reminder(reply),
                 "emergency_removed": emergency_removed,
+                "role_claim_removed": role_removed,
                 "feeling_claim": feeling,
             }
         except LLMError as exc:

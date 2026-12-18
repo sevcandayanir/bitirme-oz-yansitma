@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.security import hash_password, verify_password
 from app.users.models import Consent, Profile, User
-from app.users.schemas import ConsentType, ProfileData
+from app.users.schemas import ConsentType, MemoryData, ProfileData
 
 
 class NicknameTakenError(Exception):
@@ -56,6 +56,21 @@ def update_profile(db: Session, user_id: uuid.UUID, data: ProfileData) -> Profil
     db.add(profile)
     db.commit()
     return ProfileData.model_validate(profile)
+
+
+def get_memory(db: Session, user_id: uuid.UUID) -> MemoryData:
+    profile = db.get(Profile, user_id)
+    return MemoryData.model_validate(profile) if profile else MemoryData()
+
+
+def update_memory(db: Session, user_id: uuid.UUID, data: MemoryData) -> MemoryData:
+    """PR B: onay kapalıysa özet tutulmaz (gönderilen özet de yok sayılır ve silinir)."""
+    profile = db.get(Profile, user_id) or Profile(user_id=user_id)
+    profile.memory_opt_in = data.memory_opt_in
+    profile.memory_summary = data.memory_summary if data.memory_opt_in else None
+    db.add(profile)
+    db.commit()
+    return MemoryData.model_validate(profile)
 
 
 def add_consent(db: Session, user_id: uuid.UUID, consent_type: ConsentType) -> Consent:

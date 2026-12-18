@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import {
   createConversation,
+  deleteConversation,
   getDemoMode,
   listConversations,
   listMessages,
   sendMessage,
+  type Conversation,
   type Message,
 } from '../api/chat'
 import { Brand, LogoMark } from './Logo'
@@ -26,6 +28,8 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [demoMode, setDemoMode] = useState(false)
+  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [showList, setShowList] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
 
   const handleError = (err: unknown) => {
@@ -36,8 +40,9 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   // Açılışta son konuşmayı yükler; hiç yoksa yeni bir konuşma başlatır.
   useEffect(() => {
     ;(async () => {
-      const conversations = await listConversations()
-      const conversation = conversations[0] ?? (await createConversation())
+      const existing = await listConversations()
+      const conversation = existing[0] ?? (await createConversation())
+      setConversations(existing.length ? existing : [conversation])
       setConversationId(conversation.id)
       setMessages(await listMessages(conversation.id))
       setDemoMode(await getDemoMode())
@@ -82,12 +87,48 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   async function startNew() {
     try {
       const conversation = await createConversation()
+      setConversations(await listConversations())
       setConversationId(conversation.id)
       setMessages([])
+      setShowList(false)
     } catch (err) {
       handleError(err)
     }
   }
+
+  async function open(id: string) {
+    try {
+      setConversationId(id)
+      setMessages(await listMessages(id))
+      setShowList(false)
+    } catch (err) {
+      handleError(err)
+    }
+  }
+
+  async function remove(id: string) {
+    if (!window.confirm('Bu sohbet ve tüm mesajları kalıcı olarak silinsin mi?')) return
+    try {
+      await deleteConversation(id)
+      const rest = await listConversations()
+      setConversations(rest)
+      if (id === conversationId) {
+        if (rest[0]) await open(rest[0].id)
+        else await startNew()
+      }
+    } catch (err) {
+      handleError(err)
+    }
+  }
+
+  const label = (c: Conversation) =>
+    c.title ??
+    new Date(c.created_at).toLocaleString('tr-TR', {
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
 
   return (
     <main className="chat">
@@ -96,6 +137,9 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
         <nav>
           <button className="ghost" onClick={startNew}>
             + Yeni konuşma
+          </button>
+          <button className="ghost" onClick={() => setShowList((v) => !v)} aria-expanded={showList}>
+            Sohbetlerim
           </button>
           <button className="ghost" onClick={onOpenProfile}>
             Profilim
@@ -111,10 +155,31 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
         112’yi arayın.
       </p>
 
+      {showList && (
+        <ul className="conversation-list" aria-label="Sohbetlerim">
+          {conversations.map((c) => (
+            <li key={c.id} className={c.id === conversationId ? 'active' : undefined}>
+              <button type="button" className="ghost" onClick={() => open(c.id)}>
+                {label(c)}
+              </button>
+              <button
+                type="button"
+                className="ghost danger"
+                onClick={() => remove(c.id)}
+                aria-label={`${label(c)} sohbetini sil`}
+              >
+                Sil
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <section className="messages" aria-live="polite">
         {messages.length === 0 && (
           <div className="empty">
             <LogoMark size={56} />
+            <p className="greeting">Merhaba, bugün nasılsın?</p>
             <p>Aklından geçenleri yazarak başlayabilirsin.</p>
             <div className="starters">
               {STARTERS.map((s) => (

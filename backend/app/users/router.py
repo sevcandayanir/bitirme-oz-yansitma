@@ -9,6 +9,7 @@ from app.users.schemas import (
     ConsentRequest,
     ConsentResponse,
     LoginRequest,
+    MemoryData,
     ProfileData,
     RegisterRequest,
     TokenResponse,
@@ -58,6 +59,17 @@ def read_profile(user: CurrentUser, db: DbSession) -> ProfileData:
 def replace_profile(body: ProfileData, user: CurrentUser, db: DbSession) -> ProfileData:
     """Profili tamamen değiştirir; gönderilmeyen veya boş alanlar silinir."""
     return service.update_profile(db, user.id, body)
+
+
+@me_router.get("/memory")
+def read_memory(user: CurrentUser, db: DbSession) -> MemoryData:
+    return service.get_memory(db, user.id)
+
+
+@me_router.put("/memory")
+def replace_memory(body: MemoryData, user: CurrentUser, db: DbSession) -> MemoryData:
+    """Onayı ve özeti değiştirir. Onay kapatılırsa özet silinir."""
+    return service.update_memory(db, user.id, body)
 
 
 @me_router.get("/consents")

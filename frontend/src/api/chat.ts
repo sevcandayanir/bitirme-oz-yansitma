@@ -15,6 +15,9 @@ export const listConversations = () => api<Conversation[]>('/conversations')
 export const createConversation = () =>
   api<Conversation>('/conversations', { method: 'POST', body: JSON.stringify({}) })
 
+export const deleteConversation = (conversationId: string) =>
+  api<void>(`/conversations/${conversationId}`, { method: 'DELETE' })
+
 export const listMessages = (conversationId: string) =>
   api<Message[]>(`/conversations/${conversationId}/messages`)
 

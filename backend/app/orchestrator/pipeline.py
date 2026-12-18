@@ -38,6 +38,7 @@ from app.knowledge.embeddings import get_embedder
 from app.knowledge.retrieval import RetrievedChunk, retrieve
 from app.llm.base import LLMClient, LLMError, LLMMessage
 from app.llm.prompt_loader import load_prompt
+from app.memory.summary import memory_context
 from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
 from app.safety import flow
@@ -816,9 +817,14 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)
         system = load_prompt("system_tr")
-        profile_text = profile_context(db.get(Profile, conversation.user_id))
+        profile = db.get(Profile, conversation.user_id)
+        profile_text = profile_context(profile)
         if profile_text:
             system = f"{system}\n\n{profile_text}"
+        # PR B: kullanıcının onayladığı sohbetler arası kısa not.
+        memory_text = memory_context(profile)
+        if memory_text:
+            system = f"{system}\n\n{memory_text}"
         # D4: 112 / destek bilgisinin tek kaynağı kod; LLM 112 yazmaz (2026-12-18'den beri her
         # turda). Hatırlatma yalnızca orta seviyede, kendine zarar ifadesi varsa ve 112 bu
         # konuşmada daha önce verilmediyse eklenir.
@@ -929,6 +935,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),
                 "profile_context": profile_text is not None,
+                "memory_context": memory_text is not None,
                 "no_question_turn": no_question,
                 "safety_check": safety_check,
                 "hypothesis_instruction": use_hypotheses or rejection_turn,

@@ -99,6 +99,22 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
   "Asistanın son sorusu" birlikte incelemeyi öneriyorsa ("Bunu birlikte biraz incelemek ister
   misin?") kullanıcının kabulü ("olur", "evet", "tamam, bakalım") analize_izin, reddi ("şimdi
   değil", "istemiyorum, sadece anlatmak istiyorum") yalnizca_dinlenmek olur. Belirsizse yok.
+- **durum**: Duyguyu ya da düşünceyi tetikleyen olay, kullanıcının sözüne yakın ve kısa
+  ("toplantıda söz almam gerekti"). Mesajda somut bir olay ya da durum anlatılmıyorsa null.
+  Önceki mesajlardaki durumu bu mesaja taşıma.
+- **davranis**: Kullanıcının o durumda ne yaptığı ya da ne yapmadığı, kendi anlatımına yakın ve
+  kısa ("sustum", "telefonu kapattım"). Kullanıcı bir davranış anlatmıyorsa null; tahmin etme.
+- **davranis_turu**: davranis alanının gözlemsel türü: "geri_cekilme" (insanlardan ya da
+  etkinliklerden uzaklaşma, susma, kapanma), "kacinma" (korkulan durumdan uzak durma),
+  "erteleme", "guvence_arama" (başkalarına tekrar tekrar sorma, onay arama), "diger" ya da
+  "yok" (davranış anlatılmadı). Bu bir kişilik yorumu değildir ("kaçıngan birisin" gibi
+  düşünme); yalnızca anlatılan davranışı adlandırır.
+- **pratik_sorun**: Mesajda çözülebilir, somut bir pratik sorun anlatılıyorsa true ("kira
+  artışını ödeyemiyorum", "üç ödevin teslimi aynı gün"). Yalnızca duygu ya da genel bir sıkıntı
+  anlatılıyorsa false. Kullanıcının asistandan karar istemesi (karar_talebi) pratik sorun değildir.
+- **hedef_ifadesi**: Kullanıcı neyin farklı olmasını istediğini kendisi söylüyorsa onun kısa
+  ifadesi ("toplantıda en az bir kez fikrimi söylemek"). Söylemediyse null; hedef uydurma.
+  Bu alanların hiçbirine tanı ya da hastalık adı, şiddet derecesi ya da kişilik etiketi yazma.
 - **guven**: Değerlendirmene ne kadar güvendiğin (0-1). Kalibre ol: 0,9 ve üzeri yalnızca her alan
   metinde açıkça görünüyorsa. Kısa, belirsiz ya da tek kelimelik mesajlarda ve çarpıtmayı
   tahmin ettiğin durumlarda 0,4-0,7 arası ver.
@@ -110,7 +126,14 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
 → konu: kariyer_is, duygular: [hayal_kirikligi, kaygi], otomatik_dusunce: "Artık hiçbir işe
 giremeyeceğim.", carpitma: asiri_genelleme, konusma_amaci: dusunceyi_incelemek,
 etik_kategori: normal, yogunluk: orta, kararsizlik: false, olasi_mekanizmalar: [],
-kisilerarasi_etki: yok
+kisilerarasi_etki: yok, durum: "iş görüşmesinde reddedildim", davranis: null, davranis_turu: yok,
+pratik_sorun: false, hedef_ifadesi: null
+
+Şimdiki mesaj: "Toplantıda söz almam gerekince saçmalayacağım diye düşündüm, çok kaygılandım ve
+sustum. Keşke en azından bir kez fikrimi söyleyebilsem."
+→ duygular: [kaygi], olasi_duygular: [utanc], otomatik_dusunce: "Saçmalayacağım.",
+durum: "toplantıda söz almam gerekti", davranis: "sustum", davranis_turu: geri_cekilme,
+hedef_ifadesi: "toplantıda bir kez fikrimi söylemek"
 
 Şimdiki mesaj: "Arkadaşım çok güzel, herkes ona bakıyor. Ona bilerek yakışmayan kıyafet seçiyorum."
 → duygular: [belirsiz], olasi_duygular: [kiskanclik], otomatik_dusunce: null, carpitma: yok,

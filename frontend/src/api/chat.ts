@@ -71,6 +71,12 @@ export type Trace = {
     dinleme_tercihi?: string
     kisilerarasi_etki?: string
     guven?: number
+    // Formülasyon (F1); metin alanları yalnızca demo modunda gelir.
+    durum?: string | null
+    davranis?: string | null
+    davranis_turu?: string
+    pratik_sorun?: boolean
+    hedef_ifadesi?: string | null
   }
   safety?: {
     before: string
@@ -106,6 +112,9 @@ export type Trace = {
     answered?: string | null
     active: { mechanism: string; status: string; origin: string; basis?: string | null }[]
   }
+  // BDT esinli adım (PR A) ve vaka formülasyonu (F1, gözlem modu: yanıtı değiştirmez)
+  bdt?: { before: string; after: string; reason: string; used: boolean; turns: number }
+  formulation?: FormulationTrace
   rag?: {
     used: boolean
     reason?: string | null
@@ -132,6 +141,35 @@ export type Trace = {
     hypothesis_instruction?: boolean
     no_question_turn?: boolean
     error?: string
+  }
+}
+
+export type FormulationCycle = {
+  status: string
+  said: string[]
+  missing: string[]
+  duygular: string[]
+  davranis_turu?: string | null
+  fields?: { durum?: string; dusunce?: string; davranis?: string }
+}
+
+export type FormulationTrace = {
+  mode: string
+  updated: boolean
+  reason?: string | null
+  error?: string
+  changes?: { kind: string; action: string; reason: string; field?: string; fields?: string[] }[]
+  state?: {
+    problems: {
+      status: string
+      konu: string | null
+      pratik_sorun: boolean
+      active: boolean
+      text?: string | null
+      cycles: FormulationCycle[]
+      goals: { status: string; text?: string | null }[]
+    }[]
+    plan: { technique: string | null; step: string | null }
   }
 }
 

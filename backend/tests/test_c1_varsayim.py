@@ -9,7 +9,7 @@ import pytest
 
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.context import profile_context
-from app.orchestrator.pipeline import (
+from app.safety.validator.rules import (
     FEELING_RETRY_INSTRUCTION,
     has_feeling_claim,
     remove_feeling_sentences,

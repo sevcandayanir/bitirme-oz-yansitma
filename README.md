@@ -250,3 +250,10 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
   değil, ret turunda yeni tahmin yok, karşı tarafın bakış açısı bağlama göre ve nasihatsiz,
   kesin yargı / ihtiyatlı yorum ayrımı, söylenen öfke için kelime keşfi (K14b), çelişkili duygu
   (K12b), davranış sonrası doğrulama (K15b); 368 test
+
+### Aşama 7: Yanıt denetimi (sürüyor)
+- PR 7a, kural katmanı (davranış değişmez): duygu iddiası, terapist rolü / tanı ve 112 süzgeçleri
+  `app/orchestrator/pipeline.py`'dan `app/safety/validator/rules.py`'a taşındı (R1-R3). Karar
+  izine `validation` (kural bulguları, deneme sayısı, sonuç; yanıt metni yazılmaz) ve `timing`
+  (risk, analiz, üretim, kural ve tur süresi, ms) alanları eklendi. Plan ve kararlar:
+  `docs/dogrulayici.md`

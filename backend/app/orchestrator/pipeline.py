@@ -11,9 +11,11 @@ Raporun 6. bölümündeki akışın iskeletidir. Aşama 6 itibarıyla adımlar:
     4. Strateji odaklı RAG: yalnızca seçilen stratejinin etiketli dokümanlarında arama
     5. Bağlam: son N mesaj ve kullanıcının profili
     6. LLM yanıtı                 -> hata olursa yedek metin döner
-    7. Kaydet: mesajlar, risk olayı ve karar izi
+    6b. Yanıt denetimi (Aşama 7): kural katmanı (app/safety/validator/rules.py); LLM hakemi
+        sonraki adımda eklenecek
+    7. Kaydet: mesajlar, risk olayı, karar izi ve adım süreleri
 
-Sonraki aşamalarda yanıt doğrulama (7) ve bellek (8) adımları buraya eklenecek.
+Bellek (8) adımı buraya eklenecek.
 AI bileşenleri birbirini çağırmaz; hepsini bu dosya sırayla çağırır.
 
 Mahremiyet: mesaj içeriği log'a yazılmaz; karar izinde ve risk olaylarında da metin değil,
@@ -22,6 +24,7 @@ yalnızca kararlar tutulur.
 
 import logging
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any
@@ -47,6 +50,7 @@ from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
 from app.safety.risk.redaction import redact_for_llm
+from app.safety.validator import rules
 from app.strategy import bdt_flow, hypotheses, selector
 from app.strategy.selector import StrategyDecision
 from app.users.models import Profile
@@ -278,76 +282,8 @@ def without_emergency_rules(text: str) -> str:
     return "\n".join(kept)
 
 
-# Ç1 (Sevcan, 2026-12-16): yapay zekâ insani duygu iddiasında bulunmaz ("Bunu duymak içimi
-# rahatlattı"). Kural system_tr.md'de; bu desen, model kurala uymadığında yanıtı yakalar.
-FEELING_CLAIM = re.compile(
-    r"i[çc]imi (rahatlat|[ıi]s[ıi]t|burk|ac[ıi]t)"
-    r"|i[çc]im (rahatla|[ıi]s[ıi]n|burkul|ac[ıi]d)"
-    r"|\bbeni (de |[çc]ok )?"
-    r"(mutlu (etti|ediyor)|sevindir|[üu]zd[üu]|[üu]z[üu]yor|rahatlatt|duygulandır)"
-    r"|\b(sevindim|rahatlad[ıi]m|[üu]z[üu]ld[üu]m|mutlu oldum|duyguland[ıi]m|endi[şs]elendim)\b"
-    r"|seni [öo]zledim",
-    re.IGNORECASE,
-)
-
-FEELING_RETRY_INSTRUCTION = (
-    '## Düzeltme\n\nÖnceki taslak yanıtında kendi duygunu bildiren bir ifade vardı (ör. "içimi'
-    ' rahatlattı", "sevindim", "üzüldüm"). Bir yapay zekâsın; duygun yokmuş gibi değil, duygu'
-    ' bildirmeden yaz. Kullanıcının cevabını onaylamak istiyorsan "Bunu paylaştığın için'
-    ' teşekkür ederim" gibi duygu içermeyen bir ifade kullan.'
-)
-
-
-# PR A (BDT esinli yansıtma, 2026-12-18): asistan terapist rolüne girmez, tanı koymaz. Kural
-# system_tr.md'de; bu desen, model kurala uymadığında o cümleyi yanıttan çıkarır.
-ROLE_CLAIM = re.compile(
-    r"\b(terapistin olarak|terapist olarak|terapistiniz|terapistinim|psikolo[ğg]un olarak"
-    r"|terapi seans\w*|seans[ıi]m[ıi]z\w*|(bu|bug[üu]nk[üu]|sonraki|gelecek) seans\w*"
-    r"|[öo]dev(in)? (verelim|vereyim|veriyorum|verece[ğg]im)\b|tedavi (plan|s[üu]re[çc])\w*)"
-    r"|\b(sende|sizde) (depresyon|anksiyete bozuklu[ğg]u|bipolar|obsesif kompulsif"
-    r"|travma sonras[ıi] stres|ki[şs]ilik bozuklu[ğg]u|dikkat eksikli[ğg]i)\w*"
-    r"( \w+)? (var|olabilir|g[öo]r[üu]l[üu]yor)",
-    re.IGNORECASE,
-)
-
 # BDT adımlarında soru sormak adımın kendisidir; "art arda soru sorma" kuralı uygulanmaz.
 BDT_RULES = {"K19b_bdt_onay", "K19c_bdt_dusunce", "K19d_bdt_inceleme", "K19e_bdt_adim"}
-
-
-def remove_role_claims(reply: str) -> str:
-    """Terapist rolü ya da tanı içeren cümleyi çıkarır; geriye bir şey kalmazsa olduğu gibi."""
-    paragraphs = []
-    for paragraph in reply.split("\n"):
-        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
-        paragraphs.append(" ".join(s for s in sentences if not ROLE_CLAIM.search(s)))
-    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
-    return cleaned or reply
-
-
-def has_feeling_claim(reply: str) -> bool:
-    return FEELING_CLAIM.search(reply) is not None
-
-
-def remove_feeling_sentences(reply: str) -> str:
-    """Yeniden üretimden sonra da duygu iddiası kaldıysa o cümle çıkarılır. Geriye bir şey
-    kalmazsa yanıt olduğu gibi bırakılır."""
-    paragraphs = []
-    for paragraph in reply.split("\n"):
-        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
-        paragraphs.append(" ".join(s for s in sentences if not has_feeling_claim(s)))
-    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
-    return cleaned or reply
-
-
-def remove_emergency_sentences(reply: str) -> str:
-    """Son koruma: 112 yazılmaması gereken bir turda model yine de yazdıysa o cümle çıkarılır.
-    Geriye bir şey kalmazsa yanıt olduğu gibi bırakılır."""
-    paragraphs = []
-    for paragraph in reply.split("\n"):
-        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
-        paragraphs.append(" ".join(s for s in sentences if "112" not in s))
-    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
-    return cleaned or reply
 
 
 def safety_context_instruction(state: str) -> str:
@@ -624,6 +560,20 @@ def previous_trace(db: Session, conversation_id) -> dict:
     return data or {}
 
 
+def elapsed_ms(started: float) -> int:
+    return round((time.perf_counter() - started) * 1000)
+
+
+def timed(timings: dict[str, Any] | None, key: str, fn, *args, **kwargs):
+    """fn'i çalıştırır ve süresini (ms) timings[key]'e yazar; hata olsa da süre kaydedilir."""
+    started = time.perf_counter()
+    try:
+        return fn(*args, **kwargs)
+    finally:
+        if timings is not None:
+            timings[key] = elapsed_ms(started)
+
+
 def assess_and_analyze(
     text: str,
     llm: LLMClient,
@@ -633,10 +583,11 @@ def assess_and_analyze(
     asked: str | None = None,
     last_question: str | None = None,
     safety_question: bool = True,
+    timings: dict[str, Any] | None = None,
 ) -> tuple[service.RiskResult, MessageAnalysis | None]:
     """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
     kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
-    kriz metni dış servise gönderilmez)."""
+    kriz metni dış servise gönderilmez). timings verilirse her adımın süresi (ms) yazılır."""
     kwargs = {
         "previous": context,
         "recent_crisis": recent_crisis,
@@ -644,10 +595,13 @@ def assess_and_analyze(
         "safety_question": safety_question,
     }
     if at_least(lexicon.check(text).level, "high"):
-        return service.assess(text, llm, **kwargs), None
+        return timed(timings, "risk_ms", service.assess, text, llm, **kwargs), None
     with ThreadPoolExecutor(max_workers=2) as pool:
-        risk_job = pool.submit(service.assess, text, llm, **kwargs)
+        risk_job = pool.submit(timed, timings, "risk_ms", service.assess, text, llm, **kwargs)
         analysis_job = pool.submit(
+            timed,
+            timings,
+            "analysis_ms",
             analyze,
             llm,
             text,
@@ -661,7 +615,10 @@ def assess_and_analyze(
 
 def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMClient) -> Exchange:
     settings = get_settings()
+    turn_started = time.perf_counter()
     trace: dict[str, Any] = {"pipeline_version": "asama-6"}
+    # Aşama 7: adım süreleri (ms). Yol haritasındaki "ortalama yanıt süresi" ölçütü için.
+    timings: dict[str, Any] = {}
 
     previous_assistant = last_assistant_id(db, conversation.id)
     user_message = Message(conversation_id=conversation.id, role="user", content=text)
@@ -686,6 +643,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     prior_hypotheses = hypotheses.active(db, conversation.id, recent_ids)
     open_labels = [h.mechanism for h in prior_hypotheses if h.status == "dogrulanmamis"]
     asked = hypotheses.asked_hypothesis(db, conversation.id, previous_assistant)
+    step_started = time.perf_counter()
     risk, analysis = assess_and_analyze(
         text,
         llm,
@@ -695,7 +653,9 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         asked.mechanism if asked else None,
         last_question,
         safety_question,
+        timings=timings,
     )
+    timings["risk_analysis_ms"] = elapsed_ms(step_started)
     # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
     if analysis and analysis.etik_kategori == "kriz" and risk.level == "low":
         risk = replace(
@@ -813,6 +773,8 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             "reason": "safety_flow",
             "safety_text": safety_reply.key,
         }
+        # Güvenlik akışının sabit metinleri onaylı olduğu için denetlenmez.
+        trace["validation"] = {"checked": False, "reason": "safety_flow"}
     else:
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)
@@ -903,27 +865,42 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             system = f"{system}\n\n{ethics_text}"
         system = f"{system}\n\n{emotion_instruction(analysis)}"
         try:
+            step_started = time.perf_counter()
             result = llm.generate(system, history)
+            generation_ms = elapsed_ms(step_started)
             reply, kind = strip_reminder(result.text), "normal"
-            feeling = {"detected": has_feeling_claim(reply), "regenerated": False, "removed": False}
-            if feeling["detected"]:
-                # Ç1: bir kez yeniden üretilir; yine olursa yalnızca o cümle çıkarılır.
-                retry = llm.generate(f"{system}\n\n{FEELING_RETRY_INSTRUCTION}", history)
-                feeling["regenerated"] = True
-                result, reply = retry, strip_reminder(retry.text)
-                if has_feeling_claim(reply):
-                    reply = remove_feeling_sentences(reply)
-                    feeling["removed"] = True
-            role_removed = False
-            if ROLE_CLAIM.search(reply):
-                cleaned = remove_role_claims(reply)
-                role_removed = cleaned != reply
-                reply = cleaned
-            emergency_removed = False
-            if no_emergency and "112" in reply:
-                cleaned = remove_emergency_sentences(reply)
-                emergency_removed = cleaned != reply
-                reply = cleaned
+            # 6b. Yanıt denetimi, kural katmanı (Aşama 7). Davranış Aşama 6 ile aynıdır.
+            rules_started = time.perf_counter()
+            regenerate = rules.needs_regeneration(reply)
+            rules_ms = (time.perf_counter() - rules_started) * 1000
+            if regenerate:
+                # Ç1 (R2): bir kez yeniden üretilir; yine olursa yalnızca o cümle çıkarılır.
+                step_started = time.perf_counter()
+                result = llm.generate(f"{system}\n\n{rules.FEELING_RETRY_INSTRUCTION}", history)
+                generation_ms += elapsed_ms(step_started)
+                reply = strip_reminder(result.text)
+            checked = rules.clean_reply(reply, no_emergency=no_emergency, final=regenerate)
+            rules_ms += checked.duration_ms
+            reply = checked.reply
+            findings = [rules.Finding("R2", "yeniden_uretim")] if regenerate else []
+            findings += checked.findings
+            feeling = {
+                "detected": regenerate,
+                "regenerated": regenerate,
+                "removed": checked.has("R2"),
+            }
+            role_removed = checked.changed("R1")
+            emergency_removed = checked.changed("R3")
+            timings["generation_ms"] = generation_ms
+            timings["rules_ms"] = round(rules_ms, 2)
+            trace["validation"] = {
+                "checked": True,
+                "layers": ["kural"],
+                "attempts": 2 if regenerate else 1,
+                "result": "yeniden_uretildi" if regenerate else "gecti",
+                "findings": [f.trace() for f in findings],
+                "judge": {"called": False},
+            }
             # Yanıtta 112 zaten geçiyorsa hatırlatma eklenmez (aynı turda iki kez olmasın).
             add_reminder = will_remind and "112" not in reply
             if add_reminder:
@@ -960,6 +937,8 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             if self_harm and not emergency_before:
                 reply = f"{reply}\n\n{texts['short_emergency_line']}"
             trace["llm"] = {"called": True, "provider": llm.provider, "error": str(exc)}
+            # LLM hatasındaki yedek mesaj onaylı metindir; denetlenmez.
+            trace["validation"] = {"checked": False, "reason": "llm_error"}
 
     # 4. Kaydet
     assistant_message = Message(
@@ -976,6 +955,8 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             hypotheses.record_question(
                 db, conversation.id, trace["llm"]["verification_target"], assistant_message.id
             )
+    timings["total_ms"] = elapsed_ms(turn_started)
+    trace["timing"] = timings
     db.add(PipelineTrace(message_id=assistant_message.id, data=trace))
     db.commit()
     logger.info("Mesaj işlendi: tür=%s, risk=%s (%s)", kind, risk.level, risk.source)

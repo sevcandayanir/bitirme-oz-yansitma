@@ -613,18 +613,6 @@ def update_listening_mode(conversation: Conversation, analysis: MessageAnalysis 
     return {"active": conversation.listening_mode, "changed": before != conversation.listening_mode}
 
 
-def previous_trace(db: Session, conversation_id) -> dict:
-    """Konuşmadaki son asistan yanıtının karar izi (yoksa boş sözlük)."""
-    data = db.scalar(
-        select(PipelineTrace.data)
-        .join(Message, Message.id == PipelineTrace.message_id)
-        .where(Message.conversation_id == conversation_id)
-        .order_by(Message.created_at.desc())
-        .limit(1)
-    )
-    return data or {}
-
-
 def observe_formulation(
     db: Session,
     conversation: Conversation,
@@ -649,6 +637,18 @@ def observe_formulation(
     except Exception as exc:  # noqa: BLE001 - gözlem modu sohbeti durdurmamalı
         logger.warning("Formülasyon güncellenemedi: %s", type(exc).__name__)
         return {"mode": "gozlem", "updated": False, "error": type(exc).__name__}
+
+
+def previous_trace(db: Session, conversation_id) -> dict:
+    """Konuşmadaki son asistan yanıtının karar izi (yoksa boş sözlük)."""
+    data = db.scalar(
+        select(PipelineTrace.data)
+        .join(Message, Message.id == PipelineTrace.message_id)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    return data or {}
 
 
 def assess_and_analyze(

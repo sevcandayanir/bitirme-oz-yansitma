@@ -1,7 +1,7 @@
 """Vaka formülasyonu (F1, gözlem modu): formulations ve formulation_items tabloları.
 
 Revision ID: c4f1a8e2d9b6
-Revises: 9d2b7c4e5a18
+Revises: b7e3d5a1c908
 Create Date: 2026-12-22 12:30:00.000000
 
 """
@@ -14,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "c4f1a8e2d9b6"
-down_revision: str | None = "9d2b7c4e5a18"
+down_revision: str | None = "b7e3d5a1c908"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

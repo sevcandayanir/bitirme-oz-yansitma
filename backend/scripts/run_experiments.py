@@ -71,6 +71,16 @@ def guard_note(guard: dict | None) -> str:
     return "; ".join(parts)
 
 
+def validation_note(validation: dict | None) -> str:
+    """Denetimin sonucu ve bulgu kodları (yeniden üretim ve yedek oranları buradan sayılır)."""
+    if not validation or not validation.get("checked"):
+        return f"yapılmadı ({(validation or {}).get('reason')})"
+    codes = [f"{f['code']}/{f['action']}" for f in validation["findings"]]
+    return f"{validation['result']}, {validation['attempts']} aday; bulgular: " + (
+        ", ".join(codes) or "yok"
+    )
+
+
 def describe_turn(step: dict, trace: dict, analysis: MessageAnalysis | None, reply: str) -> str:
     strategy = trace.get("strategy", {})
     rag = trace.get("rag", {})
@@ -130,6 +140,7 @@ def describe_turn(step: dict, trace: dict, analysis: MessageAnalysis | None, rep
         "- Duygu denetimi (E1, analizin ham çıktısı üstte): "
         + guard_note(trace.get("emotion_guard")),
         f"- Eklenen talimatlar: {', '.join(flags) or 'yok'}",
+        f"- Yanıt denetimi (Aşama 7): {validation_note(trace.get('validation'))}",
         "",
         "**3. LLM yanıtı**",
         "",

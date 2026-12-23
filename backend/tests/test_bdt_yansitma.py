@@ -14,7 +14,7 @@ from app.analysis.analyzer import MessageAnalysis
 from app.llm.fake import NEUTRAL_ANALYSIS
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.models import PipelineTrace
-from app.orchestrator.pipeline import ROLE_CLAIM, remove_role_claims
+from app.safety.validator.rules import ROLE_CLAIM, remove_role_claims
 from app.strategy import bdt_flow, selector
 
 

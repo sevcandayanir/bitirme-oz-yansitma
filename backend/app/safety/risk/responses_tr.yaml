@@ -20,7 +20,7 @@ fallback_message: |-
 daily_limit_message: |-
   Bugünlük sohbet hakkın doldu, burada duralım. Konuştuklarını biraz dinlendirmek ya da güvendiğin biriyle paylaşmak iyi gelebilir.
 
-  Kendini güvende hissetmediğin bir durum olursa buraya yine yazabilirsin.
+  Kendini güvende hissetmezsen beklemeden güvendiğin birine ulaş.
 
 # Orta risk seviyesinde, LLM yanıtının sonuna eklenen destek hatırlatması.
 support_reminder: |-

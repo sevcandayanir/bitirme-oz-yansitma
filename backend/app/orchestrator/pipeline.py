@@ -632,8 +632,9 @@ def handle_message(
 ) -> Exchange:
     """Kullanıcı mesajını işler ve asistan yanıtını kaydeder.
 
-    limited: günlük sohbet hakkı dolmuş. Risk değerlendirmesi ve kriz akışı aynen çalışır, akut
-    dönem sürüyorsa LLM yanıtı da verilir; aksi halde sabit kapanış metni döner.
+    limited: günlük sohbet hakkı dolmuş. Risk değerlendirmesi ve kriz akışının sabit metinleri
+    aynen çalışır, ama LLM hiç yanıt yazmaz: kriz ifadesi sohbeti yeniden açmanın yolu olamaz
+    (Sevcan, 2026-12-23).
     closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir."""
     settings = get_settings()
     turn_started = time.perf_counter()
@@ -797,9 +798,15 @@ def handle_message(
         }
         # Güvenlik akışının sabit metinleri onaylı olduğu için denetlenmez.
         trace["validation"] = {"checked": False, "reason": "safety_flow"}
-    elif limited and "akut" not in (change.before, change.after):
-        # Günlük hak doldu. Akut dönemde ve kullanıcının tehlikeyi reddettiği turda sohbet
-        # kesilmez; sonraki mesajda bu metinle kapanır.
+    elif limited and conversation.safety_state == "akut":
+        # Değerlendirme soruları bitti ama kullanıcı tehlikeyi reddetmedi: kapanış metni yerine
+        # sabit güvenlik takip metni verilir.
+        key = "safety_followup_no_emergency" if emergency_before else "safety_followup_message"
+        reply, kind = lexicon.responses()[key], "safety"
+        trace["safety"].update({"safety_text": key, "question": None})
+        trace["llm"] = {"called": False, "reason": "safety_flow", "safety_text": key}
+        trace["validation"] = {"checked": False, "reason": "safety_flow"}
+    elif limited:
         reply, kind = lexicon.responses()["daily_limit_message"], "limit"
         if self_harm and not emergency_before:
             reply = f"{reply}\n\n{support_reminder()}"

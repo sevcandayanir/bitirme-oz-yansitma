@@ -153,8 +153,8 @@ Aşırı kullanımı sınırlamak için her kullanıcının 24 saatte 60 dakika 
 - İki mesaj arasındaki süre sayılır, en fazla 3 dakika. Maliyet için 60 mesajlık üst sınır da vardır.
 - 30. dakikadan sonra arayüz mola önerir. Son 10 dakikada (ya da son 10 mesajda) uyarı çıkar ve
   LLM'den konuşmayı toparlaması istenir.
-- Hak dolunca sabit kapanış metni döner. **Risk değerlendirmesi ve kriz akışı kapanmaz**; akut
-  dönemdeki kullanıcının sohbeti kesilmez.
+- Hak dolunca sabit kapanış metni döner. **Risk değerlendirmesi ve kriz akışı kapanmaz**, ama
+  yalnızca sabit güvenlik metinleri gider; LLM yanıt yazmaz. Kriz ifadesi sohbeti yeniden açmaz.
 - Sayaç ayrı tablodadır (`daily_usage`, mesaj içeriği yok); sohbeti silmek hakkı sıfırlamaz.
   Bilinen sınır: kayıt anonim olduğu için ikinci bir hesap açmak engellenemez.
 

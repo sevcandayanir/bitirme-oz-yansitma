@@ -247,7 +247,7 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
           }}
           placeholder={
             usage?.state === 'doldu' && !inSafetyFlow
-              ? 'Güvende hissetmiyorsan yazabilirsin.'
+              ? 'Bugünlük sohbet hakkın doldu.'
               : 'Mesajını yaz… (Enter gönderir, Shift+Enter alt satır)'
           }
           maxLength={4000}

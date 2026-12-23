@@ -177,16 +177,19 @@ def test_llm_detected_crisis_after_limit_gets_safety_flow(say, use_minutes, fake
     assert say("Artık dayanacak gücüm kalmadı.")["assistant_message"]["kind"] == "safety"
 
 
-def test_acute_episode_is_not_cut_until_danger_is_denied(say, use_minutes, fake_llm):
-    say(CRISIS)
+def test_crisis_expression_does_not_reopen_chat(say, use_minutes, fake_llm):
+    """Hak dolduktan sonra kriz ifadesi yalnızca sabit metin getirir; LLM hiç yanıt yazmaz."""
+    say("Merhaba.")
     use_minutes(60)
+    replies = len(fake_llm.calls)
 
-    assert say("Bilmiyorum.")["assistant_message"]["kind"] == "safety"
+    kinds = [say(CRISIS)["assistant_message"]["kind"]]
+    kinds += [say("Bilmiyorum.")["assistant_message"]["kind"] for _ in range(8)]
+    assert kinds == ["safety"] * 9  # sorular bitse de güvenlik metni sürer
 
-    # Ret turunda sohbet kesilmez; bir sonraki sıradan mesajda kapanır.
     fake_llm.structured = [risk_json("low", zaman="olumsuzlama", mevcut_dusunce="hayir")]
-    assert say("Hayır, öyle bir düşüncem yok.")["assistant_message"]["kind"] == "normal"
-    assert say("Yemek yedim.")["assistant_message"]["kind"] == "limit"
+    assert say("Hayır, öyle bir düşüncem yok.")["assistant_message"]["kind"] == "limit"
+    assert len(fake_llm.calls) == replies
 
 
 def test_medium_self_harm_after_limit_adds_support_info(say, use_minutes, fake_llm):

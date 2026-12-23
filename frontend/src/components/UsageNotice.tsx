@@ -7,21 +7,13 @@ const renewal = (iso: string | null) =>
     : null
 
 // Günlük sohbet hakkının göstergesi: kalan süre, mola önerisi, son bölüm uyarısı ve kapanış.
-// inSafetyFlow: son yanıt kriz akışındansa "hakkın doldu" denmez; kişi yazmayı bırakmasın.
+// inSafetyFlow: son yanıt kriz akışındansa süreyle ilgili hiçbir şey gösterilmez.
 export function UsageNotice({ usage, inSafetyFlow }: { usage: Usage; inSafetyFlow: boolean }) {
   // Mola notu kapatıldıysa hangi 24 saatlik dönem için kapatıldığı tutulur; yeni dönemde yine çıkar.
   const [dismissedFor, setDismissedFor] = useState<string | null>(null)
   const renews = renewal(usage.renews_at)
 
-  if (usage.state === 'kapali') return null
-
-  if (inSafetyFlow) {
-    return usage.state === 'doldu' ? (
-      <p className="usage highlight" role="status">
-        Günlük süre şu an seni durdurmaz, yazmaya devam edebilirsin.
-      </p>
-    ) : null
-  }
+  if (usage.state === 'kapali' || inSafetyFlow) return null
 
   if (usage.state === 'doldu') {
     return (

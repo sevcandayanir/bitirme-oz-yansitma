@@ -1,0 +1,51 @@
+# Yedek yanıtlar (Aşama 7, PR 7b). İki aday da denetimden kalırsa LLM yanıtı yerine gönderilir.
+# TASLAK: metinler danışman onayından geçmelidir.
+#
+# metin: her zaman gönderilir ve soru içermez.
+# soru:  yalnızca o turda soru sorulabiliyorsa metnin sonuna eklenir.
+# 112 yazılmaz; destek hatırlatmasını gerektiğinde kod ekler. Metinler kullanıcı adına duygu
+# tahmin etmez ve R1-R10 kurallarından geçer (tests/test_validation_flow.py denetler).
+
+gruplar:
+  dinleme:
+    metin: Anlattıklarını okudum. Acele etmene gerek yok, istediğin yerden devam edebilirsin.
+    soru: Şu anda en çok hangi kısmını anlatmak istersin?
+  zarar_onleme:
+    metin: >-
+      Bunu burada anlatman önemli. Birine zarar verilmesini destekleyemem, ama seni bu noktaya
+      getiren şeyi konuşabiliriz.
+    soru: Seni bu noktaya getiren ne oldu?
+  kesif:
+    metin: Anlattıklarını birlikte biraz daha açabiliriz. Nereden devam edeceğini sen seçebilirsin.
+    soru: Bunların içinde en çok üzerinde durmak istediğin ne?
+  karar:
+    metin: >-
+      Bu konudaki karar sana ait, onu senin yerine veremem. İstersen senin için nelerin önemli
+      olduğuna birlikte bakabiliriz.
+    soru: Bu konuda senin için en önemli olan ne?
+  sinir:
+    metin: >-
+      Ben bir yapay zekâyım; bir insanın ya da bir uzmanın yerini tutamam. Yine de düşüncelerini ve
+      duygularını burada birlikte ele alabiliriz.
+    soru: Şu anda senin için en önemli olan ne?
+  psikoegitim:
+    metin: >-
+      Bu konuda sana eksik ya da yanlış bilgi vermek istemem. Tanı koyamam; bunu ancak bir ruh
+      sağlığı uzmanı değerlendirebilir.
+    soru: Bunu merak etmene ne yol açtı?
+
+# Strateji -> grup. Listede olmayan strateji "dinleme" grubunu kullanır.
+stratejiler:
+  destekleyici_dinleme: dinleme
+  duygusal_dogrulama: dinleme
+  guvenli_dogrulama: dinleme
+  nefes_gevseme: dinleme
+  zarar_onleme: zarar_onleme
+  duygu_kesfi: kesif
+  oz_farkindalik_bdt: kesif
+  oz_sefkat_bdt: kesif
+  sokratik_sorgulama: kesif
+  deger_ihtiyac_kesfi: karar
+  motivasyonel_gorusme: karar
+  sinir_yaniti: sinir
+  psikoegitim: psikoegitim

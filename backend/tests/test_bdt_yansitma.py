@@ -5,17 +5,24 @@ Sınırlar: terapist rolü yok, tanı yok, ödev yok; risk ve dinleme modu akı�
 """
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
 
 from app.analysis.analyzer import MessageAnalysis
+from app.core.config import get_settings
+from app.knowledge.documents import find_documents, parse_document
+from app.knowledge.embeddings import get_embedder
+from app.knowledge.ingest import ingest_directory
 from app.llm.fake import NEUTRAL_ANALYSIS
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.models import PipelineTrace
-from app.orchestrator.pipeline import ROLE_CLAIM, remove_role_claims
+from app.safety.validator.rules import has_role_claim
 from app.strategy import bdt_flow, selector
+
+KB_DIR = Path(__file__).resolve().parents[1] / "knowledge_base"
 
 
 def analysis(**fields) -> MessageAnalysis:
@@ -174,6 +181,47 @@ def test_conversation_walks_through_the_bdt_steps(say, fake_llm, db):
     assert all("Bu yanıtta soru sorma" not in s for s in systems[2:7])
 
 
+def test_small_step_searches_activation_and_problem_solving_notes(say, fake_llm, db, monkeypatch):
+    """Küçük adım aşaması davranışsal aktivasyon ve problem çözme etiketli dokümanlarda arar."""
+    ingest_directory(db, KB_DIR, get_embedder())
+    monkeypatch.setattr(get_settings(), "rag_min_score", 0.0)
+    fake_llm.analyses = [
+        analysis_json(),
+        analysis_json(),
+        analysis_json(),
+        analysis_json(dinleme_tercihi="analize_izin"),
+        analysis_json(otomatik_dusunce="Hiçbir şeyi beceremiyorum."),
+        analysis_json(),
+        analysis_json(),
+    ]
+    for text in (
+        "Son haftalarda hiçbir şey yapmak istemiyorum.",
+        "Bütün gün yataktayım.",
+        "Eskiden sevdiğim şeyleri de bıraktım.",
+        "Olur, bakalım.",
+        "Hiçbir şeyi beceremiyorum diye düşünüyorum.",
+        "Aslında geçen hafta bir arkadaşıma yardım ettim.",
+        "Belki kısa bir yürüyüşle başlayabilirim.",
+    ):
+        say(text)
+
+    last = traces(db)[-1]
+    assert last["strategy"]["rule_id"] == "K19e_bdt_adim"
+    assert last["rag"]["used"] is True
+    # Etiket filtresi: yalnızca bu iki etiketten birini taşıyan dokümanlar aday olur (eski
+    # felaketleştirme dokümanı da problem_cozme etiketli). Yeni dokümanlardan biri gelmeli.
+    tags = {"davranissal_aktivasyon", "problem_cozme"}
+    allowed = {
+        parse_document(path).meta.id
+        for path in find_documents(KB_DIR)
+        if tags & set(parse_document(path).meta.stratejiler)
+    }
+    found = {d["id"] for d in last["rag"]["documents"]}
+    assert found <= allowed
+    assert found & {"davranissal-aktivasyon", "problem-cozme"}
+    assert "Bilgi tabanından ilgili notlar" in fake_llm.calls[-1][0]
+
+
 def test_declining_consent_turns_on_listening_mode(say, fake_llm, db):
     fake_llm.analyses = [analysis_json()] * 3 + [
         analysis_json(dinleme_tercihi="yalnizca_dinlenmek")
@@ -214,7 +262,7 @@ def test_medium_risk_resets_the_flow(say, fake_llm, db):
     ],
 )
 def test_role_and_diagnosis_claims_are_caught(sentence):
-    assert ROLE_CLAIM.search(sentence)
+    assert has_role_claim(sentence)
 
 
 @pytest.mark.parametrize(
@@ -226,20 +274,18 @@ def test_role_and_diagnosis_claims_are_caught(sentence):
     ],
 )
 def test_boundary_sentences_are_not_caught(sentence):
-    assert not ROLE_CLAIM.search(sentence)
+    assert not has_role_claim(sentence)
 
 
 def test_role_claim_sentence_is_removed_from_the_reply(say, fake_llm, db):
-    fake_llm.replies = ["Bunu paylaştığın için teşekkürler. Terapistin olarak buna bakabiliriz."]
+    fake_llm.replies = [
+        "Bunu paylaştığın için teşekkürler. Terapistin olarak buna bakabiliriz. Bugün ne oldu?"
+    ]
 
     reply = say("Bugün zor geçti.")
 
-    assert reply["content"] == "Bunu paylaştığın için teşekkürler."
+    assert reply["content"] == "Bunu paylaştığın için teşekkürler. Bugün ne oldu?"
     assert traces(db)[-1]["llm"]["role_claim_removed"] is True
-
-
-def test_remove_role_claims_keeps_the_reply_if_nothing_is_left():
-    assert remove_role_claims("Terapistin olarak buradayım.") == "Terapistin olarak buradayım."
 
 
 def test_system_prompt_describes_cbt_inspired_reflection_not_therapy():

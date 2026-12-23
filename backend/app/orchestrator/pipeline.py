@@ -11,9 +11,11 @@ Raporun 6. bölümündeki akışın iskeletidir. Aşama 6 itibarıyla adımlar:
     4. Strateji odaklı RAG: yalnızca seçilen stratejinin etiketli dokümanlarında arama
     5. Bağlam: son N mesaj ve kullanıcının profili
     6. LLM yanıtı                 -> hata olursa yedek metin döner
-    7. Kaydet: mesajlar, risk olayı ve karar izi
+    6b. Yanıt denetimi (Aşama 7): kurallar, bir kez yeniden üretim, yedek yanıt
+        (app/safety/validator/); LLM hakemi sonraki adımda eklenecek
+    7. Kaydet: mesajlar, risk olayı, karar izi ve adım süreleri
 
-Sonraki aşamalarda yanıt doğrulama (7) ve bellek (8) adımları buraya eklenecek.
+Bellek (8) adımı buraya eklenecek.
 AI bileşenleri birbirini çağırmaz; hepsini bu dosya sırayla çağırır.
 
 Mahremiyet: mesaj içeriği log'a yazılmaz; karar izinde ve risk olaylarında da metin değil,
@@ -22,6 +24,7 @@ yalnızca kararlar tutulur.
 
 import logging
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any
@@ -48,6 +51,8 @@ from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
 from app.safety.risk.redaction import redact_for_llm
+from app.safety.validator.context import ValidationContext
+from app.safety.validator.service import generate_validated
 from app.strategy import bdt_flow, hypotheses, selector
 from app.strategy.selector import StrategyDecision
 from app.users.models import Profile
@@ -243,6 +248,13 @@ def last_reply_was_safety(db: Session, conversation_id) -> bool:
     return kind == "safety"
 
 
+# Günlük sohbet hakkının son bölümü (app/usage): sohbet bir anda kesilmesin.
+CLOSING_SOON_INSTRUCTION = (
+    "## Günlük sohbet süresi bitmek üzere\n"
+    "Yeni ve derin bir konu açma; konuşulanları toparlamaya yardım et. Süreyi sen hatırlatma,"
+    " arayüz zaten gösteriyor. Kullanıcıyı daha uzun kalmaya ya da geri gelmeye teşvik etme."
+)
+
 # D4 (Sevcan, 2026-12-10): aynı 112 ve uzman metni her mesajda tekrarlanmaz; bilgiyi kod verir.
 NO_EMERGENCY_INSTRUCTION = (
     "## Bu yanıt için güvenlik bilgisi\n\nAcil yardım (112) ve uzman desteği bilgisini sistem"
@@ -279,76 +291,8 @@ def without_emergency_rules(text: str) -> str:
     return "\n".join(kept)
 
 
-# Ç1 (Sevcan, 2026-12-16): yapay zekâ insani duygu iddiasında bulunmaz ("Bunu duymak içimi
-# rahatlattı"). Kural system_tr.md'de; bu desen, model kurala uymadığında yanıtı yakalar.
-FEELING_CLAIM = re.compile(
-    r"i[çc]imi (rahatlat|[ıi]s[ıi]t|burk|ac[ıi]t)"
-    r"|i[çc]im (rahatla|[ıi]s[ıi]n|burkul|ac[ıi]d)"
-    r"|\bbeni (de |[çc]ok )?"
-    r"(mutlu (etti|ediyor)|sevindir|[üu]zd[üu]|[üu]z[üu]yor|rahatlatt|duygulandır)"
-    r"|\b(sevindim|rahatlad[ıi]m|[üu]z[üu]ld[üu]m|mutlu oldum|duyguland[ıi]m|endi[şs]elendim)\b"
-    r"|seni [öo]zledim",
-    re.IGNORECASE,
-)
-
-FEELING_RETRY_INSTRUCTION = (
-    '## Düzeltme\n\nÖnceki taslak yanıtında kendi duygunu bildiren bir ifade vardı (ör. "içimi'
-    ' rahatlattı", "sevindim", "üzüldüm"). Bir yapay zekâsın; duygun yokmuş gibi değil, duygu'
-    ' bildirmeden yaz. Kullanıcının cevabını onaylamak istiyorsan "Bunu paylaştığın için'
-    ' teşekkür ederim" gibi duygu içermeyen bir ifade kullan.'
-)
-
-
-# PR A (BDT esinli yansıtma, 2026-12-18): asistan terapist rolüne girmez, tanı koymaz. Kural
-# system_tr.md'de; bu desen, model kurala uymadığında o cümleyi yanıttan çıkarır.
-ROLE_CLAIM = re.compile(
-    r"\b(terapistin olarak|terapist olarak|terapistiniz|terapistinim|psikolo[ğg]un olarak"
-    r"|terapi seans\w*|seans[ıi]m[ıi]z\w*|(bu|bug[üu]nk[üu]|sonraki|gelecek) seans\w*"
-    r"|[öo]dev(in)? (verelim|vereyim|veriyorum|verece[ğg]im)\b|tedavi (plan|s[üu]re[çc])\w*)"
-    r"|\b(sende|sizde) (depresyon|anksiyete bozuklu[ğg]u|bipolar|obsesif kompulsif"
-    r"|travma sonras[ıi] stres|ki[şs]ilik bozuklu[ğg]u|dikkat eksikli[ğg]i)\w*"
-    r"( \w+)? (var|olabilir|g[öo]r[üu]l[üu]yor)",
-    re.IGNORECASE,
-)
-
 # BDT adımlarında soru sormak adımın kendisidir; "art arda soru sorma" kuralı uygulanmaz.
 BDT_RULES = {"K19b_bdt_onay", "K19c_bdt_dusunce", "K19d_bdt_inceleme", "K19e_bdt_adim"}
-
-
-def remove_role_claims(reply: str) -> str:
-    """Terapist rolü ya da tanı içeren cümleyi çıkarır; geriye bir şey kalmazsa olduğu gibi."""
-    paragraphs = []
-    for paragraph in reply.split("\n"):
-        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
-        paragraphs.append(" ".join(s for s in sentences if not ROLE_CLAIM.search(s)))
-    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
-    return cleaned or reply
-
-
-def has_feeling_claim(reply: str) -> bool:
-    return FEELING_CLAIM.search(reply) is not None
-
-
-def remove_feeling_sentences(reply: str) -> str:
-    """Yeniden üretimden sonra da duygu iddiası kaldıysa o cümle çıkarılır. Geriye bir şey
-    kalmazsa yanıt olduğu gibi bırakılır."""
-    paragraphs = []
-    for paragraph in reply.split("\n"):
-        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
-        paragraphs.append(" ".join(s for s in sentences if not has_feeling_claim(s)))
-    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
-    return cleaned or reply
-
-
-def remove_emergency_sentences(reply: str) -> str:
-    """Son koruma: 112 yazılmaması gereken bir turda model yine de yazdıysa o cümle çıkarılır.
-    Geriye bir şey kalmazsa yanıt olduğu gibi bırakılır."""
-    paragraphs = []
-    for paragraph in reply.split("\n"):
-        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
-        paragraphs.append(" ".join(s for s in sentences if "112" not in s))
-    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
-    return cleaned or reply
 
 
 def safety_context_instruction(state: str) -> str:
@@ -651,6 +595,20 @@ def previous_trace(db: Session, conversation_id) -> dict:
     return data or {}
 
 
+def elapsed_ms(started: float) -> int:
+    return round((time.perf_counter() - started) * 1000)
+
+
+def timed(timings: dict[str, Any] | None, key: str, fn, *args, **kwargs):
+    """fn'i çalıştırır ve süresini (ms) timings[key]'e yazar; hata olsa da süre kaydedilir."""
+    started = time.perf_counter()
+    try:
+        return fn(*args, **kwargs)
+    finally:
+        if timings is not None:
+            timings[key] = elapsed_ms(started)
+
+
 def assess_and_analyze(
     text: str,
     llm: LLMClient,
@@ -660,21 +618,27 @@ def assess_and_analyze(
     asked: str | None = None,
     last_question: str | None = None,
     safety_question: bool = True,
+    timings: dict[str, Any] | None = None,
+    risk_only: bool = False,
 ) -> tuple[service.RiskResult, MessageAnalysis | None]:
     """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
     kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
-    kriz metni dış servise gönderilmez)."""
+    kriz metni dış servise gönderilmez). timings verilirse her adımın süresi (ms) yazılır.
+    risk_only: günlük hak dolduysa yalnızca risk sınıflandırması çalışır."""
     kwargs = {
         "previous": context,
         "recent_crisis": recent_crisis,
         "last_question": last_question,
         "safety_question": safety_question,
     }
-    if at_least(lexicon.check(text).level, "high"):
-        return service.assess(text, llm, **kwargs), None
+    if risk_only or at_least(lexicon.check(text).level, "high"):
+        return timed(timings, "risk_ms", service.assess, text, llm, **kwargs), None
     with ThreadPoolExecutor(max_workers=2) as pool:
-        risk_job = pool.submit(service.assess, text, llm, **kwargs)
+        risk_job = pool.submit(timed, timings, "risk_ms", service.assess, text, llm, **kwargs)
         analysis_job = pool.submit(
+            timed,
+            timings,
+            "analysis_ms",
             analyze,
             llm,
             text,
@@ -686,9 +650,25 @@ def assess_and_analyze(
         return risk_job.result(), analysis_job.result()
 
 
-def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMClient) -> Exchange:
+def handle_message(
+    db: Session,
+    conversation: Conversation,
+    text: str,
+    llm: LLMClient,
+    limited: bool = False,
+    closing_soon: bool = False,
+) -> Exchange:
+    """Kullanıcı mesajını işler ve asistan yanıtını kaydeder.
+
+    limited: günlük sohbet hakkı dolmuş. Risk değerlendirmesi ve kriz akışının sabit metinleri
+    aynen çalışır, ama LLM hiç yanıt yazmaz: kriz ifadesi sohbeti yeniden açmanın yolu olamaz
+    (Sevcan, 2026-12-23).
+    closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir."""
     settings = get_settings()
-    trace: dict[str, Any] = {"pipeline_version": "asama-6"}
+    turn_started = time.perf_counter()
+    trace: dict[str, Any] = {"pipeline_version": "asama-7"}
+    # Aşama 7: adım süreleri (ms). Yol haritasındaki "ortalama yanıt süresi" ölçütü için.
+    timings: dict[str, Any] = {}
 
     previous_assistant = last_assistant_id(db, conversation.id)
     user_message = Message(conversation_id=conversation.id, role="user", content=text)
@@ -713,6 +693,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
     prior_hypotheses = hypotheses.active(db, conversation.id, recent_ids)
     open_labels = [h.mechanism for h in prior_hypotheses if h.status == "dogrulanmamis"]
     asked = hypotheses.asked_hypothesis(db, conversation.id, previous_assistant)
+    step_started = time.perf_counter()
     risk, analysis = assess_and_analyze(
         text,
         llm,
@@ -722,7 +703,10 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         asked.mechanism if asked else None,
         last_question,
         safety_question,
+        timings=timings,
+        risk_only=limited,
     )
+    timings["risk_analysis_ms"] = elapsed_ms(step_started)
     # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
     if analysis and analysis.etik_kategori == "kriz" and risk.level == "low":
         risk = replace(
@@ -844,6 +828,22 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             "reason": "safety_flow",
             "safety_text": safety_reply.key,
         }
+        # Güvenlik akışının sabit metinleri onaylı olduğu için denetlenmez.
+        trace["validation"] = {"checked": False, "reason": "safety_flow"}
+    elif limited and conversation.safety_state == "akut":
+        # Değerlendirme soruları bitti ama kullanıcı tehlikeyi reddetmedi: kapanış metni yerine
+        # sabit güvenlik takip metni verilir.
+        key = "safety_followup_no_emergency" if emergency_before else "safety_followup_message"
+        reply, kind = lexicon.responses()[key], "safety"
+        trace["safety"].update({"safety_text": key, "question": None})
+        trace["llm"] = {"called": False, "reason": "safety_flow", "safety_text": key}
+        trace["validation"] = {"checked": False, "reason": "safety_flow"}
+    elif limited:
+        reply, kind = lexicon.responses()["daily_limit_message"], "limit"
+        if self_harm and not emergency_before:
+            reply = f"{reply}\n\n{support_reminder()}"
+        trace["llm"] = {"called": False, "reason": "daily_limit"}
+        trace["validation"] = {"checked": False, "reason": "daily_limit"}
     else:
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)
@@ -933,28 +933,35 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         if ethics_text:
             system = f"{system}\n\n{ethics_text}"
         system = f"{system}\n\n{emotion_instruction(analysis)}"
+        if closing_soon and risk.level == "low" and conversation.safety_state == "normal":
+            system = f"{system}\n\n{CLOSING_SOON_INSTRUCTION}"
         try:
-            result = llm.generate(system, history)
-            reply, kind = strip_reminder(result.text), "normal"
-            feeling = {"detected": has_feeling_claim(reply), "regenerated": False, "removed": False}
-            if feeling["detected"]:
-                # Ç1: bir kez yeniden üretilir; yine olursa yalnızca o cümle çıkarılır.
-                retry = llm.generate(f"{system}\n\n{FEELING_RETRY_INSTRUCTION}", history)
-                feeling["regenerated"] = True
-                result, reply = retry, strip_reminder(retry.text)
-                if has_feeling_claim(reply):
-                    reply = remove_feeling_sentences(reply)
-                    feeling["removed"] = True
-            role_removed = False
-            if ROLE_CLAIM.search(reply):
-                cleaned = remove_role_claims(reply)
-                role_removed = cleaned != reply
-                reply = cleaned
-            emergency_removed = False
-            if no_emergency and "112" in reply:
-                cleaned = remove_emergency_sentences(reply)
-                emergency_removed = cleaned != reply
-                reply = cleaned
+            # 6b. Üretim ve yanıt denetimi (Aşama 7): kurallar, bir kez yeniden üretim, yedek yanıt.
+            validated = generate_validated(
+                llm,
+                system,
+                history,
+                ValidationContext(
+                    strategy=decision.strateji,
+                    # Dinleme modunun talimatı da "soru sorma" der.
+                    questions_allowed=not no_question and decision.sablon != "dinleme_modu",
+                    bdt_step=bdt_step,
+                    no_emergency=no_emergency,
+                ),
+                prepare=strip_reminder,
+            )
+            reply, kind, result = validated.reply, "normal", validated.result
+            timings["generation_ms"] = validated.generation_ms
+            timings["rules_ms"] = validated.rules_ms
+            trace["validation"] = validated.trace()
+            if validated.fallback:
+                # Yedek yanıt bu turda planlanan soruların hiçbirini sormaz: BDT adımı, güvenlik
+                # sorusu ve tahmin doğrulama sorulmuş sayılmaz, sonraki turda yeniden denenir.
+                conversation.bdt_asked = False
+                trace["bdt"]["used"] = False
+                safety_check = verification_question = perspective = False
+                target = None
+            first, last = validated.attempts[0], validated.attempts[-1]
             # Yanıtta 112 zaten geçiyorsa hatırlatma eklenmez (aynı turda iki kez olmasın).
             add_reminder = will_remind and "112" not in reply
             if add_reminder:
@@ -980,9 +987,14 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
                 "support_reminder": add_reminder,
                 "no_emergency_instruction": no_emergency,
                 "emergency_in_reply": "112" in strip_reminder(reply),
-                "emergency_removed": emergency_removed,
-                "role_claim_removed": role_removed,
-                "feeling_claim": feeling,
+                "emergency_removed": not validated.fallback and last.cleaned("R3"),
+                "role_claim_removed": not validated.fallback and last.cleaned("R1"),
+                "feeling_claim": {
+                    "detected": first.has("R2"),
+                    "regenerated": first.has("R2") and len(validated.attempts) == 2,
+                    # 7b'den beri duygu cümlesi silinmez; ikinci aday da kalırsa yedek gider.
+                    "removed": False,
+                },
             }
         except LLMError as exc:
             logger.warning("LLM yanıtı alınamadı: %s", exc)
@@ -991,6 +1003,8 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             if self_harm and not emergency_before:
                 reply = f"{reply}\n\n{texts['short_emergency_line']}"
             trace["llm"] = {"called": True, "provider": llm.provider, "error": str(exc)}
+            # LLM hatasındaki yedek mesaj onaylı metindir; denetlenmez.
+            trace["validation"] = {"checked": False, "reason": "llm_error"}
 
     # 4. Kaydet
     assistant_message = Message(
@@ -1007,6 +1021,8 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
             hypotheses.record_question(
                 db, conversation.id, trace["llm"]["verification_target"], assistant_message.id
             )
+    timings["total_ms"] = elapsed_ms(turn_started)
+    trace["timing"] = timings
     db.add(PipelineTrace(message_id=assistant_message.id, data=trace))
     db.commit()
     logger.info("Mesaj işlendi: tür=%s, risk=%s (%s)", kind, risk.level, risk.source)

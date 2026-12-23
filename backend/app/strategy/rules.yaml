@@ -69,7 +69,8 @@ kurallar:
     kosul: {etik: [karar_talebi]}
     strateji: deger_ihtiyac_kesfi
     gerekce: Karar kullanıcıya ait; değerleri, ihtiyaçları ve etkilenenleri birlikte keşfet.
-    rag: [deger_ihtiyac_kesfi]
+    # problem_cozme: seçenekleri birlikte düşünüp kararı kullanıcıya bırakma adımları.
+    rag: [deger_ihtiyac_kesfi, problem_cozme]
 
   - id: K7_dinleme_modu
     kosul: {dinleme_modu: true}
@@ -89,7 +90,8 @@ kurallar:
     kosul: {amac: [karar_vermek]}
     strateji: deger_ihtiyac_kesfi
     gerekce: Kullanıcı bir karar üzerinde düşünüyor; değer ve ihtiyaçları keşfet.
-    rag: [deger_ihtiyac_kesfi]
+    # problem_cozme: somut bir sorunda ne yapacağını bilemeyen kullanıcı için seçenek adımları.
+    rag: [deger_ihtiyac_kesfi, problem_cozme]
 
   - id: K10_yogun_kaygi
     kosul: {duygu: [kaygi, korku], yogunluk: [yuksek]}
@@ -181,7 +183,9 @@ kurallar:
     kosul: {amac: [bilgi_almak]}
     strateji: psikoegitim
     gerekce: Bilgi isteği; kaynaklı, sade ve tanı koymayan bilgi ver.
-    rag: [psikoegitim]
+    # Ertelemek, isteksizlik ya da bir sorunla nasıl baş edileceği sorulursa bu iki doküman da
+    # aranabilir; hangisinin getirileceğine anlam benzerliği karar verir.
+    rag: [psikoegitim, davranissal_aktivasyon, problem_cozme]
 
   - id: K19_analiz_yok
     kosul: {analiz_yok: true}
@@ -221,7 +225,8 @@ kurallar:
     strateji: oz_farkindalik_bdt
     sablon: bdt_kucuk_adim
     gerekce: Düşünce incelendi; kullanıcının seçeceği küçük bir deneme konuşulur.
-    rag: []
+    # İki doküman da "Kullanım koşulu" bölümünde bu adımı (bdt_kucuk_adim) anıyor.
+    rag: [davranissal_aktivasyon, problem_cozme]
     hipotez: false
 
   - id: K20_varsayilan

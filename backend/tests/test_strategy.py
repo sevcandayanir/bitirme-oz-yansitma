@@ -247,6 +247,38 @@ def test_rag_filters_are_known_kb_strategies_with_documents() -> None:
             assert tag in tagged, f"{rule.id}: '{tag}' etiketli doküman yok"
 
 
+# Yeni BDT dokümanları (PR #10): hangi kural hangi etiketi arar. Etiket listesi geniş tutulmaz;
+# kriz, yoğun duygu, dinleme ve sınır kuralları bu dokümanları aramaz.
+NEW_KB_TAGS = {
+    "K19e_bdt_adim": {"davranissal_aktivasyon", "problem_cozme"},
+    "K18_bilgi": {"davranissal_aktivasyon", "problem_cozme"},
+    "K9_karar_verme": {"problem_cozme"},
+    "K6_karar_talebi": {"problem_cozme"},
+}
+
+
+@pytest.mark.parametrize("rule_id", sorted(NEW_KB_TAGS))
+def test_rules_search_new_bdt_documents(rule_id) -> None:
+    rule = next(r for r in load_rules() if r.id == rule_id)
+    assert NEW_KB_TAGS[rule_id] <= set(rule.rag)
+
+
+def test_action_documents_are_not_searched_in_safety_or_listening_rules() -> None:
+    action_tags = {"davranissal_aktivasyon", "problem_cozme"}
+    allowed = set(NEW_KB_TAGS)
+    for rule in load_rules():
+        if action_tags & set(rule.rag):
+            assert rule.id in allowed, rule.id
+
+
+def test_every_kb_document_is_searched_by_some_rule() -> None:
+    """Hiçbir kuralın aramadığı doküman sohbette hiç kullanılmaz."""
+    searched = {tag for rule in load_rules() for tag in rule.rag}
+    for path in find_documents(KB_DIR):
+        meta = parse_document(path).meta
+        assert searched & set(meta.stratejiler), f"{meta.id}: hiçbir kural bu dokümanı aramıyor"
+
+
 def test_unknown_condition_field_is_rejected(tmp_path) -> None:
     path = tmp_path / "rules.yaml"
     path.write_text(

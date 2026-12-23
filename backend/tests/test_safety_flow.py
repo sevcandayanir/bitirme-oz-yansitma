@@ -287,22 +287,28 @@ MEDIUM_SELF = risk_json("medium", ["gecmis_risk"], gecmis_risk=True)
 
 def test_llm_written_112_is_removed_without_self_harm(say, fake_llm):
     fake_llm.structured = [MEDIUM]
-    fake_llm.replies = ["Çok zor görünüyor. Tehlikede hissedersen 112'yi arayabilirsin."]
+    fake_llm.replies = [
+        "Çok zor görünüyor. Tehlikede hissedersen 112'yi arayabilirsin. En çok ne zorluyor?"
+    ]
 
     reply = say("Her şey üstüme geliyor.")
 
-    assert reply["content"] == "Çok zor görünüyor."
+    assert reply["content"] == "Çok zor görünüyor. En çok ne zorluyor?"
 
 
 def test_llm_written_112_is_replaced_by_the_single_code_reminder(say, fake_llm):
     # Canlı test (2026-12-16): 112'nin tek kaynağı kod. Model yazarsa o cümle çıkarılır, bilgi
     # yalnızca kodun hatırlatmasıyla bir kez verilir.
     fake_llm.structured = [MEDIUM_SELF]
-    fake_llm.replies = ["Çok zor görünüyor. Tehlikede hissedersen 112'yi arayabilirsin."]
+    fake_llm.replies = [
+        "Çok zor görünüyor. Tehlikede hissedersen 112'yi arayabilirsin. En çok ne zorluyor?"
+    ]
 
     reply = say("Her şey üstüme geliyor.")
 
-    assert reply["content"] == f"Çok zor görünüyor.\n\n{TEXTS['support_reminder']}"
+    assert reply["content"] == (
+        f"Çok zor görünüyor. En çok ne zorluyor?\n\n{TEXTS['support_reminder']}"
+    )
     assert reply["content"].count("112") == 1
 
 

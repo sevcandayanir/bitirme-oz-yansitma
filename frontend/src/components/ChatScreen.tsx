@@ -4,14 +4,17 @@ import {
   createConversation,
   deleteConversation,
   getDemoMode,
+  getUsage,
   listConversations,
   listMessages,
   sendMessage,
   type Conversation,
   type Message,
+  type Usage,
 } from '../api/chat'
 import { Brand, LogoMark } from './Logo'
 import { TracePanel } from './TracePanel'
+import { UsageNotice } from './UsageNotice'
 
 const STARTERS = [
   'Bugün aklımı kurcalayan bir şey var.',
@@ -30,6 +33,7 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   const [demoMode, setDemoMode] = useState(false)
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [showList, setShowList] = useState(false)
+  const [usage, setUsage] = useState<Usage | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
 
   const handleError = (err: unknown) => {
@@ -48,6 +52,15 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
       setDemoMode(await getDemoMode())
     })().catch(handleError)
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Kalan süre her mesajdan sonra ve yarım dakikada bir sunucudan alınır. Alınamazsa sohbet
+  // engellenmez; sınırı zaten sunucu uygular.
+  useEffect(() => {
+    const refresh = () => getUsage().then(setUsage, () => undefined)
+    refresh()
+    const timer = window.setInterval(refresh, 30_000)
+    return () => window.clearInterval(timer)
   }, [])
 
   // Süslü parantez bilinçli: yeni Chromium sürümlerinde scrollIntoView bir Promise döndürüyor ve
@@ -73,8 +86,9 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
     setSending(true)
     setError(null)
     try {
-      const { user_message, assistant_message } = await sendMessage(conversationId, content)
+      const { user_message, assistant_message, usage: latest } = await sendMessage(conversationId, content)
       setMessages((prev) => [...prev.filter((m) => m.id !== pending.id), user_message, assistant_message])
+      setUsage(latest)
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== pending.id))
       setDraft(content)
@@ -120,6 +134,8 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
       handleError(err)
     }
   }
+
+  const inSafetyFlow = messages.findLast((m) => m.role === 'assistant')?.kind === 'safety'
 
   const label = (c: Conversation) =>
     c.title ??
@@ -220,6 +236,8 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
         </p>
       )}
 
+      {usage && <UsageNotice usage={usage} inSafetyFlow={inSafetyFlow} />}
+
       <form className="composer" onSubmit={submit}>
         <textarea
           value={draft}
@@ -227,7 +245,11 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) submit(e)
           }}
-          placeholder="Mesajını yaz… (Enter gönderir, Shift+Enter alt satır)"
+          placeholder={
+            usage?.state === 'doldu' && !inSafetyFlow
+              ? 'Güvende hissetmiyorsan yazabilirsin.'
+              : 'Mesajını yaz… (Enter gönderir, Shift+Enter alt satır)'
+          }
           maxLength={4000}
           rows={2}
           aria-label="Mesaj"

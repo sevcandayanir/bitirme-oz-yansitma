@@ -270,6 +270,7 @@ function describeRag(rag: NonNullable<Trace['rag']>) {
 
 function describeReply(llm: NonNullable<Trace['llm']>): string {
   if (!llm.called) {
+    if (llm.reason === 'daily_limit') return 'Günlük sohbet hakkı doldu: sabit kapanış metni; yalnızca risk kontrolü çalıştı'
     const texts: Record<string, string> = {
       safety_followup_message: 'Sabit güvenlik metni (kısa takip sürümü)',
       safety_message: 'Sabit güvenlik metni',

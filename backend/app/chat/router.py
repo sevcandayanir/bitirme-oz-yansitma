@@ -20,6 +20,8 @@ from app.llm.factory import get_llm
 from app.memory.summary import summarize_previous
 from app.orchestrator.models import PipelineTrace
 from app.orchestrator.pipeline import handle_message
+from app.usage.schemas import UsageResponse
+from app.usage.service import get_status, register_message
 from app.users.deps import CurrentUser, DbSession
 from app.users.models import Profile
 
@@ -94,10 +96,20 @@ def list_messages(conversation: OwnConversation, db: DbSession) -> list[MessageR
 def send_message(
     body: MessageCreate, conversation: OwnConversation, db: DbSession, llm: LLM
 ) -> ExchangeResponse:
-    exchange = handle_message(db, conversation, body.content, llm)
+    # Hak dolsa da mesaj reddedilmez: risk değerlendirmesi ve kriz akışı her zaman çalışır.
+    usage = register_message(db, conversation.user_id)
+    exchange = handle_message(
+        db,
+        conversation,
+        body.content,
+        llm,
+        limited=usage.limited,
+        closing_soon=usage.closing_soon,
+    )
     return ExchangeResponse(
         user_message=MessageResponse.model_validate(exchange.user_message),
         assistant_message=MessageResponse.model_validate(exchange.assistant_message),
+        usage=UsageResponse.model_validate(get_status(db, conversation.user_id)),
     )
 
 

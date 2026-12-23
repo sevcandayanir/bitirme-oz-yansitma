@@ -15,6 +15,13 @@ safety_message: |-
 fallback_message: |-
   Şu anda yanıt veremiyorum, kısa bir süre sonra tekrar dener misin?
 
+# Günlük sohbet hakkı dolunca (Sevcan, 2026-12-23). 112 burada yok; kendine zarar ifadesi varsa kod
+# support_reminder ekler. TASLAK: danışman değerlendirmesi gerekir.
+daily_limit_message: |-
+  Bugünlük sohbet hakkın doldu, burada duralım. Konuştuklarını biraz dinlendirmek ya da güvendiğin biriyle paylaşmak iyi gelebilir.
+
+  Kendini güvende hissetmediğin bir durum olursa buraya yine yazabilirsin.
+
 # Orta risk seviyesinde, LLM yanıtının sonuna eklenen destek hatırlatması.
 support_reminder: |-
   Bu duygular çok ağır gelirse yalnız taşımak zorunda değilsin: güvendiğin biriyle ya da bir ruh sağlığı uzmanıyla konuşmak iyi gelebilir. Kendini tehlikede hissedersen 112'yi arayabilirsin.

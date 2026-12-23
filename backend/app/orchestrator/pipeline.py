@@ -246,6 +246,13 @@ def last_reply_was_safety(db: Session, conversation_id) -> bool:
     return kind == "safety"
 
 
+# Günlük sohbet hakkının son bölümü (app/usage): sohbet bir anda kesilmesin.
+CLOSING_SOON_INSTRUCTION = (
+    "## Günlük sohbet süresi bitmek üzere\n"
+    "Yeni ve derin bir konu açma; konuşulanları toparlamaya yardım et. Süreyi sen hatırlatma,"
+    " arayüz zaten gösteriyor. Kullanıcıyı daha uzun kalmaya ya da geri gelmeye teşvik etme."
+)
+
 # D4 (Sevcan, 2026-12-10): aynı 112 ve uzman metni her mesajda tekrarlanmaz; bilgiyi kod verir.
 NO_EMERGENCY_INSTRUCTION = (
     "## Bu yanıt için güvenlik bilgisi\n\nAcil yardım (112) ve uzman desteği bilgisini sistem"
@@ -584,17 +591,19 @@ def assess_and_analyze(
     last_question: str | None = None,
     safety_question: bool = True,
     timings: dict[str, Any] | None = None,
+    risk_only: bool = False,
 ) -> tuple[service.RiskResult, MessageAnalysis | None]:
     """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
     kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
-    kriz metni dış servise gönderilmez). timings verilirse her adımın süresi (ms) yazılır."""
+    kriz metni dış servise gönderilmez). timings verilirse her adımın süresi (ms) yazılır.
+    risk_only: günlük hak dolduysa yalnızca risk sınıflandırması çalışır."""
     kwargs = {
         "previous": context,
         "recent_crisis": recent_crisis,
         "last_question": last_question,
         "safety_question": safety_question,
     }
-    if at_least(lexicon.check(text).level, "high"):
+    if risk_only or at_least(lexicon.check(text).level, "high"):
         return timed(timings, "risk_ms", service.assess, text, llm, **kwargs), None
     with ThreadPoolExecutor(max_workers=2) as pool:
         risk_job = pool.submit(timed, timings, "risk_ms", service.assess, text, llm, **kwargs)
@@ -613,7 +622,19 @@ def assess_and_analyze(
         return risk_job.result(), analysis_job.result()
 
 
-def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMClient) -> Exchange:
+def handle_message(
+    db: Session,
+    conversation: Conversation,
+    text: str,
+    llm: LLMClient,
+    limited: bool = False,
+    closing_soon: bool = False,
+) -> Exchange:
+    """Kullanıcı mesajını işler ve asistan yanıtını kaydeder.
+
+    limited: günlük sohbet hakkı dolmuş. Risk değerlendirmesi ve kriz akışı aynen çalışır, akut
+    dönem sürüyorsa LLM yanıtı da verilir; aksi halde sabit kapanış metni döner.
+    closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir."""
     settings = get_settings()
     turn_started = time.perf_counter()
     trace: dict[str, Any] = {"pipeline_version": "asama-6"}
@@ -654,6 +675,7 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         last_question,
         safety_question,
         timings=timings,
+        risk_only=limited,
     )
     timings["risk_analysis_ms"] = elapsed_ms(step_started)
     # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
@@ -775,6 +797,14 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         }
         # Güvenlik akışının sabit metinleri onaylı olduğu için denetlenmez.
         trace["validation"] = {"checked": False, "reason": "safety_flow"}
+    elif limited and "akut" not in (change.before, change.after):
+        # Günlük hak doldu. Akut dönemde ve kullanıcının tehlikeyi reddettiği turda sohbet
+        # kesilmez; sonraki mesajda bu metinle kapanır.
+        reply, kind = lexicon.responses()["daily_limit_message"], "limit"
+        if self_harm and not emergency_before:
+            reply = f"{reply}\n\n{support_reminder()}"
+        trace["llm"] = {"called": False, "reason": "daily_limit"}
+        trace["validation"] = {"checked": False, "reason": "daily_limit"}
     else:
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)
@@ -864,6 +894,8 @@ def handle_message(db: Session, conversation: Conversation, text: str, llm: LLMC
         if ethics_text:
             system = f"{system}\n\n{ethics_text}"
         system = f"{system}\n\n{emotion_instruction(analysis)}"
+        if closing_soon and risk.level == "low" and conversation.safety_state == "normal":
+            system = f"{system}\n\n{CLOSING_SOON_INSTRUCTION}"
         try:
             step_started = time.perf_counter()
             result = llm.generate(system, history)

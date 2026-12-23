@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.usage.schemas import UsageResponse
+
 
 class ConversationCreate(BaseModel):
     title: str | None = Field(default=None, max_length=200)
@@ -41,3 +43,4 @@ class MessageResponse(BaseModel):
 class ExchangeResponse(BaseModel):
     user_message: MessageResponse
     assistant_message: MessageResponse
+    usage: UsageResponse

@@ -62,7 +62,7 @@ class Message(Base):
     __tablename__ = "messages"
     __table_args__ = (
         CheckConstraint("role IN ('user', 'assistant')", name="role"),
-        CheckConstraint("kind IN ('normal', 'safety', 'fallback')", name="kind"),
+        CheckConstraint("kind IN ('normal', 'safety', 'fallback', 'limit')", name="kind"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -72,6 +72,7 @@ class Message(Base):
     role: Mapped[str] = mapped_column(String(20))
     content: Mapped[str] = mapped_column(Text)
     # normal: olağan mesaj, safety: güvenlik akışı metni,
-    # fallback: LLM'e ulaşılamadığında gösterilen yedek metin
+    # fallback: LLM'e ulaşılamadığında gösterilen yedek metin,
+    # limit: günlük sohbet hakkı dolunca gösterilen sabit kapanış metni (LLM'e gönderilmez)
     kind: Mapped[str] = mapped_column(String(20), default="normal", server_default="normal")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

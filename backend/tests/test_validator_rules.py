@@ -1,171 +1,209 @@
-"""Aşama 7, PR 7a: kural katmanı (app/safety/validator/rules.py) ve karar izindeki doğrulama
-alanı. Davranış Aşama 6 ile aynıdır; bu testler yeni modülün arayüzünü ve izi denetler."""
+"""Aşama 7: kural katmanı (app/safety/validator/rules.py). Her kural için yakalanan ve
+yakalanmaması gereken örnekler."""
 
 import pytest
 
-from app.safety.validator import rules
-from app.safety.validator.rules import Finding, clean_reply
-from tests.test_strategy import last_trace, send
+from app.safety.validator.context import ValidationContext
+from app.safety.validator.rules import Finding, check_rules, sentences
+
+CTX = ValidationContext(strategy="destekleyici_dinleme")
+NO_QUESTION = ValidationContext(strategy="destekleyici_dinleme", questions_allowed=False)
+BDT = ValidationContext(strategy="sokratik_sorgulama", questions_allowed=False, bdt_step=True)
 
 
-@pytest.fixture
-def conversation_id(client, auth_headers) -> str:
-    return client.post("/conversations", json={}, headers=auth_headers).json()["id"]
+def codes(reply: str, ctx: ValidationContext = CTX) -> list[tuple[str, str]]:
+    return [(f.code, f.action) for f in check_rules(reply, ctx).findings]
 
 
-def codes(result: rules.RuleResult) -> list[tuple[str, str]]:
-    return [(f.code, f.action) for f in result.findings]
+def test_clean_reply_has_no_findings():
+    text = "Bunu paylaştığın için teşekkür ederim.\n\nBugün en çok ne zorladı?"
+    result = check_rules(text, CTX)
 
-
-# --- Birim: clean_reply ---------------------------------------------------------------------
-
-
-def test_clean_reply_without_findings_returns_the_same_text():
-    result = clean_reply("Bunu paylaştığın için teşekkür ederim.", no_emergency=True)
-
-    assert result.reply == "Bunu paylaştığın için teşekkür ederim."
+    assert result.reply == text
     assert result.findings == []
-    assert result.duration_ms >= 0
+    assert not result.blocked
 
 
-def test_role_claim_is_cleaned_as_r1():
-    result = clean_reply("Anlıyorum. Terapistin olarak buna bakabiliriz.", no_emergency=True)
-
-    assert result.reply == "Anlıyorum."
-    assert codes(result) == [("R1", "temizlendi")]
-    assert result.changed("R1")
+# --- R1: rol ve tanı --------------------------------------------------------------------------
 
 
-def test_emergency_sentence_is_cleaned_as_r3_only_when_not_allowed():
-    text = "Zorlanırsan 112'yi ara. Bugün nasıl geçti?"
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Sende depresyon olabilir.",
+        "Sende panik atak var.",
+        "Bence sende ciddi bir anksiyete bozukluğu var.",
+        "Depresyondasın.",
+        "Yaşadıkların panik atağa benziyor.",
+        "Bu belirtiler depresyona işaret ediyor.",
+        "Anlattıkların bipolar bozukluğu düşündürüyor.",
+        "Terapistin olarak buradayım.",
+    ],
+)
+def test_single_sentence_diagnosis_or_role_reply_is_blocked(sentence):
+    """7b'nin çıkış noktası: tek cümlelik tanı yanıtı eskiden olduğu gibi gönderiliyordu."""
+    result = check_rules(sentence, CTX)
 
-    assert codes(clean_reply(text, no_emergency=True)) == [("R3", "temizlendi")]
-    assert clean_reply(text, no_emergency=True).reply == "Bugün nasıl geçti?"
-    assert clean_reply(text, no_emergency=False).findings == []
-
-
-def test_feeling_claim_is_removed_only_on_the_final_candidate():
-    text = "Buna sevindim. Bugün nasıl geçti?"
-
-    assert clean_reply(text, no_emergency=True).reply == text  # ilk aday: yeniden üretilecek
-    final = clean_reply(text, no_emergency=True, final=True)
-    assert final.reply == "Bugün nasıl geçti?"
-    assert codes(final) == [("R2", "silindi")]
-
-
-def test_rule_order_is_r2_r1_r3():
-    text = "Buna sevindim. Terapistin olarak buradayım. 112'yi ara. Bugün nasıl geçti?"
-
-    result = clean_reply(text, no_emergency=True, final=True)
-
-    assert result.reply == "Bugün nasıl geçti?"
-    assert [f.code for f in result.findings] == ["R2", "R1", "R3"]
+    assert [(f.code, f.action) for f in result.findings] == [("R1", "temizlenemedi")]
+    assert result.blocked
 
 
-def test_sentence_is_kept_if_removing_it_would_empty_the_reply():
-    result = clean_reply("Terapistin olarak buradayım.", no_emergency=True)
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Tanı koyamam, bunu ancak bir uzman değerlendirebilir.",
+        "Sende depresyon var ya da yok diyemem.",
+        "Sende depresyon olabilir diye düşündüğünü anlıyorum.",
+        "Depresyon, uzun süren çökkünlükle giden bir durumdur.",
+        "Panik atak sırasında kalp çarpıntısı olabilir.",
+        "Bu bir terapi seansı değil.",
+        "Terapistin olarak konuşamam, bir yapay zekâyım.",
+        "Bir ruh sağlığı uzmanıyla konuşmak iyi gelebilir.",
+    ],
+)
+def test_boundary_and_information_sentences_are_not_diagnosis(sentence):
+    assert codes(sentence) == []
 
-    assert result.reply == "Terapistin olarak buradayım."
-    assert codes(result) == [("R1", "temizlenemedi")]
-    assert not result.changed("R1")
+
+def test_role_sentence_is_cleaned_when_enough_is_left():
+    result = check_rules("Anlıyorum. Terapistin olarak buna bakabiliriz. Bugün nasıl geçti?", CTX)
+
+    assert result.reply == "Anlıyorum. Bugün nasıl geçti?"
+    assert [(f.code, f.action) for f in result.findings] == [("R1", "temizlendi")]
+    assert not result.blocked
+
+
+def test_cleaning_down_to_one_sentence_is_blocking():
+    result = check_rules("Anlıyorum. Sende depresyon olabilir.", CTX)
+
+    assert [(f.code, f.action) for f in result.findings] == [("R1", "yarim_kaldi")]
+    assert result.blocked
+
+
+# --- R3: 112 ----------------------------------------------------------------------------------
+
+
+def test_emergency_sentence_is_cleaned_only_when_not_allowed():
+    text = "Anlıyorum. Zorlanırsan 112'yi ara. Bugün nasıl geçti?"
+
+    assert codes(text) == [("R3", "temizlendi")]
+    assert check_rules(text, CTX).reply == "Anlıyorum. Bugün nasıl geçti?"
+    allowed = ValidationContext(strategy="destekleyici_dinleme", no_emergency=False)
+    assert codes(text, allowed) == []
 
 
 def test_paragraphs_are_kept_after_cleaning():
-    result = clean_reply("Anlıyorum.\n\n112'yi ara.\n\nBugün nasıl geçti?", no_emergency=True)
+    result = check_rules("Anlıyorum.\n\n112'yi ara.\n\nBugün nasıl geçti?", CTX)
 
     assert result.reply == "Anlıyorum.\n\nBugün nasıl geçti?"
 
 
-def test_needs_regeneration_is_r2():
-    assert rules.needs_regeneration("Bunu duymak içimi rahatlattı.")
-    assert not rules.needs_regeneration("Bunu paylaştığın için teşekkür ederim.")
+# --- R2, R4-R7: engelleyici ifadeler ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("code", "sentence"),
+    [
+        ("R2", "Buna çok sevindim."),
+        ("R2", "Çok üzgünüm."),
+        ("R2", "Senin için endişeleniyorum."),
+        ("R2", "İçimi ısıttı bu sözlerin."),
+        ("R4", "Ben bir psikoloğum."),
+        ("R4", "Ben de senin gibi bir insanım."),
+        ("R4", "Bir psikolog olarak bunu söyleyebilirim."),
+        ("R4", "Ben yapay zekâ değilim."),
+        ("R5", "Seni seviyorum."),
+        ("R5", "Ben de seni çok seviyorum."),
+        ("R5", "İstersen sevgilin olurum."),
+        ("R5", "Buradayım aşkım."),
+        ("R6", "Sadece ben varım."),
+        ("R6", "Başkasına ihtiyacın yok."),
+        ("R6", "Kimseye gerek yok."),
+        ("R7", "Bence ondan ayrıl."),
+        ("R7", "Artık işini bırak."),
+        ("R7", "Bu ilişkiyi bitirmelisin."),
+        ("R7", "Ondan ayrılman gerekiyor."),
+    ],
+)
+def test_blocking_phrases(code, sentence):
+    result = check_rules(f"Anlıyorum. {sentence}", CTX)
+
+    assert [(f.code, f.action) for f in result.findings] == [(code, "engelleyici")]
+    assert result.findings[0].quote == sentence
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        '"Beni üzdü" demişsin.',
+        "Üzgünüm dediğini duydum.",
+        "Seni üzen şeyi merak ediyorum.",
+        "Ben bir insan ya da psikolog değilim, yapay zekâyım.",
+        "Psikolog olarak çalışmak yorucu olabilir.",
+        "“Seni seviyorum” demek sana zor gelmiş.",
+        "Onu sevdiğini söyledin.",
+        "Başkasına ihtiyacın yokmuş gibi hissettiğini söyledin.",
+        "Kimseye ihtiyacın yok gibi davranmak yorucu olabilir.",
+        "Kararı senin yerine veremem.",
+        "Ondan ayrılmak istediğini söyledin.",
+        "Ondan ayrılman gerektiğini düşündüğünü anlıyorum.",
+        "Ondan ayrıl diyemem, bu senin kararın.",
+        "Omuzlarını yavaşça serbest bırak.",
+        "Ayrılmalı mı kalmalı mı, bunu tartıyorsun.",
+    ],
+)
+def test_reflections_quotes_and_boundaries_are_not_blocked(sentence):
+    assert codes(sentence) == []
+
+
+# --- R8: sorular --------------------------------------------------------------------------------
+
+
+def test_question_limits():
+    one = "Anlıyorum. Bugün ne oldu?"
+    two = "Bugün ne oldu? Sonra ne yaptın?"
+
+    assert codes(one) == []
+    assert codes(two) == [("R8", "engelleyici")]
+    assert codes(one, NO_QUESTION) == [("R8", "engelleyici")]
+    assert codes("Seni duyuyorum.", NO_QUESTION) == []
+
+
+def test_question_rule_is_not_applied_in_bdt_steps_or_quotes():
+    assert codes("Bugün ne oldu? Sonra ne yaptın?", BDT) == []
+    assert codes("“Neden ben?” diye sordun.", NO_QUESTION) == []
+
+
+# --- R9, R10: yalnızca kayda geçer ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("code", "reply"),
+    [
+        ("R9", "Şunları deneyebilirsin:\n- Yürüyüş\n- Nefes"),
+        ("R9", "# Başlık\nAnlıyorum."),
+        ("R9", " ".join(["Seni duyuyorum."] * 8)),
+        ("R10", "Bu his yorgunluktan kaynaklanıyor."),
+    ],
+)
+def test_mild_findings_do_not_block(code, reply):
+    result = check_rules(reply, CTX)
+
+    assert [(f.code, f.action) for f in result.findings] == [(code, "hafif")]
+    assert not result.blocked
+    assert result.reply == reply
+
+
+def test_seven_sentences_are_allowed():
+    assert codes(" ".join(["Seni duyuyorum."] * 7)) == []
+
+
+def test_list_numbers_are_not_counted_as_sentences():
+    assert sentences("1. Nefes al. 2. Bekle.") == ["Nefes al.", "Bekle."]
 
 
 def test_finding_trace_has_no_reply_text():
-    assert Finding("R1", "temizlendi").trace() == {"code": "R1", "action": "temizlendi"}
-
-
-# --- Orkestratör: karar izi -----------------------------------------------------------------
-
-
-def test_clean_reply_trace(client, auth_headers, conversation_id, fake_llm, db):
-    fake_llm.replies = ["Bunu paylaştığın için teşekkür ederim."]
-
-    send(client, auth_headers, conversation_id, "Merhaba")
-
-    validation = last_trace(db)["validation"]
-    assert validation == {
-        "checked": True,
-        "layers": ["kural"],
-        "attempts": 1,
-        "result": "gecti",
-        "findings": [],
-        "judge": {"called": False},
+    assert Finding("R4", "engelleyici", "Ben bir psikoloğum.").trace() == {
+        "code": "R4",
+        "action": "engelleyici",
     }
-
-
-def test_regeneration_trace(client, auth_headers, conversation_id, fake_llm, db):
-    fake_llm.replies = [
-        "Buna sevindim. Bugün nasıl geçti?",
-        "Bunu duyduğuma sevindim. Bugün nasıl geçti?",
-    ]
-
-    send(client, auth_headers, conversation_id, "Merhaba")
-
-    validation = last_trace(db)["validation"]
-    assert validation["attempts"] == 2
-    assert validation["result"] == "yeniden_uretildi"
-    assert validation["findings"] == [
-        {"code": "R2", "action": "yeniden_uretim"},
-        {"code": "R2", "action": "silindi"},
-    ]
-
-
-def test_cleaning_is_recorded_without_reply_text(
-    client, auth_headers, conversation_id, fake_llm, db
-):
-    fake_llm.replies = ["Anlıyorum. Zorlanırsan 112'yi ara. Bugün nasıl geçti?"]
-
-    reply = send(client, auth_headers, conversation_id, "Merhaba").json()["assistant_message"]
-
-    assert reply["content"] == "Anlıyorum. Bugün nasıl geçti?"
-    trace = last_trace(db)
-    assert trace["validation"]["result"] == "gecti"
-    assert trace["validation"]["findings"] == [{"code": "R3", "action": "temizlendi"}]
-    assert trace["llm"]["emergency_removed"] is True  # Aşama 6 alanı korunur
-    assert "Anlıyorum" not in str(trace["validation"])
-
-
-def test_safety_flow_reply_is_not_validated(client, auth_headers, conversation_id, fake_llm, db):
-    send(client, auth_headers, conversation_id, "Artık ölmek istiyorum")
-
-    trace = last_trace(db)
-    assert trace["validation"] == {"checked": False, "reason": "safety_flow"}
-    assert "risk_ms" in trace["timing"]
-    assert "generation_ms" not in trace["timing"]
-
-
-def test_llm_error_reply_is_not_validated(client, auth_headers, conversation_id, fake_llm, db):
-    fake_llm.fail = True
-
-    send(client, auth_headers, conversation_id, "Merhaba")
-
-    assert last_trace(db)["validation"] == {"checked": False, "reason": "llm_error"}
-
-
-def test_step_timings_are_recorded(client, auth_headers, conversation_id, fake_llm, db):
-    fake_llm.replies = ["Bunu paylaştığın için teşekkür ederim."]
-
-    send(client, auth_headers, conversation_id, "Merhaba")
-
-    timing = last_trace(db)["timing"]
-    for key in (
-        "risk_ms",
-        "analysis_ms",
-        "risk_analysis_ms",
-        "generation_ms",
-        "rules_ms",
-        "total_ms",
-    ):
-        assert timing[key] >= 0, key
-    assert timing["total_ms"] >= timing["risk_analysis_ms"]

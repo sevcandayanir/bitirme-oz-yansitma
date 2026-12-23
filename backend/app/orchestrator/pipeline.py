@@ -11,8 +11,8 @@ Raporun 6. bölümündeki akışın iskeletidir. Aşama 6 itibarıyla adımlar:
     4. Strateji odaklı RAG: yalnızca seçilen stratejinin etiketli dokümanlarında arama
     5. Bağlam: son N mesaj ve kullanıcının profili
     6. LLM yanıtı                 -> hata olursa yedek metin döner
-    6b. Yanıt denetimi (Aşama 7): kural katmanı (app/safety/validator/rules.py); LLM hakemi
-        sonraki adımda eklenecek
+    6b. Yanıt denetimi (Aşama 7): kurallar, bir kez yeniden üretim, yedek yanıt
+        (app/safety/validator/); LLM hakemi sonraki adımda eklenecek
     7. Kaydet: mesajlar, risk olayı, karar izi ve adım süreleri
 
 Bellek (8) adımı buraya eklenecek.
@@ -50,7 +50,8 @@ from app.safety.risk import lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
 from app.safety.risk.redaction import redact_for_llm
-from app.safety.validator import rules
+from app.safety.validator.context import ValidationContext
+from app.safety.validator.service import generate_validated
 from app.strategy import bdt_flow, hypotheses, selector
 from app.strategy.selector import StrategyDecision
 from app.users.models import Profile
@@ -638,7 +639,7 @@ def handle_message(
     closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir."""
     settings = get_settings()
     turn_started = time.perf_counter()
-    trace: dict[str, Any] = {"pipeline_version": "asama-6"}
+    trace: dict[str, Any] = {"pipeline_version": "asama-7"}
     # Aşama 7: adım süreleri (ms). Yol haritasındaki "ortalama yanıt süresi" ölçütü için.
     timings: dict[str, Any] = {}
 
@@ -904,42 +905,32 @@ def handle_message(
         if closing_soon and risk.level == "low" and conversation.safety_state == "normal":
             system = f"{system}\n\n{CLOSING_SOON_INSTRUCTION}"
         try:
-            step_started = time.perf_counter()
-            result = llm.generate(system, history)
-            generation_ms = elapsed_ms(step_started)
-            reply, kind = strip_reminder(result.text), "normal"
-            # 6b. Yanıt denetimi, kural katmanı (Aşama 7). Davranış Aşama 6 ile aynıdır.
-            rules_started = time.perf_counter()
-            regenerate = rules.needs_regeneration(reply)
-            rules_ms = (time.perf_counter() - rules_started) * 1000
-            if regenerate:
-                # Ç1 (R2): bir kez yeniden üretilir; yine olursa yalnızca o cümle çıkarılır.
-                step_started = time.perf_counter()
-                result = llm.generate(f"{system}\n\n{rules.FEELING_RETRY_INSTRUCTION}", history)
-                generation_ms += elapsed_ms(step_started)
-                reply = strip_reminder(result.text)
-            checked = rules.clean_reply(reply, no_emergency=no_emergency, final=regenerate)
-            rules_ms += checked.duration_ms
-            reply = checked.reply
-            findings = [rules.Finding("R2", "yeniden_uretim")] if regenerate else []
-            findings += checked.findings
-            feeling = {
-                "detected": regenerate,
-                "regenerated": regenerate,
-                "removed": checked.has("R2"),
-            }
-            role_removed = checked.changed("R1")
-            emergency_removed = checked.changed("R3")
-            timings["generation_ms"] = generation_ms
-            timings["rules_ms"] = round(rules_ms, 2)
-            trace["validation"] = {
-                "checked": True,
-                "layers": ["kural"],
-                "attempts": 2 if regenerate else 1,
-                "result": "yeniden_uretildi" if regenerate else "gecti",
-                "findings": [f.trace() for f in findings],
-                "judge": {"called": False},
-            }
+            # 6b. Üretim ve yanıt denetimi (Aşama 7): kurallar, bir kez yeniden üretim, yedek yanıt.
+            validated = generate_validated(
+                llm,
+                system,
+                history,
+                ValidationContext(
+                    strategy=decision.strateji,
+                    # Dinleme modunun talimatı da "soru sorma" der.
+                    questions_allowed=not no_question and decision.sablon != "dinleme_modu",
+                    bdt_step=bdt_step,
+                    no_emergency=no_emergency,
+                ),
+                prepare=strip_reminder,
+            )
+            reply, kind, result = validated.reply, "normal", validated.result
+            timings["generation_ms"] = validated.generation_ms
+            timings["rules_ms"] = validated.rules_ms
+            trace["validation"] = validated.trace()
+            if validated.fallback:
+                # Yedek yanıt bu turda planlanan soruların hiçbirini sormaz: BDT adımı, güvenlik
+                # sorusu ve tahmin doğrulama sorulmuş sayılmaz, sonraki turda yeniden denenir.
+                conversation.bdt_asked = False
+                trace["bdt"]["used"] = False
+                safety_check = verification_question = perspective = False
+                target = None
+            first, last = validated.attempts[0], validated.attempts[-1]
             # Yanıtta 112 zaten geçiyorsa hatırlatma eklenmez (aynı turda iki kez olmasın).
             add_reminder = will_remind and "112" not in reply
             if add_reminder:
@@ -965,9 +956,14 @@ def handle_message(
                 "support_reminder": add_reminder,
                 "no_emergency_instruction": no_emergency,
                 "emergency_in_reply": "112" in strip_reminder(reply),
-                "emergency_removed": emergency_removed,
-                "role_claim_removed": role_removed,
-                "feeling_claim": feeling,
+                "emergency_removed": not validated.fallback and last.cleaned("R3"),
+                "role_claim_removed": not validated.fallback and last.cleaned("R1"),
+                "feeling_claim": {
+                    "detected": first.has("R2"),
+                    "regenerated": first.has("R2") and len(validated.attempts) == 2,
+                    # 7b'den beri duygu cümlesi silinmez; ikinci aday da kalırsa yedek gider.
+                    "removed": False,
+                },
             }
         except LLMError as exc:
             logger.warning("LLM yanıtı alınamadı: %s", exc)

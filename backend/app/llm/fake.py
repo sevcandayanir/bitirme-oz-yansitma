@@ -22,6 +22,9 @@ NEUTRAL_ANALYSIS = (
     ' "guven": 0.5, "gerekce": "Sahte analiz."}'
 )
 
+# Gerçek model gibi, soru yasak olan turda varsayılan yanıt soru içermez (yanıt denetimi, R8).
+NO_QUESTION_RULES = ("Bu yanıtta soru sorma", "- Soru sorma")
+
 
 class FakeLLM(LLMClient):
     provider = "fake"
@@ -81,7 +84,12 @@ class FakeLLM(LLMClient):
         self.calls.append((system, list(messages)))
         if self.fail:
             raise LLMError("Sahte LLM hatası.")
-        text = self.replies.pop(0) if self.replies else "Bunu biraz daha açar mısın?"
+        if self.replies:
+            text = self.replies.pop(0)
+        elif any(rule in system for rule in NO_QUESTION_RULES):
+            text = "Anlattıklarını okudum. İstediğin yerden devam edebilirsin."
+        else:
+            text = "Bunu biraz daha açar mısın?"
         return LLMResult(text=text, model=self.model, latency_ms=1)
 
     def generate_structured[T: BaseModel](

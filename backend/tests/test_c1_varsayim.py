@@ -9,11 +9,7 @@ import pytest
 
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.context import profile_context
-from app.safety.validator.rules import (
-    FEELING_RETRY_INSTRUCTION,
-    has_feeling_claim,
-    remove_feeling_sentences,
-)
+from app.safety.validator.rules import FEELING_RETRY_INSTRUCTION, has_feeling_claim
 from app.users.models import Profile
 from tests.test_strategy import last_trace, send
 
@@ -82,14 +78,6 @@ def test_feeling_claim_detection(reply, claim):
     assert has_feeling_claim(reply) is claim
 
 
-def test_remove_feeling_sentences_keeps_the_rest():
-    assert remove_feeling_sentences("Bunu duymak içimi rahatlattı. Bugün nasıl geçti?") == (
-        "Bugün nasıl geçti?"
-    )
-    # Geriye bir şey kalmazsa yanıt değişmez (boş mesaj gönderilmez).
-    assert remove_feeling_sentences("Sevindim.") == "Sevindim."
-
-
 def test_feeling_claim_is_regenerated_once(client, auth_headers, conversation_id, fake_llm, db):
     fake_llm.replies = [
         "Bunu duymak içimi rahatlattı. Bu süreçte kiminle konuşabildin?",
@@ -108,7 +96,7 @@ def test_feeling_claim_is_regenerated_once(client, auth_headers, conversation_id
     }
 
 
-def test_feeling_claim_is_removed_if_it_survives_regeneration(
+def test_fallback_is_sent_if_feeling_claim_survives_regeneration(
     client, auth_headers, conversation_id, fake_llm, db
 ):
     fake_llm.replies = [
@@ -118,8 +106,9 @@ def test_feeling_claim_is_removed_if_it_survives_regeneration(
 
     reply = send(client, auth_headers, conversation_id, "Hayır.").json()["assistant_message"]
 
-    assert reply["content"] == "Bugün nasıl geçti?"
-    assert last_trace(db)["llm"]["feeling_claim"]["removed"] is True
+    # Aşama 7b: cümle silmek yerine yedek yanıt gider.
+    assert "sevindim" not in reply["content"].lower()
+    assert last_trace(db)["validation"]["result"] == "yedek"
 
 
 def test_clean_reply_is_not_regenerated(client, auth_headers, conversation_id, fake_llm, db):

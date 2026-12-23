@@ -57,3 +57,19 @@ def test_compare_reports_side_by_side(tmp_path, monkeypatch, fake_llm, db):
     assert "| İhtiyatlı ifadeler **≠** | gibi görünüyor | yok |" in report
     assert "| Kesin dil işaretleri | yok | yok |" in report
     assert old.read_text(encoding="utf-8") == original
+
+
+def test_validation_note_lists_result_and_codes():
+    note = run_experiments.validation_note(
+        {
+            "checked": True,
+            "result": "yedek",
+            "attempts": 2,
+            "findings": [{"attempt": 1, "code": "R1", "action": "temizlenemedi"}],
+        }
+    )
+
+    assert note == "yedek, 2 aday; bulgular: R1/temizlenemedi"
+    assert "safety_flow" in run_experiments.validation_note(
+        {"checked": False, "reason": "safety_flow"}
+    )

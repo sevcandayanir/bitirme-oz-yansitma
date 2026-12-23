@@ -223,6 +223,9 @@ def test_risk_event_stores_no_message_text(client, auth_headers, conversation_id
 
 
 def test_classifier_gets_previous_user_messages(client, auth_headers, conversation_id, fake_llm):
+    # Art arda soru yasağı (R8) nedeniyle sorular birer tur arayla gelir; dördüncü yanıt soruludur.
+    question, statement = "Bunu biraz daha açar mısın?", "Anlatmaya devam edebilirsin."
+    fake_llm.replies = [statement, question, statement, question]
     for text in ["bir", "iki", "üç", "dört", "beş"]:
         send(client, auth_headers, conversation_id, text)
 

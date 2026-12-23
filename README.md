@@ -275,3 +275,7 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
   izine `validation` (kural bulguları, deneme sayısı, sonuç; yanıt metni yazılmaz) ve `timing`
   (risk, analiz, üretim, kural ve tur süresi, ms) alanları eklendi. Plan ve kararlar:
   `docs/dogrulayici.md`
+- PR 7b, yeni kurallar ve tek yeniden üretim yolu: R4-R10 (insan / uzman iddiası, romantik ifade,
+  tek destek kaynağı, kesin karar, soru sınırı, biçim, kesin dil), genişletilmiş tanı ve duygu
+  desenleri. Denetimden kalan yanıt bir kez yeniden üretilir, yine kalırsa
+  `fallbacks_tr.yaml`'daki yedek yanıt gider (metinler danışman onayı bekliyor)

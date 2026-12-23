@@ -23,6 +23,7 @@ backend/app/
   safety/        risk tespiti, etik katman, doğrulama (Aşama 4, 5, 7)
   analysis/      mesaj analizi                        (Aşama 5)
   strategy/      strateji seçici                      (Aşama 6)
+  usage/         günlük sohbet sınırı
   memory/        kullanıcı belleği                    (Aşama 8)
   evaluation/    değerlendirme                        (Aşama 10)
 ```
@@ -150,6 +151,22 @@ dosyasındaki zorunlu öğeler o mesajın yanıt talimatına eklenir.
 docker compose exec backend python -m scripts.eval_ethics   # 105 sentetik örnek, LLM gerekir
 ```
 
+## Günlük sohbet sınırı
+
+Aşırı kullanımı sınırlamak için her kullanıcının 24 saatte 60 dakika **aktif** sohbet hakkı vardır.
+
+- Dönem ilk mesajla başlar ve 24 saat sonra yenilenir.
+- İki mesaj arasındaki süre sayılır, en fazla 3 dakika. Maliyet için 60 mesajlık üst sınır da vardır.
+- 30. dakikadan sonra arayüz mola önerir. Son 10 dakikada (ya da son 10 mesajda) uyarı çıkar ve
+  LLM'den konuşmayı toparlaması istenir.
+- Hak dolunca sabit kapanış metni döner. **Risk değerlendirmesi ve kriz akışı kapanmaz**, ama
+  yalnızca sabit güvenlik metinleri gider; LLM yanıt yazmaz. Kriz ifadesi sohbeti yeniden açmaz.
+- Sayaç ayrı tablodadır (`daily_usage`, mesaj içeriği yok); sohbeti silmek hakkı sıfırlamaz.
+  Bilinen sınır: kayıt anonim olduğu için ikinci bir hesap açmak engellenemez.
+
+Ayarlar: `DAILY_CHAT_MINUTES` (0 kapatır), `DAILY_BREAK_MINUTES`, `DAILY_WARNING_MINUTES`,
+`DAILY_IDLE_MINUTES`, `DAILY_MESSAGE_LIMIT`.
+
 ## API (şu ana kadar)
 
 | Uç nokta | Açıklama |
@@ -159,6 +176,7 @@ docker compose exec backend python -m scripts.eval_ethics   # 105 sentetik örne
 | `GET /me` | Hesap bilgisi |
 | `DELETE /me` | Hesabı ve bağlı tüm verileri kalıcı siler |
 | `GET`, `PUT /me/profile` | İsteğe bağlı profil alanları |
+| `GET /me/usage` | Kalan günlük sohbet hakkı ve yenilenme zamanı |
 | `GET`, `POST /me/consents` | Kabul edilen metinler ve sürümleri |
 | `GET`, `POST /conversations` | Konuşmaları listele, yeni konuşma başlat |
 | `GET /conversations/{id}/messages` | Konuşmanın mesajları |

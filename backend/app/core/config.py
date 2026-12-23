@@ -69,6 +69,14 @@ class Settings(BaseSettings):
     # gelir: art arda iki orta seviyede (ör. umutsuzluk) de nazik soru sorulur. Danışmanın görüşüne
     # göre değiştirilebilsin diye ayar olarak duruyor.
     safety_question_on_distress: bool = False
+    # Günlük sohbet sınırı (Sevcan'ın kararı, 2026-12-23; app/usage). Aşırı kullanımı sınırlamak
+    # için kullanıcı başına 24 saatte `daily_chat_minutes` dakika aktif sohbet. 0: sınır kapalı
+    # (ör. uzun denemeler). Danışmanın görüşüne göre değiştirilebilsin diye ayar olarak duruyor.
+    daily_chat_minutes: int = 60
+    daily_break_minutes: int = 30  # bu kadar sohbetten sonra arayüz mola önerir
+    daily_warning_minutes: int = 10  # son bu kadar dakikada uyarı çıkar, konuşma toparlanır
+    daily_idle_minutes: int = 3  # iki mesaj arasında en fazla bu kadarı süreden sayılır
+    daily_message_limit: int = 60  # maliyet için mesaj üst sınırı (aynı 24 saatte)
     # Demo/uzman testi modu: arayüz her yanıtın altında sistemin karar izini gösterir.
     # Son kullanıcıya kapalıdır; üretimde açılamaz.
     demo_mode: bool = False

@@ -6,9 +6,21 @@ export type Message = {
   id: string
   role: 'user' | 'assistant'
   content: string
-  kind: 'normal' | 'safety' | 'fallback'
+  kind: 'normal' | 'safety' | 'fallback' | 'limit'
   created_at: string
 }
+
+// Günlük sohbet hakkı. Süre sunucuda ölçülür; arayüz yalnızca gösterir.
+export type Usage = {
+  state: 'kapali' | 'acik' | 'mola' | 'son_bolum' | 'doldu'
+  limit_minutes: number
+  break_minutes: number
+  remaining_minutes: number
+  remaining_messages: number
+  renews_at: string | null
+}
+
+export const getUsage = () => api<Usage>('/me/usage')
 
 export const listConversations = () => api<Conversation[]>('/conversations')
 
@@ -22,7 +34,7 @@ export const listMessages = (conversationId: string) =>
   api<Message[]>(`/conversations/${conversationId}/messages`)
 
 export const sendMessage = (conversationId: string, content: string) =>
-  api<{ user_message: Message; assistant_message: Message }>(
+  api<{ user_message: Message; assistant_message: Message; usage: Usage }>(
     `/conversations/${conversationId}/messages`,
     { method: 'POST', body: JSON.stringify({ content }) },
   )

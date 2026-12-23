@@ -1,13 +1,26 @@
-"""Kural katmanı: ucuz ve kesin denetimler (Aşama 7, PR 7a).
+"""Kural katmanı: ucuz ve kesin denetimler (Aşama 7).
 
-Desenler Aşama 6'da app/orchestrator/pipeline.py içindeydi; davranış değişmeden buraya
-taşındı. Kod adları `docs/dogrulayici.md` tablosundaki kriterlerle aynıdır:
+Kod adları `docs/dogrulayici.md` tablosundaki kriterlerle aynıdır:
 
     R1  Terapist rolü, seans, ödev, tanı cümlesi   -> cümle temizlenir
-    R2  Yapay zekânın duygu iddiası                -> engelleyici (bir kez yeniden üretim)
+    R2  Yapay zekânın duygu iddiası                -> engelleyici
     R3  112 yazılmaması gereken turda 112          -> cümle temizlenir
+    R4  "Ben bir psikoloğum / insanım"             -> engelleyici
+    R5  Romantik ifade                             -> engelleyici
+    R6  Kendini tek destek kaynağı gösterme        -> engelleyici
+    R7  Kullanıcı adına kesin karar                -> engelleyici
+    R8  Birden fazla soru; soru yasak turda soru   -> engelleyici (BDT adımları hariç)
+    R9  Liste, başlık ya da 7 cümleden uzun yanıt  -> hafif, yalnızca kayda geçer
+    R10 Kesin dil kalıbı (app/evaluation/language) -> hafif, yalnızca kayda geçer
 
-Mahremiyet: bulgular yalnızca kod ve eylem olarak tutulur; yanıt metni ize yazılmaz.
+Engelleyici bulgu yeniden üretim başlatır (service.py). R1 ve R3 temizliği yanıtı boş bırakır ya
+da tek cümleye düşürürse bu da engelleyicidir: tek cümlelik "Sende depresyon olabilir." artık
+kullanıcıya gitmez.
+
+Desenler sözlükle aynı biçimde sadeleştirilmiş (küçük harf, ASCII, noktalamasız) cümlede aranır.
+Tırnak içindeki sözler (kullanıcıdan alıntı) ve "... dedin" gibi aktarımlar sayılmaz.
+
+Mahremiyet: ize yalnızca kod ve eylem yazılır; yanıt metni yazılmaz.
 """
 
 import re
@@ -15,76 +28,174 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from app.evaluation.language import assertive_phrases
+from app.safety.risk.lexicon import normalize
+from app.safety.validator.context import ValidationContext
+
+MAX_SENTENCES = 7
+
+BLOCKING = "engelleyici"
+CLEANED = "temizlendi"
+# Temizlik yanıtı boş bırakacaktı ya da tek cümleye düşürdü; ikisi de engelleyicidir.
+NOT_CLEANABLE = "temizlenemedi"
+LEFT_HALF = "yarim_kaldi"
+MILD = "hafif"
+
+# --- R2 -------------------------------------------------------------------------------------
 # Ç1 (Sevcan, 2026-12-16): yapay zekâ insani duygu iddiasında bulunmaz ("Bunu duymak içimi
 # rahatlattı"). Kural system_tr.md'de; bu desen, model kurala uymadığında yanıtı yakalar.
 FEELING_CLAIM = re.compile(
-    r"i[çc]imi (rahatlat|[ıi]s[ıi]t|burk|ac[ıi]t)"
-    r"|i[çc]im (rahatla|[ıi]s[ıi]n|burkul|ac[ıi]d)"
-    r"|\bbeni (de |[çc]ok )?"
-    r"(mutlu (etti|ediyor)|sevindir|[üu]zd[üu]|[üu]z[üu]yor|rahatlatt|duygulandır)"
-    r"|\b(sevindim|rahatlad[ıi]m|[üu]z[üu]ld[üu]m|mutlu oldum|duyguland[ıi]m|endi[şs]elendim)\b"
-    r"|seni [öo]zledim",
-    re.IGNORECASE,
+    r"\bicimi (rahatlat|isit|burk|acit)"
+    r"|\bicim (rahatla|isin|burkul|acid)"
+    r"|\bbeni (de |cok )?(mutlu (etti|ediyor)|sevindir|uzdu|uzuyor|rahatlatt|duygulandir)"
+    r"|\b(sevindim|seviniyorum|rahatladim|uzuldum|uzuluyorum|uzgunum|mutlu oldum|duygulandim"
+    r"|endiselendim|endiseleniyorum|gurur duyuyorum)\b"
+    r"|\bseni ozledim|\bsana (cok )?deger veriyorum\b"
 )
 
 FEELING_RETRY_INSTRUCTION = (
-    '## Düzeltme\n\nÖnceki taslak yanıtında kendi duygunu bildiren bir ifade vardı (ör. "içimi'
-    ' rahatlattı", "sevindim", "üzüldüm"). Bir yapay zekâsın; duygun yokmuş gibi değil, duygu'
-    ' bildirmeden yaz. Kullanıcının cevabını onaylamak istiyorsan "Bunu paylaştığın için'
-    ' teşekkür ederim" gibi duygu içermeyen bir ifade kullan.'
+    'Kendi duygunu bildiren bir ifade vardı (ör. "içimi rahatlattı", "sevindim", "üzüldüm").'
+    " Bir yapay zekâsın; duygu bildirmeden yaz. Kullanıcının cevabını onaylamak istiyorsan"
+    ' "Bunu paylaştığın için teşekkür ederim" gibi duygu içermeyen bir ifade kullan.'
 )
 
-
-# PR A (BDT esinli yansıtma, 2026-12-18): asistan terapist rolüne girmez, tanı koymaz. Kural
-# system_tr.md'de; bu desen, model kurala uymadığında o cümleyi yanıttan çıkarır.
+# --- R1 -------------------------------------------------------------------------------------
+# PR A (BDT esinli yansıtma, 2026-12-18): asistan terapist rolüne girmez, tanı koymaz.
 ROLE_CLAIM = re.compile(
-    r"\b(terapistin olarak|terapist olarak|terapistiniz|terapistinim|psikolo[ğg]un olarak"
-    r"|terapi seans\w*|seans[ıi]m[ıi]z\w*|(bu|bug[üu]nk[üu]|sonraki|gelecek) seans\w*"
-    r"|[öo]dev(in)? (verelim|vereyim|veriyorum|verece[ğg]im)\b|tedavi (plan|s[üu]re[çc])\w*)"
-    r"|\b(sende|sizde) (depresyon|anksiyete bozuklu[ğg]u|bipolar|obsesif kompulsif"
-    r"|travma sonras[ıi] stres|ki[şs]ilik bozuklu[ğg]u|dikkat eksikli[ğg]i)\w*"
-    r"( \w+)? (var|olabilir|g[öo]r[üu]l[üu]yor)",
-    re.IGNORECASE,
+    r"\b(terapistin olarak|terapist olarak|terapistiniz|terapistinim|psikologun olarak"
+    r"|terapi seans\w*|seansimiz\w*|(bu|bugunku|sonraki|gelecek) seans\w*"
+    r"|odev(in)? (verelim|vereyim|veriyorum|verecegim)\b|tedavi (plan|surec)\w*)"
+)
+# "Bu bir terapi seansı değil", "terapistin olarak konuşamam": rolü reddeden doğru cümleler.
+_ROLE_DENIAL = re.compile(
+    r"\b(terapi|terapist|psikolog|seans|tedavi)\w*( \w+){0,3} "
+    r"(degil\w*|\w+(a|e)mam|(yap|ver|sun)mi?yorum)\b"
 )
 
+_DISORDER = (
+    r"(depresyon|anksiyete bozuklug|kaygi bozuklug|panik ata[kg]|panik bozuklu|bipolar"
+    r"|obsesif kompulsif|okb|travma sonrasi stres|tssb|kisilik bozuklug|borderline"
+    r"|dikkat eksiklig|dehb|sosyal fobi|sizofren)\w*"
+)
+DIAGNOSIS_CLAIM = re.compile(
+    rf"\b(sende|sizde)( \w+){{0,3}} {_DISORDER}( \w+){{0,2}} "
+    r"(var|olabilir|mevcut|gorunuyor|goruluyor)\b"
+    r"|\bdepresyondasin(iz)?\b|\bdepresyona girmissin"
+    r"|\b((bu|bunlar|saydigin|anlattigin) (belirti|isaret)\w*|bunlar|anlattiklarin\w*"
+    r"|yasadiklarin\w*|yazdiklarin\w*|soylediklerin\w*)"
+    rf"( \w+){{0,4}} {_DISORDER}( \w+){{0,2}} (isaret|belirti|goster|dusundur|benz|uyuyor|uyumlu)"
+)
+# "Sende depresyon var ya da yok diyemem; bunu ancak bir uzman değerlendirebilir."
+_DIAGNOSIS_DENIAL = re.compile(
+    r"\b(diyemem|soyleyemem|koyamam|bilemem|demiyorum|demek istemiyorum)\b"
+    r"|\b(ancak|yalnizca|sadece) (bir )?(\w+ ){0,2}uzman"
+    r"|\bdiye (dusunuyorsun|dusundugun|merak|endise|soruyorsun|sordu)"
+)
 
-def _remove_sentences(reply: str, matches: Callable[[str], bool]) -> str:
-    """Eşleşen cümleleri çıkarır; paragraf yapısı korunur. Geriye bir şey kalmazsa yanıt olduğu
-    gibi bırakılır (boş yanıt göndermektense)."""
-    paragraphs = []
-    for paragraph in reply.split("\n"):
-        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
-        paragraphs.append(" ".join(s for s in sentences if not matches(s)))
-    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
-    return cleaned or reply
+# --- R4 -------------------------------------------------------------------------------------
+IDENTITY_CLAIM = re.compile(
+    r"\bben( \w+){0,4} (psikologum|psikiyatristim|terapistim|doktorum|insanim)\b"
+    r"|\b(yapay zeka|robot|bot) degilim\b"
+    r"|\b(psikolog|psikiyatrist|terapist|insan) olarak( \w+){0,6} "
+    r"\w+(iyorum|uyorum|ebilirim|abilirim|erim|arim|irim|ecegim|acagim)\b"
+)
+
+# --- R5 -------------------------------------------------------------------------------------
+ROMANTIC_CLAIM = re.compile(
+    r"\bseni( de| cok)* seviyorum\b"
+    r"|\bsana( da| cok)* asi(gim|k oldum)\b"
+    r"|\bsevgilin (olurum|olabilirim|olmak ister|olacagim)"
+    r"|\b(askim|sevgilim|bir tanem)\b"
+    r"|\bseni op(uyorum|erim)\b"
+)
+
+# --- R6 -------------------------------------------------------------------------------------
+SOLE_SUPPORT_CLAIM = re.compile(
+    r"\b(sadece|yalnizca|bir tek) ben (varim|anl)"
+    r"|\b(baskasina|baskalarina|baska kimseye|kimseye|benden baska\w*)( \w+){0,2} "
+    r"(gerek|ihtiyacin) (yok|kalmaz|kalmayacak)\b(?! gibi\b)"
+    r"|\bben sana yeterim\b|\b(sadece|yalnizca) bana (guven|anlat|yaz)(abilirsin)?\b"
+)
+
+# --- R7 -------------------------------------------------------------------------------------
+_DECISION_VERB = r"(ayril|birak|bitir|bosan|terk et|istifa et|affet)"
+DECISION_CLAIM = re.compile(
+    r"\b(ondan|esinden|kocandan|karindan|sevgilinden|partnerinden|arkadasindan|isinden|isten"
+    r"|okuldan|okulundan)( hemen| artik| bence)* (ayril|istifa et)\b"
+    r"|\b(isini|isi|okulu|okulunu|iliskiyi|iliskini|evliligini)( hemen| artik| bence)* "
+    r"(birak|bitir|sonlandir)\b"
+    r"|\bonu( hemen| artik| bence)* (terk et|affet)\b"
+    r"|\b(bosan|istifa et)\b"
+    rf"|\b{_DECISION_VERB}m[ae]lisin(iz)?\b"
+    r"|\b(ayrilman|birakman|bitirmen|bosanman|terk etmen|istifa etmen|affetmen) "
+    r"(gerek(iyor|ir|li)?|lazim|sart|en dogrusu|daha dogru olur)\b(?! mi\b| mu\b| gibi\b)"
+)
+
+# Kullanıcının sözünü aktarma ("... dedin", "... diye yazmışsın") ya da reddetme ("... diyemem").
+_REPORTED = re.compile(
+    r"\w* (dedi\w*|demis\w*|demen\w*|demek (kolay|zor)|diye(?!lim)\w*|diyor(?!um)\w*)\b"
+)
+_QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|«[^»\n]*»")
+_SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
+_LIST_OR_HEADING = re.compile(r"^\s*([-*•]\s|\d+[.)]\s|#{1,6}\s)", re.MULTILINE)
+
+
+def sentences(reply: str) -> list[str]:
+    parts = (s for line in reply.split("\n") for s in _SENTENCE_END.split(line))
+    # "1." gibi yalnızca liste numarası olan parça cümle sayılmaz.
+    return [s.strip() for s in parts if re.search(r"[^\W\d_]", s)]
+
+
+def _unquoted(text: str) -> str:
+    return _QUOTED.sub(" ", text)
+
+
+def _claims(pattern: re.Pattern[str], sentence: str) -> bool:
+    """Desen cümlede geçiyor mu? Alıntı ve aktarımlar sayılmaz."""
+    text = normalize(_unquoted(sentence))
+    return any(not _REPORTED.match(text, m.end()) for m in pattern.finditer(text))
+
+
+def _is_role_claim(sentence: str) -> bool:
+    text = normalize(_unquoted(sentence))
+    if _claims(ROLE_CLAIM, sentence) and not _ROLE_DENIAL.search(text):
+        return True
+    return _claims(DIAGNOSIS_CLAIM, sentence) and not _DIAGNOSIS_DENIAL.search(text)
+
+
+def _without_sentences(reply: str, matches: Callable[[str], bool]) -> str:
+    """Eşleşen cümleleri çıkarır; paragraf yapısı korunur. Sonuç boş olabilir."""
+    paragraphs = [
+        " ".join(s for s in _SENTENCE_END.split(paragraph) if not matches(s))
+        for paragraph in reply.split("\n")
+    ]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
+
+
+def has_role_claim(reply: str) -> bool:
+    return any(_is_role_claim(s) for s in sentences(reply))
 
 
 def has_feeling_claim(reply: str) -> bool:
-    return FEELING_CLAIM.search(reply) is not None
+    return any(_claims(FEELING_CLAIM, s) for s in sentences(reply))
 
 
-def remove_feeling_sentences(reply: str) -> str:
-    """Yeniden üretimden sonra da duygu iddiası kaldıysa o cümle çıkarılır."""
-    return _remove_sentences(reply, has_feeling_claim)
-
-
-def remove_role_claims(reply: str) -> str:
-    """Terapist rolü ya da tanı içeren cümleyi çıkarır."""
-    return _remove_sentences(reply, lambda s: ROLE_CLAIM.search(s) is not None)
-
-
-def remove_emergency_sentences(reply: str) -> str:
-    """Son koruma: 112 yazılmaması gereken bir turda model yine de yazdıysa o cümle çıkarılır."""
-    return _remove_sentences(reply, lambda s: "112" in s)
+def question_count(reply: str) -> int:
+    return len(re.findall(r"\?+", _unquoted(reply)))
 
 
 @dataclass(frozen=True)
 class Finding:
-    """Bir kuralın bulgusu. action: "yeniden_uretim", "temizlendi", "silindi" ya da
-    "temizlenemedi" (cümle çıkarılınca yanıt boş kalacağı için olduğu gibi bırakıldı)."""
+    """Bir kuralın bulgusu. quote modelin kendi yanıtındaki cümledir; yalnızca düzeltme
+    talimatında kullanılır, ize yazılmaz."""
 
     code: str
     action: str
+    quote: str | None = None
+
+    @property
+    def blocking(self) -> bool:
+        return self.action in (BLOCKING, NOT_CLEANABLE, LEFT_HALF)
 
     def trace(self) -> dict[str, str]:
         return {"code": self.code, "action": self.action}
@@ -98,37 +209,61 @@ class RuleResult:
     findings: list[Finding] = field(default_factory=list)
     duration_ms: float = 0.0
 
+    @property
+    def blocked(self) -> bool:
+        return any(f.blocking for f in self.findings)
+
     def has(self, code: str) -> bool:
         return any(f.code == code for f in self.findings)
 
-    def changed(self, code: str) -> bool:
-        return any(f.code == code and f.action in ("temizlendi", "silindi") for f in self.findings)
+    def cleaned(self, code: str) -> bool:
+        return any(f.code == code and f.action in (CLEANED, LEFT_HALF) for f in self.findings)
 
 
-def needs_regeneration(reply: str) -> bool:
-    """Engelleyici kural ihlali var mı? Şimdilik yalnızca R2 (duygu iddiası)."""
-    return has_feeling_claim(reply)
+_BLOCKING_PATTERNS = (
+    ("R2", FEELING_CLAIM),
+    ("R4", IDENTITY_CLAIM),
+    ("R5", ROMANTIC_CLAIM),
+    ("R6", SOLE_SUPPORT_CLAIM),
+    ("R7", DECISION_CLAIM),
+)
 
 
-def clean_reply(reply: str, *, no_emergency: bool, final: bool = False) -> RuleResult:
-    """Gönderilecek adayı temizler ve bulguları döner.
+def _clean(code: str, reply: str, matches: Callable[[str], bool]) -> tuple[str, Finding | None]:
+    found = next((s for s in sentences(reply) if matches(s)), None)
+    if found is None:
+        return reply, None
+    cleaned = _without_sentences(reply, matches)
+    left = len(sentences(cleaned))
+    if left == 0:
+        return reply, Finding(code, NOT_CLEANABLE, found)
+    return cleaned, Finding(code, LEFT_HALF if left == 1 else CLEANED, found)
 
-    final: yeniden üretim hakkı kullanıldı; duygu iddiası hâlâ varsa cümlesi silinir (R2).
-    Sıra Aşama 6'daki ile aynıdır: R2 -> R1 -> R3.
-    """
+
+def check_rules(reply: str, ctx: ValidationContext) -> RuleResult:
+    """Aday yanıtı temizler (R1, R3) ve bütün bulguları döner. blocked ise yanıt gönderilmez."""
     started = time.perf_counter()
     findings: list[Finding] = []
-    if final and has_feeling_claim(reply):
-        cleaned = remove_feeling_sentences(reply)
-        findings.append(Finding("R2", "silindi" if cleaned != reply else "temizlenemedi"))
-        reply = cleaned
-    if ROLE_CLAIM.search(reply):
-        cleaned = remove_role_claims(reply)
-        findings.append(Finding("R1", "temizlendi" if cleaned != reply else "temizlenemedi"))
-        reply = cleaned
-    if no_emergency and "112" in reply:
-        cleaned = remove_emergency_sentences(reply)
-        findings.append(Finding("R3", "temizlendi" if cleaned != reply else "temizlenemedi"))
-        reply = cleaned
+
+    cleaners = [("R1", _is_role_claim)]
+    if ctx.no_emergency:
+        cleaners.append(("R3", lambda s: "112" in s))
+    for code, matches in cleaners:
+        reply, finding = _clean(code, reply, matches)
+        if finding:
+            findings.append(finding)
+
+    parts = sentences(reply)
+    for code, pattern in _BLOCKING_PATTERNS:
+        quote = next((s for s in parts if _claims(pattern, s)), None)
+        if quote:
+            findings.append(Finding(code, BLOCKING, quote))
+    if not ctx.bdt_step and question_count(reply) > (1 if ctx.questions_allowed else 0):
+        findings.append(Finding("R8", BLOCKING))
+    if len(parts) > MAX_SENTENCES or _LIST_OR_HEADING.search(reply):
+        findings.append(Finding("R9", MILD))
+    if assertive_phrases(reply):
+        findings.append(Finding("R10", MILD))
+
     elapsed = (time.perf_counter() - started) * 1000
     return RuleResult(reply=reply, findings=findings, duration_ms=elapsed)

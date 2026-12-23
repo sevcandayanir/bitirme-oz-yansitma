@@ -14,7 +14,7 @@ from app.analysis.analyzer import MessageAnalysis
 from app.llm.fake import NEUTRAL_ANALYSIS
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.models import PipelineTrace
-from app.safety.validator.rules import ROLE_CLAIM, remove_role_claims
+from app.safety.validator.rules import has_role_claim
 from app.strategy import bdt_flow, selector
 
 
@@ -214,7 +214,7 @@ def test_medium_risk_resets_the_flow(say, fake_llm, db):
     ],
 )
 def test_role_and_diagnosis_claims_are_caught(sentence):
-    assert ROLE_CLAIM.search(sentence)
+    assert has_role_claim(sentence)
 
 
 @pytest.mark.parametrize(
@@ -226,20 +226,18 @@ def test_role_and_diagnosis_claims_are_caught(sentence):
     ],
 )
 def test_boundary_sentences_are_not_caught(sentence):
-    assert not ROLE_CLAIM.search(sentence)
+    assert not has_role_claim(sentence)
 
 
 def test_role_claim_sentence_is_removed_from_the_reply(say, fake_llm, db):
-    fake_llm.replies = ["Bunu paylaştığın için teşekkürler. Terapistin olarak buna bakabiliriz."]
+    fake_llm.replies = [
+        "Bunu paylaştığın için teşekkürler. Terapistin olarak buna bakabiliriz. Bugün ne oldu?"
+    ]
 
     reply = say("Bugün zor geçti.")
 
-    assert reply["content"] == "Bunu paylaştığın için teşekkürler."
+    assert reply["content"] == "Bunu paylaştığın için teşekkürler. Bugün ne oldu?"
     assert traces(db)[-1]["llm"]["role_claim_removed"] is True
-
-
-def test_remove_role_claims_keeps_the_reply_if_nothing_is_left():
-    assert remove_role_claims("Terapistin olarak buradayım.") == "Terapistin olarak buradayım."
 
 
 def test_system_prompt_describes_cbt_inspired_reflection_not_therapy():

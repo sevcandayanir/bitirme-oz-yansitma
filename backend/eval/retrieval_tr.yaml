@@ -140,3 +140,32 @@ sorular:
     beklenen: kosullu-oz-deger
   - soru: Görünüşüm iyi değilse kimse beni sevmez ve önemsiz biri olurum diye düşünüyorum.
     beklenen: kosullu-oz-deger
+  # Öncelikli BDT dokümanları (literatür taraması, Aralık 2026)
+  # Davranışsal aktivasyon
+  - soru: Hiçbir şey yapmak içimden gelmiyor, bütün gün yataktan çıkmıyorum.
+    beklenen: davranissal-aktivasyon
+  - soru: Eskiden sevdiğim şeylerden artık hiç zevk almıyorum, her şeyi bıraktım.
+    beklenen: davranissal-aktivasyon
+  - soru: Kendimi iyi hissedince başlarım diyorum ama o an hiç gelmiyor, hep erteliyorum.
+    beklenen: davranissal-aktivasyon
+  # Problem çözme
+  - soru: Üç ödev aynı haftaya denk geldi, ne yapacağımı bilmiyorum, bunaldım.
+    beklenen: problem-cozme
+  - soru: Ev arkadaşımla sürekli temizlik yüzünden tartışıyoruz, bunu nasıl çözerim bilemiyorum.
+    beklenen: problem-cozme
+  - soru: Bu ay param yetmeyecek gibi, hangi seçeneği deneyeceğime karar veremiyorum.
+    beklenen: problem-cozme
+  # BDT modeli
+  - soru: Hocam bana ters baktı, o an midem düğümlendi ve dersten çıktım, neden böyle oldu anlamadım.
+    beklenen: bdt-modeli
+  - soru: Aynı olay arkadaşımı hiç etkilemedi ama ben günlerce kötü hissettim, neden?
+    beklenen: bdt-modeli
+  - soru: Düşüncelerim, duygularım ve yaptıklarım birbirine karışmış durumda.
+    beklenen: bdt-modeli
+  # Sosyal destek
+  - soru: Yeni şehre taşındım, burada hiç arkadaşım yok, çok yalnız hissediyorum.
+    beklenen: sosyal-destek
+  - soru: Sorunlarımı anlatabileceğim kimse yok, sadece seninle konuşabiliyorum.
+    beklenen: sosyal-destek
+  - soru: Kalabalık içindeyken bile kendimi yalnız hissediyorum.
+    beklenen: sosyal-destek

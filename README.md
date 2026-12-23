@@ -42,6 +42,12 @@ geliştirme sırasında **yalnızca uydurma (sentetik) metinlerle** deneme yapı
 uygulama yine açılır, sohbet yedek bir mesaj gösterir. Ağa hiç çıkmadan denemek için
 `LLM_PROVIDER=fake` kullanılabilir.
 
+ChatGPT (OpenAI) API'si için `.env` dosyasında `LLM_PROVIDER=openai`, `LLM_MODEL=gpt-6-luna` ve
+[OpenAI anahtarı](https://platform.openai.com/api-keys) yazılır. Ücretlidir (ön ödemeli kredi);
+ChatGPT Plus aboneliği API'yi kapsamaz. API verisi varsayılan olarak model eğitiminde kullanılmaz,
+ancak kötüye kullanım denetimi için 30 güne kadar saklanabilir. Bağlantıyı denemek için:
+`docker compose exec backend python -m scripts.llm_check`.
+
 - Arayüz: http://localhost:5173
 - API: http://localhost:8000
 - API dokümantasyonu (Swagger): http://localhost:8000/docs

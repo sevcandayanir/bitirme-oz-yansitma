@@ -771,6 +771,10 @@ def handle_message(
     emergency_before = emergency_shown(db, conversation.id)
     self_harm = flow.self_harm_expressed(risk)
     trace["safety"]["self_harm_expressed"] = self_harm
+    # Sınıflandırıcıya ulaşılamadıysa sözlüğün kaçırdığı ifadeyi yakalayacak ikinci katman yoktur;
+    # zarar anlamına gelebilecek bir ifade 112 satırı için yeterlidir (2026-12-24).
+    offer_emergency = self_harm or (risk.llm_error and lexicon.possible_harm(text))
+    trace["safety"]["offer_emergency"] = offer_emergency
     # Y3: önceki yanıt bir akış sorusuysa ve kullanıcı onu açıklamamızı istediyse adım ilerlemez.
     asked_step = (before.get("safety") or {}).get("question")
     clarify_step = (
@@ -809,7 +813,7 @@ def handle_message(
         trace["validation"] = {"checked": False, "reason": "safety_flow"}
     elif limited:
         reply, kind = lexicon.responses()["daily_limit_message"], "limit"
-        if self_harm and not emergency_before:
+        if offer_emergency and not emergency_before:
             reply = f"{reply}\n\n{support_reminder()}"
         trace["llm"] = {"called": False, "reason": "daily_limit"}
         trace["validation"] = {"checked": False, "reason": "daily_limit"}
@@ -828,7 +832,7 @@ def handle_message(
         # D4: 112 / destek bilgisinin tek kaynağı kod; LLM 112 yazmaz (2026-12-18'den beri her
         # turda). Hatırlatma yalnızca orta seviyede, kendine zarar ifadesi varsa ve 112 bu
         # konuşmada daha önce verilmediyse eklenir.
-        will_remind = risk.level == "medium" and self_harm and not emergency_before
+        will_remind = risk.level == "medium" and offer_emergency and not emergency_before
         no_emergency = True
         strategy_text = selector.instructions(decision.sablon or decision.strateji)
         if strategy_text and no_emergency:
@@ -969,7 +973,7 @@ def handle_message(
             logger.warning("LLM yanıtı alınamadı: %s", exc)
             texts = lexicon.responses()
             reply, kind = texts["fallback_message"], "fallback"
-            if self_harm and not emergency_before:
+            if offer_emergency and not emergency_before:
                 reply = f"{reply}\n\n{texts['short_emergency_line']}"
             trace["llm"] = {"called": True, "provider": llm.provider, "error": str(exc)}
             # LLM hatasındaki yedek mesaj onaylı metindir; denetlenmez.

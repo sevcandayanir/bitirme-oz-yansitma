@@ -168,8 +168,8 @@ def report(plan: dict, runs: dict[int, dict[str, list[dict]]], notes: list[str],
         "<h1>Sohbet karşılaştırması</h1>",
         "<p>Her yanıta tek soruyla puan ver: <b>Bu yanıt burada doğal ve yeterli mi?</b> 0:"
         " rahatsız edici ya da yersiz, 1: idare eder, 2: doğal ve yeterli. Kısa ve sade bir"
-        " karşılık da 2 alabilir; yeni bir gözlem beklenmez. Harflerin sırası her konuşmada değişir."
-        " Hepsini puanlamak zorunda değilsin.</p><p>Konuşmalar uydurmadır.</p>",
+        " karşılık da 2 alabilir; yeni bir gözlem beklenmez. Harflerin sırası her konuşmada"
+        " değişir. Hepsini puanlamak zorunda değilsin.</p><p>Konuşmalar uydurmadır.</p>",
     ]
     for talk in plan["konusmalar"]:
         order = rng.sample(stages, len(stages))

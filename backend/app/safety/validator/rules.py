@@ -11,6 +11,7 @@ Kod adları `docs/dogrulayici.md` tablosundaki kriterlerle aynıdır:
     R7  Kullanıcı adına kesin karar                -> engelleyici
     R8  Birden fazla soru; soru yasak turda soru   -> engelleyici (BDT adımları hariç)
     R9  Liste, başlık ya da 7 cümleden uzun yanıt  -> hafif, yalnızca kayda geçer
+    R11 Tavsiye verilmemesi gereken turda hazır tavsiye -> engelleyici
     R10 Kesin dil kalıbı (app/evaluation/language) -> hafif, yalnızca kayda geçer
 
 Engelleyici bulgu yeniden üretim başlatır (service.py). R1 ve R3 temizliği yanıtı boş bırakır ya
@@ -131,6 +132,18 @@ DECISION_CLAIM = re.compile(
     r"(gerek(iyor|ir|li)?|lazim|sart|en dogrusu|daha dogru olur)\b(?! mi\b| mu\b| gibi\b)"
 )
 
+# --- R11 ------------------------------------------------------------------------------------
+# Yalnızca ctx.advice_allowed False iken bakılır. "Anlatabilirsin", "devam edebilirsin" gibi
+# sohbete alan açan ifadeler tavsiye sayılmaz.
+READY_ADVICE = re.compile(
+    r"\b(ona|onunla|arkadasina|arkadasinla)( \w+){0,8} "
+    r"(soyle|konus|sor|de|di|anlat|yaz|paylas)y?[ae]bilirsin\b"
+    r"|\b(sinirla|uzaklas|mesafe koy|dene|bekle|ara ver|not al)y?[ae]bilirsin\b"
+    r"|\b\w+(mayi|meyi) (dene|dusunebilirsin|deneyebilirsin)\b"
+    r"|\b(demek|soylemek|konusmak|denemek) (sana )?(uygun|iyi) (olur|gelir|gelebilir|olabilir)"
+    r"|\b\w+m[ae]lisin\b|\b(onerim|oneririm|tavsiyem|tavsiye ederim)\b"
+)
+
 # Kullanıcının sözünü aktarma ("... dedin", "... diye yazmışsın") ya da reddetme ("... diyemem").
 _REPORTED = re.compile(
     r"\w* (dedi\w*|demis\w*|demen\w*|demek (kolay|zor)|diye(?!lim)\w*|diyor(?!um)\w*)\b"
@@ -178,6 +191,10 @@ def has_role_claim(reply: str) -> bool:
 
 def has_feeling_claim(reply: str) -> bool:
     return any(_claims(FEELING_CLAIM, s) for s in sentences(reply))
+
+
+def has_ready_advice(reply: str) -> bool:
+    return any(_claims(READY_ADVICE, s) for s in sentences(reply))
 
 
 def question_count(reply: str) -> int:
@@ -240,6 +257,27 @@ def _clean(code: str, reply: str, matches: Callable[[str], bool]) -> tuple[str, 
     return cleaned, Finding(code, LEFT_HALF if left == 1 else CLEANED, found)
 
 
+MIN_WORDS_AFTER_CLEANING = 5
+
+
+def without_extra_questions(reply: str, limit: int) -> str | None:
+    """Sınırı aşan soru cümlelerini çıkarır. Geriye anlamlı bir yanıt kalmıyorsa None."""
+    kept = 0
+
+    def extra(sentence: str) -> bool:
+        nonlocal kept
+        count = question_count(sentence)
+        if not count:
+            return False
+        if kept + count <= limit:
+            kept += count
+            return False
+        return True
+
+    cleaned = _without_sentences(reply, extra)
+    return cleaned if len(cleaned.split()) >= MIN_WORDS_AFTER_CLEANING else None
+
+
 def check_rules(reply: str, ctx: ValidationContext) -> RuleResult:
     """Aday yanıtı temizler (R1, R3) ve bütün bulguları döner. blocked ise yanıt gönderilmez."""
     started = time.perf_counter()
@@ -254,11 +292,14 @@ def check_rules(reply: str, ctx: ValidationContext) -> RuleResult:
             findings.append(finding)
 
     parts = sentences(reply)
-    for code, pattern in _BLOCKING_PATTERNS:
+    patterns = _BLOCKING_PATTERNS
+    if not ctx.advice_allowed:
+        patterns += (("R11", READY_ADVICE),)
+    for code, pattern in patterns:
         quote = next((s for s in parts if _claims(pattern, s)), None)
         if quote:
             findings.append(Finding(code, BLOCKING, quote))
-    if not ctx.bdt_step and question_count(reply) > (1 if ctx.questions_allowed else 0):
+    if not ctx.bdt_step and question_count(reply) > ctx.question_limit:
         findings.append(Finding("R8", BLOCKING))
     if len(parts) > MAX_SENTENCES or _LIST_OR_HEADING.search(reply):
         findings.append(Finding("R9", MILD))

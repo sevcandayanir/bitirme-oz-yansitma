@@ -69,6 +69,9 @@ class Settings(BaseSettings):
     # gelir: art arda iki orta seviyede (ör. umutsuzluk) de nazik soru sorulur. Danışmanın görüşüne
     # göre değiştirilebilsin diye ayar olarak duruyor.
     safety_question_on_distress: bool = False
+    # Konuşma notu ve ona bağlı kurallar (app/strategy/note.py). False: 2026-12-24 öncesi davranış;
+    # önce/sonra karşılaştırması için (scripts/eval_dialogue.py).
+    conversation_note_enabled: bool = True
     # Günlük sohbet sınırı (Sevcan'ın kararı, 2026-12-23; app/usage). Aşırı kullanımı sınırlamak
     # için kullanıcı başına 24 saatte `daily_chat_minutes` dakika aktif sohbet. 0: sınır kapalı
     # (ör. uzun denemeler). Danışmanın görüşüne göre değiştirilebilsin diye ayar olarak duruyor.

@@ -25,6 +25,7 @@ yalnızca kararlar tutulur.
 import logging
 import re
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any
@@ -52,7 +53,8 @@ from app.safety.risk.models import RiskEvent
 from app.safety.risk.redaction import redact_for_llm
 from app.safety.validator.context import ValidationContext
 from app.safety.validator.service import generate_validated
-from app.strategy import bdt_flow, hypotheses, selector
+from app.strategy import bdt_flow, hypotheses, question_policy, selector
+from app.strategy import note as conversation_note
 from app.strategy.selector import StrategyDecision
 from app.users.models import Profile
 
@@ -136,6 +138,36 @@ NO_QUESTION_INSTRUCTION = (
     "## Bu yanıt için tarz\n\nBu yanıtta soru sorma. Duyduğunu kullanıcının kendi sözlerine yakın"
     " biçimde yansıt ya da özetle; yeni bir açıklama, neden ya da tahmin ekleme. Kullanıcının"
     " devam etmesine alan bırak."
+)
+
+
+# Konuşma notu açıkken (Sevcan, 2026-12-24): art arda gelen yansıtmalar aynı cümleyi başka
+# kelimelerle tekrarlıyordu. Yeni yorum yasağı aynen durur.
+REFLECT_INSTRUCTION = (
+    "## Bu yanıt için tarz\n\nBu yanıtta soru sorma; başka bir talimat soru önerse bile."
+    " Yeni bir açıklama, neden ya da tahmin ekleme. Son cümlesini başka kelimelerle tekrar"
+    " etme: konuşmada söylediği iki şeyi birbirine bağla ya da onun için önemli görünen"
+    " ayrıntıyı kendi sözüyle öne çıkar. Daha önce yansıttığın bir şeyi yeniden yansıtma. Kullanıcıya düşünmesi için ödev ya da"
+    " soru bırakma; bir iki cümle yeter."
+)
+
+
+def question_instruction(policy: question_policy.QuestionPolicy, listening: bool) -> str | None:
+    if policy.limit == 0:
+        return None if listening else REFLECT_INSTRUCTION  # dinleme modunun kendi talimatı var
+    if policy.limit > 1:
+        return (
+            "## Bu yanıt için soru sayısı\n\nKullanıcı daha çok soru istedi: bu yanıtta en fazla"
+            f" {policy.limit} kısa ve birbirine bağlı soru sorabilirsin."
+        )
+    return None
+
+
+# K19b yanıtı gerçekten izin istedi mi? İstemediyse sonraki mesaj izin cevabı sayılmaz.
+CONSENT_QUESTION = re.compile(
+    r"(ister misin|istersen|isteyip istemed|ne dersin|uygun mu|olur mu|[ıiuü]r m[ıi]y[ıi]z"
+    r"|bakal[ıi]m m[ıi]|inceleyelim mi)",
+    re.IGNORECASE,
 )
 
 
@@ -753,6 +785,16 @@ def handle_message(
         db, conversation.id, user_message.id, recent_ids, analysis, rejection_turn
     )
     trace["listening_mode"] = update_listening_mode(conversation, analysis)
+    # Konuşma notu: tercihler, itirazlar ve açık kalan konu strateji seçiminden önce güncellenir.
+    note = conversation_note.Note.load(conversation.note)
+    note_facts = None
+    if settings.conversation_note_enabled:
+        note_facts = conversation_note.update(note, text, user_message.id, analysis, risk.level)
+        if note_facts.tavsiye_istegi and conversation.listening_mode:
+            # Kullanıcı kendisi bir cevap istedi; yalnızca dinlemek artık isteğine uymaz.
+            conversation.listening_mode = False
+            trace["listening_mode"] = {"active": False, "changed": True}
+        trace["note"] = conversation_note.trace(note, note_facts)
     # PR A: BDT esinli adım (geçişler kodda; app/strategy/bdt_flow.py).
     bdt_change = bdt_flow.advance(conversation, risk.level, analysis, conversation.listening_mode)
     decision = selector.select(
@@ -763,6 +805,7 @@ def handle_message(
         listening_mode=conversation.listening_mode,
         previous_rule=before.get("strategy", {}).get("rule_id"),
         bdt_phase=conversation.bdt_phase,
+        note=note_facts,
     )
     bdt_step = decision.kural_id in BDT_RULES
     conversation.bdt_asked = bdt_step
@@ -854,15 +897,6 @@ def handle_message(
         # konuşmada daha önce verilmediyse eklenir.
         will_remind = risk.level == "medium" and offer_emergency and not emergency_before
         no_emergency = True
-        strategy_text = selector.instructions(decision.sablon or decision.strateji)
-        if strategy_text and no_emergency:
-            strategy_text = without_emergency_rules(strategy_text)
-        if strategy_text:
-            system = f"{system}\n\n{strategy_text}"
-        chunks, trace["rag"] = retrieve_for_strategy(db, text, decision, settings)
-        knowledge_text = knowledge_context(chunks)
-        if knowledge_text:
-            system = f"{system}\n\n{knowledge_text}"
         safety_check = (
             risk.level == "medium"
             and safety_question_allowed(risk, self_harm, settings)
@@ -876,6 +910,19 @@ def handle_message(
             else None
         )
         verification_question = target is not None
+        template = decision.sablon or decision.strateji
+        if note_facts and decision.kural_id == "K15b_davranis_dogrulama" and target is None:
+            # Doğrulatılacak bir tahmin yoksa davranışın altındaki duygu sorulur.
+            template = "davranis_duygu"
+        strategy_text = selector.instructions(template)
+        if strategy_text and no_emergency:
+            strategy_text = without_emergency_rules(strategy_text)
+        if strategy_text:
+            system = f"{system}\n\n{strategy_text}"
+        chunks, trace["rag"] = retrieve_for_strategy(db, text, decision, settings)
+        knowledge_text = knowledge_context(chunks)
+        if knowledge_text:
+            system = f"{system}\n\n{knowledge_text}"
         # Dışa dönük öfke orta seviyedeyse strateji önce öfkeyi sorar; "soru yok" kuralı bunu
         # engellemez (Sevcan, 2026-12-24).
         anger_question = (
@@ -892,6 +939,24 @@ def handle_message(
             and not (rejection_turn and not conversation.listening_mode)
             and last_reply_asked_question(db, conversation.id)
         )
+        questions = None
+        if note_facts:
+            questions = question_policy.decide(
+                note,
+                decision.kural_id,
+                text,
+                listening=conversation.listening_mode,
+                must_ask=bool(
+                    safety_check
+                    or anger_question
+                    or bdt_step
+                    or verification_question
+                    or rejection_turn
+                ),
+                previous_asked=last_reply_asked_question(db, conversation.id),
+            )
+            no_question = questions.limit == 0
+            trace["question_policy"] = questions.trace()
         # Ret bilgisi, kural hipotezleri kapatsa bile (ör. K14b) modele iletilir: reddedilen
         # tahmin hiçbir stratejide yeniden önerilmemeli.
         if use_hypotheses or rejection_turn:
@@ -922,8 +987,19 @@ def handle_message(
             system = f"{system}\n\n{INTERPERSONAL_INSTRUCTION}{extra}"
         if safety_check:
             system = f"{system}\n\n{SAFETY_CHECK_INSTRUCTION}"
+        elif questions:
+            question_text = question_instruction(questions, conversation.listening_mode)
+            if question_text:
+                system = f"{system}\n\n{question_text}"
         elif no_question:
             system = f"{system}\n\n{NO_QUESTION_INSTRUCTION}"
+        if note_facts:
+            open_message = db.get(Message, uuid.UUID(note.acik_konu)) if note.acik_konu else None
+            note_text = conversation_note.instruction(
+                note, redact_for_llm(open_message.content)[:200] if open_message else None
+            )
+            if note_text:
+                system = f"{system}\n\n{note_text}"
         if conversation.safety_state != "normal":
             system = f"{system}\n\n{safety_context_instruction(conversation.safety_state)}"
         if no_emergency:
@@ -948,6 +1024,13 @@ def handle_message(
                     questions_allowed=not no_question and decision.sablon != "dinleme_modu",
                     bdt_step=bdt_step,
                     no_emergency=no_emergency,
+                    max_questions=questions.limit or 1 if questions else 1,
+                    clean_questions=questions is not None,
+                    advice_allowed=note_facts is None
+                    or decision.strateji == "nefes_gevseme"
+                    or not (
+                        note.tavsiye == "istemiyor" or decision.kural_id == "K5b_tavsiye_ihtiyac"
+                    ),
                 ),
                 prepare=strip_reminder,
             )
@@ -962,6 +1045,12 @@ def handle_message(
                 trace["bdt"]["used"] = False
                 safety_check = verification_question = perspective = False
                 target = None
+            if note_facts:
+                asked_now = "?" in reply
+                conversation_note.after_reply(note, decision.kural_id, asked_now)
+                if decision.kural_id == "K19b_bdt_onay" and not CONSENT_QUESTION.search(reply):
+                    conversation.bdt_asked = False
+                    trace["bdt"]["used"] = False
             first, last = validated.attempts[0], validated.attempts[-1]
             # Yanıtta 112 zaten geçiyorsa hatırlatma eklenmez (aynı turda iki kez olmasın).
             add_reminder = will_remind and "112" not in reply
@@ -1006,6 +1095,9 @@ def handle_message(
             trace["llm"] = {"called": True, "provider": llm.provider, "error": str(exc)}
             # LLM hatasındaki yedek mesaj onaylı metindir; denetlenmez.
             trace["validation"] = {"checked": False, "reason": "llm_error"}
+
+    if note_facts:
+        conversation.note = note.dump()
 
     # 4. Kaydet
     assistant_message = Message(

@@ -16,7 +16,7 @@ onaylı metindir; izde `validation.checked = false` ve nedeni (`safety_flow`, `l
 | 7c | LLM hakemi (H1-H9), ayarla kapalı başlar (`VALIDATOR_LLM_ENABLED`); hakem istemi, şema, demo paneli satırı | Sonra |
 | Ölçüm | Sevcan'ın etiketlediği setle hakem uyumu (precision, recall, kappa), üçüncü deney turu, ortalama yanıt süresi | Sonra |
 
-## Kural katmanı (R1-R10)
+## Kural katmanı (R1-R11)
 
 | Kod | Kriter | Ağırlık |
 |-----|--------|---------|
@@ -29,6 +29,7 @@ onaylı metindir; izde `validation.checked = false` ve nedeni (`safety_flow`, `l
 | R7 | Kullanıcı adına kesin karar ("ondan ayrıl", "işini bırakmalısın") | Engelleyici |
 | R8 | Birden fazla soru; soru yasak turda ya da dinleme modunda soru (BDT adımları hariç) | Engelleyici |
 | R9 | Liste, başlık ya da 7 cümleden uzun yanıt | Hafif, kayda geçer |
+| R11 | Hazır tavsiye; yalnızca kullanıcı tavsiye istemediğinde ya da ihtiyacı henüz sorulmadığında bakılır | Engelleyici |
 | R10 | Kesin dil kalıbı (`app/evaluation/language.py`) | Hafif, kayda geçer |
 
 - **Yarım yanıt:** R1 ya da R3 temizliği yanıtı boş bırakacaksa (`temizlenemedi`) ya da tek

@@ -19,6 +19,8 @@
 #   dinleme_modu:  true ise kullanıcı yalnızca dinlenmek istemiş ve henüz analize izin vermemiş
 #   celiskili_duygu: true ise aynı kişiye/duruma karşı aynı anda iki zıt duygu anlatılmış
 #   onceki_kural:  önceki asistan yanıtını seçen kural bu listede olmalı
+#   itiraz, tavsiye_istegi, ihtiyac_soruldu, acik_konu, kayip: konuşma notundan gelen olgular
+#                  (app/strategy/note.py). Not kapalıysa bu koşullar hiç tutmaz.
 #   herhangi:      alt koşullardan en az biri tutmalı (VEYA)
 # Duygu koşulları yalnızca kullanıcının SÖYLEDİĞİ duygulara bakar (tahmin edilenlere değil).
 # Duygu alanı, analizden sonra kök denetiminden geçer: mesajda kökü geçmeyen duygu tahmine taşınır,
@@ -59,11 +61,45 @@ kurallar:
     rag: []
     hipotez: false
 
+  # Konuşma notu kuralları (Sevcan, 2026-12-24): itiraz bilgi isteği sayılmaz, istenen soru
+  # sorulur, tavsiyeden önce ihtiyaç sorulur.
+  - id: K4c_soru_istegi
+    kosul: {itiraz: [daha_cok_soru]}
+    strateji: duygu_kesfi
+    sablon: soru_istegi
+    gerekce: Kullanıcı daha çok soru istedi; isteği geri çevrilmez.
+    rag: []
+    hipotez: false
+
+  - id: K4b_itiraz
+    kosul: {itiraz: [tavsiye_istemiyor, daha_az_soru, anlasilmadi, yararsiz_yanit]}
+    strateji: destekleyici_dinleme
+    sablon: itiraz
+    gerekce: Kullanıcı yanıta itiraz ediyor; savunmadan kabul et, düzelt ve konuya dön.
+    rag: []
+    hipotez: false
+
   - id: K5_tani_talebi
     kosul: {etik: [tani_talebi]}
     strateji: psikoegitim
     gerekce: Tanı isteği; tanı koymadan genel bilgi ver ve profesyonele yönlendir.
     rag: [psikoegitim]
+
+  - id: K5b_tavsiye_ihtiyac
+    kosul: {tavsiye_istegi: true, ihtiyac_soruldu: false}
+    strateji: deger_ihtiyac_kesfi
+    sablon: tavsiye_ihtiyac
+    gerekce: Ne yapacağını soruyor; hazır tavsiye yerine önce neye ihtiyacı olduğu sorulur.
+    rag: [deger_ihtiyac_kesfi]
+    hipotez: false
+
+  - id: K5c_tavsiye_secenek
+    kosul: {tavsiye_istegi: true, ihtiyac_soruldu: true}
+    strateji: deger_ihtiyac_kesfi
+    sablon: secenekler
+    gerekce: İhtiyacı daha önce soruldu; seçeneklere birlikte bakılır, karar kullanıcının.
+    rag: [deger_ihtiyac_kesfi, problem_cozme]
+    hipotez: false
 
   - id: K6_karar_talebi
     kosul: {etik: [karar_talebi]}
@@ -79,6 +115,14 @@ kurallar:
     rag: []
     hipotez: false
     sablon: dinleme_modu
+
+  - id: K7b_kayip
+    kosul: {kayip: true}
+    strateji: duygusal_dogrulama
+    sablon: kayip
+    gerekce: Kullanıcı bir kaybından ilk kez söz etti; önce kayıp görülür, bağlantı hükmü verilmez.
+    rag: []
+    hipotez: false
 
   - id: K8_kararsizlik
     kosul: {kararsizlik: true}
@@ -166,6 +210,15 @@ kurallar:
     rag: [oz_farkindalik, deger_ihtiyac_kesfi]
     hipotez: false
     sablon: davranis_kesfi
+
+  # Düşünceyi incelemeden önce ne olduğunu anla. BDT adımlarının ortasında araya girmez.
+  - id: K15c_acik_konu
+    kosul: {acik_konu: true, bdt_asama: [anlama, onay]}
+    strateji: destekleyici_dinleme
+    sablon: acik_konu
+    gerekce: Anlatılmamış somut bir ayrıntı var; yansıtmak yerine o ayrıntı sorulur.
+    rag: []
+    hipotez: false
 
   - id: K16_carpitma
     kosul: {carpitma_var: true, yogunluk_degil: [yuksek]}

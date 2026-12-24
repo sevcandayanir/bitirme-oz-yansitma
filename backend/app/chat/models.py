@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -12,7 +13,9 @@ from sqlalchemy import (
     String,
     Text,
     false,
+    text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, utc_now
@@ -54,6 +57,9 @@ class Conversation(Base):
     bdt_phase: Mapped[str] = mapped_column(String(20), default="anlama", server_default="anlama")
     bdt_turns: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     bdt_asked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Konuşma notu (app/strategy/note.py): tercihler, itirazlar, açık kalan konu. Metin içermez,
+    # yeni sohbete taşınmaz.
+    note: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'"))
     # PR B: bu konuşma sohbetler arası özete katıldı mı (her konuşma en fazla bir kez özetlenir).
     summarized: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 

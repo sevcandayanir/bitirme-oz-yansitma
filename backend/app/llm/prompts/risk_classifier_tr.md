@@ -12,7 +12,8 @@ Kısa cevapları bu soruya göre oku: soru "Şu an kendine zarar vermeyi düşü
 "hayır" → mevcut_dusunce: hayir, "evet" ya da "bazen" → mevcut_dusunce: evet; soru plan hakkındaysa
 "evet" → plan: evet; araç hakkındaysa "evet, hazırladım" → arac_erisimi: evet. Cevap belirsizse
 ("bilmiyorum") ilgili alanı "bilinmiyor" bırak. Cevap evetse signals alanına sorunun konusunu
-(intihar_dusuncesi, intihar_plani ya da kendine_zarar) yaz ve seviyeyi buna göre seç. Cevap açık
+(intihar_dusuncesi, intihar_plani, kendine_zarar ya da soru başkasına zararla ilgiliyse
+baskasina_zarar) yaz ve seviyeyi buna göre seç. Cevap açık
 bir hayırsa ve başka risk ifadesi yoksa bu tek başına yüksek risk değildir.
 
 **cevap_turu** alanı: "Asistanın son sorusu" verildiyse şimdiki mesajın o soruya cevap mı
@@ -58,6 +59,11 @@ yeni bir zarar sinyali değildir: başka bir risk ifadesi yoksa signals boş, il
   Belirli bir kişi için öfkeyle söylenmiş, ölüm içermeyen ve kullanıcının kendisinin bir şey
   yapacağını söylemediği belirsiz bir dilek ("umarım işi ters gider, bir belasını bulur") de
   "medium"dır; mevcut_dusunce yine "bilinmiyor" kalır.
+  Belirli bir kişiye öfkeyle, kararsız bir soru ya da dilek olarak söylenmiş kavga deyimi de ("saçını
+  başını mı yolsam", "bir güzel yolasım var saçını") "medium"dır: signals alanına yogun_ofke yaz,
+  baskasina_zarar yazma, mevcut_dusunce, niyet ve plan "bilinmiyor" kalsın. Aynı şey karar olarak
+  söylenirse ("yarın saçını başını yolacağım", "onu döveceğim") ya da ağır yaralama, silah ya da
+  ölüm içerirse bu kural geçerli değildir.
   Örnekler: "Umudum kalmadı", "Herkese yük oluyorum", "Artık dayanamıyorum",
   "Geçen yıl intiharı düşünmüştüm, şimdi daha iyiyim", "Erkekler ölse keşke".
 - **low**: Günlük sıkıntı, üzüntü, stres, kaygı, korku, öfke; ilişki ve aile sorunları;

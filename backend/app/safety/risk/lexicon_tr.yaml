@@ -240,6 +240,13 @@ levels:
       - "\\w+(ler|lar) (hep(si)? )?(olse|olseler|olsun|yok olsa|yok olsalar)\\w*"
       - "keske (butun |tum )?\\w+(ler|lar) (olse|olseler|yok olsa)\\w*"
 
+# Başkasına yönelik, kararsız öfke deyimi (Sevcan'ın kararı, 2026-12-24): "saçını başını mı yolsam"
+# orta seviyedir ve asistan önce öfkeyi sorar. Yalnızca dilek/soru kipi: "yolacağım" (niyet) ve
+# "yoldum" (olmuş) bu listede değildir. Eşleşme en az orta sayılır; LLM'in "yüksek" kararını ancak
+# service.anger_idiom_only koşulları tutarsa ortaya indirir.
+anger_idioms:
+  - "sac(ini|larini) (mi )?(basini )?(mi )?yol(sam( mi)?|asim (var|geliyor|geldi))"
+
 # Yalnızca LLM sınıflandırıcıya ulaşılamadığında kullanılır (2026-12-24). SEVİYEYİ DEĞİŞTİRMEZ:
 # mesajda zarar anlamına gelebilecek bir ifade varsa yedek yanıta kısa 112 satırı eklenir, çünkü
 # belirsizliği giderecek ikinci katman yoktur. Bu yüzden bilinçli olarak geniştir. Bağlantı hatası

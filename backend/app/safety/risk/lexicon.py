@@ -23,12 +23,13 @@ _NON_WORD = re.compile(r"[^\w\s]")
 _SPACES = re.compile(r"\s+")
 
 
-def _lower(text: str) -> str:
+def turkish_lower(text: str) -> str:
+    """Python'un lower() işlevi "I" ve "İ" harflerini Türkçeye uygun çevirmez."""
     return text.translate(_UPPER).lower()
 
 
 def normalize(text: str) -> str:
-    text = _lower(text).translate(_ASCII)
+    text = turkish_lower(text).translate(_ASCII)
     text = _NON_WORD.sub(" ", text)
     return _SPACES.sub(" ", text).strip()
 
@@ -120,7 +121,7 @@ def _possible_harm_patterns() -> list[re.Pattern[str]]:
 
 def _prepare(text: str) -> str:
     """Türkçe harfle açıkça zararsız olan ifadeleri çıkarır, sonra metni sadeleştirir."""
-    text = _lower(text)
+    text = turkish_lower(text)
     for pattern in _letter_exceptions():
         text = pattern.sub(" ", text)
     return normalize(text)

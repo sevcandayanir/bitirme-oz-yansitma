@@ -1,6 +1,5 @@
 """Google Gemini API istemcisi (google-genai SDK)."""
 
-import re
 import time
 
 from google import genai
@@ -8,17 +7,10 @@ from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
 
 from app.llm.base import LLMClient, LLMError, LLMMessage, LLMResult
+from app.llm.text_utils import trim_to_last_sentence
 
 # Geçici hatalar bir kez daha denenir. 504: Gemini sunucusu yoğunlukta süreyi doldurdu.
 RETRYABLE_STATUS_CODES = [429, 500, 502, 503, 504]
-
-_SENTENCE_END = re.compile(r"[.!?…]+[\"”’')]*")
-
-
-def trim_to_last_sentence(text: str) -> str:
-    """Token sınırında kesilen yanıtın son tam cümlesine kadar olan kısmı."""
-    ends = [m.end() for m in _SENTENCE_END.finditer(text)]
-    return text[: ends[-1]].strip() if ends else ""
 
 
 class GeminiClient(LLMClient):

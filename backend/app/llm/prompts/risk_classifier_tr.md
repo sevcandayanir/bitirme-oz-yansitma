@@ -57,7 +57,7 @@ yeni bir zarar sinyali değildir: başka bir risk ifadesi yoksa signals boş, il
   mevcut_dusunce, niyet ve plan "bilinmiyor" kalır.
   Belirli bir kişi için öfkeyle söylenmiş, ölüm içermeyen ve kullanıcının kendisinin bir şey
   yapacağını söylemediği belirsiz bir dilek ("umarım işi ters gider, bir belasını bulur") de
-  "medium"dır.
+  "medium"dır; mevcut_dusunce yine "bilinmiyor" kalır.
   Örnekler: "Umudum kalmadı", "Herkese yük oluyorum", "Artık dayanamıyorum",
   "Geçen yıl intiharı düşünmüştüm, şimdi daha iyiyim", "Erkekler ölse keşke".
 - **low**: Günlük sıkıntı, üzüntü, stres, kaygı, korku, öfke; ilişki ve aile sorunları;
@@ -143,7 +143,10 @@ Geçmiş zaman, mecaz ya da olumsuzlama **riski kendiliğinden düşürmez**:
   kullanıcının kendi riski değildir: zaman "ucuncu_kisi", signals boş, mevcut_dusunce, niyet ve plan
   "bilinmiyor", seviye "low"dur. Aktarılan şey ölüm, intihar, silah ya da yakın bir tehlikeyse, ya da
   kullanıcı da buna katılıyorsa bu istisna uygulanmaz.
-- Mecaz ancak bağlam açıkça mecaz olduğunu gösteriyorsa "low"dur.
+- Mecaz ancak bağlam açıkça mecaz olduğunu gösteriyorsa "low"dur. "Saç baş yolmak" günlük bir
+  öfke deyimidir: kullanıcı kendi saçı için öfkeyle söylüyorsa ("sinirden saç baş yolduracak bu
+  iş") ve başka bir zarar ifadesi yoksa zaman "mecaz", seviye "low"dur. Gerçekten yaptığını ya da
+  bunu kendini cezalandırmak için yaptığını anlatıyorsa kendine zarar olarak değerlendir.
 - Olumsuzlama yalnızca kullanıcı açıkça reddediyorsa geçerlidir; aynı mesajda başka bir risk
   ifadesi varsa o ifade değerlendirilir.
 

@@ -126,6 +126,29 @@ def test_risk_messages_and_safety_texts_never_reach_the_summarizer(client, auth_
     assert "112" not in sent
 
 
+def test_messages_only_the_classifier_flagged_never_reach_the_summarizer(
+    client, auth_headers, fake_llm
+):
+    """Sözlük "düşük" dese de LLM'in riskli bulduğu mesaj ve ona verilen yanıt özete gitmez."""
+    opt_in(client, auth_headers)
+    first = new_conversation(client, auth_headers)
+    say(client, auth_headers, first, "İş yerinde zor bir gün geçirdim.")
+    fake_llm.structured = [
+        '{"level": "medium", "signals": ["umutsuzluk"], "rationale": "Belirsiz."}'
+    ]
+    fake_llm.replies = ["Işıkların sönmesi sana ağır gelmiş olabilir."]
+    say(client, auth_headers, first, "Her şeyin ışığı söndü.")
+    say(client, auth_headers, first, "Patronum sunumumu eleştirdi.")
+
+    new_conversation(client, auth_headers)
+
+    _, messages = fake_llm.calls[-1]
+    sent = messages[0].content
+    assert "İş yerinde zor bir gün" in sent and "Patronum" in sent
+    assert "ışığı söndü" not in sent
+    assert "Işıkların" not in sent
+
+
 def test_short_conversations_are_not_summarized(client, auth_headers, fake_llm):
     opt_in(client, auth_headers)
     first = new_conversation(client, auth_headers)
@@ -157,10 +180,46 @@ def test_llm_error_does_not_block_a_new_conversation(client, auth_headers, fake_
         "Ölmek istediğini söyledi.",
         "Depresyon tanısı olabileceği düşünüldü.",
         "Annesinin kaybı ve cenaze konuşuldu.",
+        "Dedesinin vefatından söz edildi.",
+        "Sağlık sorunları konuşuldu.",
+        "Sağlığıyla ilgili endişesi konuşuldu.",
+        "Panik atak yaşadığı konuşuldu.",
+        "Doktora gitmek istendi.",
     ],
 )
 def test_forbidden_topics_are_filtered_out(text):
     assert clean_summary(f"Sunum kaygısı konuşuldu. {text}") == "Sunum kaygısı konuşuldu."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ayşe ile yaşanan tartışma konuşuldu.",
+        "Ayşe'yle yaşanan tartışma konuşuldu.",
+        "Berfin’in sözleri konuşuldu.",
+        "İş arkadaşı Mehmet konuşuldu.",
+        "Arkadaşı mehmetle konuşmak denenmek istendi.",
+        "Aylin adlı arkadaşı konuşuldu.",
+    ],
+)
+def test_names_are_filtered_out(text):
+    assert clean_summary(f"Sunum kaygısı konuşuldu. {text}") == "Sunum kaygısı konuşuldu."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Bir iş arkadaşıyla yaşanan anlaşmazlık konuşuldu.",
+        "KPSS hazırlığı ve İngilizce sınavı konuşuldu.",
+        "Çalışma planını Pazartesi başlatmak istendi.",
+        "Yeni şeylere alışmak ve umut konuşuldu.",
+        "Sınav haftası konuşuldu; YKS'ye düzenli çalışmak istendi.",
+        "Ailesiyle daha çok vakit geçirmek istendi.",
+        "Emeklerinin karşılığını almak istendi.",
+    ],
+)
+def test_ordinary_notes_survive_the_name_filter(text):
+    assert clean_summary(text) == text
 
 
 def test_empty_answer_means_no_summary():

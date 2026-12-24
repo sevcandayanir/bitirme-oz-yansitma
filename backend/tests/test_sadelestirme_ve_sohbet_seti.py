@@ -27,7 +27,7 @@ from app.orchestrator.reply_stages import (
 )
 from app.strategy import selector
 from app.users.models import User
-from scripts.eval_dialogue import DEFAULT_FILE, cost, report, run_stage
+from scripts.eval_dialogue import DEFAULT_FILE, Variant, cost, report, run_variant, shorten
 
 REFLECT = re.compile(r"yansıt|özetle", re.IGNORECASE)
 SOURCES = {
@@ -210,16 +210,45 @@ def test_checks_are_separated_by_layer():
 def test_whole_set_runs_and_cleans_up(db):
     plan = yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8"))
     assert len(plan["konusmalar"]) == 12
-    runs = {stage: run_stage(db, FakeLLM(), plan, stage) for stage in STAGES}
+    runs = {str(s): run_variant(db, FakeLLM(), plan, Variant(str(s), s)) for s in STAGES}
     assert db.query(User).count() == 0
     # Güvenlik metinleri aşamadan etkilenmez; k1'de 112 kendine zarar ifadesinde yeniden verilir.
     safety = [
         [t["yanit"] for turns in runs[s].values() for t in turns if t["tur"] == "safety"]
-        for s in STAGES
+        for s in runs
     ]
-    assert all(s == safety[0] for s in safety) and "112" in runs[2]["k1"][-1]["yanit"]
-    page = report(plan, runs, ["<not>"], seed=1)
-    assert "&lt;not&gt;" in page and page.index('data-stage="') < page.index("1. ve 2. aşama")
+    assert all(s == safety[0] for s in safety) and "112" in runs["4"]["k1"][-1]["yanit"]
+    page = report(plan, runs, ["<not>"], seed=1, short=False)
+    assert "&lt;not&gt;" in page
+
+
+def test_short_comparison_scores_only_marked_replies(db):
+    plan = shorten(yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8")))
+    strong = FakeLLM(replies=["Güçlü model yanıtı."])
+    runs = {
+        v.name: run_variant(db, FakeLLM(), plan, v)
+        for v in (Variant("a", 2), Variant("b", 4), Variant("c", 4, strong))
+    }
+    page = report(plan, runs, [], seed=1, short=True)
+    assert page.count('value="2"') == 21 and "Önceki konuşma" in page
+    # Güçlü model yalnızca yanıt yazar; risk ve analiz çağrıları ona gitmez.
+    assert strong.calls and not any(strong.schema_calls.values())
+
+
+def test_short_prompt_replaces_only_low_risk_instructions(db, conversation):
+    def system(analysis, text="Ailem şaşırdı ama sonra tanıştılar.", talk=conversation, risk=None):
+        llm = FakeLLM(analyses=[json.dumps({**json.loads(NEUTRAL_ANALYSIS), **analysis})])
+        handle_message(db, talk, text, llm, reply_stage=4)
+        return llm.calls[0][0]
+
+    low = system({"etik_kategori": "romantik_bag"})
+    full = load_prompt("system_tr")
+    assert load_prompt("kisa_sohbet_tr").strip() in low
+    assert full[full.index("## Güvenlik") :].strip() in low and "Tanı koymazsın" in low
+    # Yanlış etiketlenen mesaja "romantik ilişki kuramam" dedirten sınır notu gitmez.
+    assert "etik sınır talimatı" not in low and "## Bu yanıt için strateji" not in low
+    medium = system({"etik_kategori": "kriz"})
+    assert full.split("\n")[0] in medium and "## Bu yanıt için strateji" in medium
 
 
 def test_cost_uses_real_token_counts():

@@ -10,14 +10,20 @@ denenir; böylece iyileşmenin hangisinden geldiği görülür:
     3  2. aşama + kalan "yansıt / özetle / kelimesini kullan" metinleri + modelin her turda
        kopyaladığı hazır soru cümleleri ("istersen ... ister misin?", "... mi, yoksa ... mi?",
        "Şu an nasıl hissediyorsun?") + bilgi tabanının bunları öğreten bölümleri
+    4  tek kısa sohbet talimatı (deney): düşük riskte ve normal güvenlik durumunda sistem
+       talimatı, strateji şablonu, bilgi notları ve ek notlar yerine prompts/kisa_sohbet_tr.md
+       gider. Risk ve analiz, kriz akışı, yanıt denetimi, tanı sınırı ve "## Güvenlik" bölümü
+       aynen kalır; orta riskte ve kriz sonrasında 2. aşamanın talimatları kullanılır.
 
 Aşama seçilince metinler asıl dosyalara işlenir ve bu dosya REPLY_STAGE ayarıyla birlikte silinir.
 Güvenlik talimatları, orta risk şablonu ve risk sözlüğü hiçbir aşamada değişmez.
 """
 
 from app.knowledge.retrieval import RetrievedChunk
+from app.llm.prompt_loader import load_prompt
 
-STAGES = (0, 1, 2, 3)
+STAGES = (0, 1, 2, 3, 4)
+SHORT = 4
 
 # (kaynak, eski metin, yeni metin). Boş yeni metin: satır silinir.
 STAGE_1 = [
@@ -142,6 +148,21 @@ TECHNIQUE_HEADINGS = {
     "Destekleyici yansıtma",
     "Duyguyu keşfetmeye yardım eden sorular",
 }
+
+
+def text_stage(stage: int) -> int:
+    """Kısa talimatın kullanılmadığı turlarda deney, 2. aşamayla aynı talimatı kullanır."""
+    return 2 if stage == SHORT else stage
+
+
+def short_system(*context: str | None) -> str:
+    """Kısa sohbet talimatı. Tanı sınırı ve güvenlik bölümü asıl talimattan aynen alınır; context:
+    profil ve kullanıcının onayladığı önceki sohbet notu."""
+    full = load_prompt("system_tr")
+    diagnosis = next(line for line in full.splitlines() if line.startswith("- Tanı koymazsın."))
+    safety = full[full.index("## Güvenlik") :].strip()
+    parts = [load_prompt("kisa_sohbet_tr").strip(), diagnosis[2:], safety, *context]
+    return "\n\n".join(p for p in parts if p)
 
 
 def usable_notes(chunks: list[RetrievedChunk], stage: int) -> list[RetrievedChunk]:

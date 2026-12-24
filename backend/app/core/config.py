@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-3.1-flash-lite"
     llm_temperature: float = 0.7
     # GEÇİCİ: yanıt talimatını sadeleştirme aşaması (0, 1, 2; app/orchestrator/reply_stages.py).
-    reply_stage: int = Field(default=0, ge=0, le=3)
+    reply_stage: int = Field(default=0, ge=0, le=4)
     llm_timeout_seconds: float = 30
     # "Düşünme" seviyesi. Gemini 3: minimal, low, medium, high. OpenAI: none, low, medium, high.
     # Desteklemeyen modelde boş bırakın.

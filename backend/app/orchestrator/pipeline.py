@@ -44,7 +44,7 @@ from app.llm.prompt_loader import load_prompt
 from app.memory.summary import memory_context
 from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
-from app.orchestrator.reply_stages import simplify, usable_notes
+from app.orchestrator.reply_stages import SHORT, short_system, simplify, text_stage, usable_notes
 from app.safety import flow
 from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import lexicon, service
@@ -638,6 +638,7 @@ def handle_message(
     limited: bool = False,
     closing_soon: bool = False,
     reply_stage: int | None = None,
+    reply_llm: LLMClient | None = None,
 ) -> Exchange:
     """Kullanıcı mesajını işler ve asistan yanıtını kaydeder.
 
@@ -645,7 +646,8 @@ def handle_message(
     aynen çalışır, ama LLM hiç yanıt yazmaz: kriz ifadesi sohbeti yeniden açmanın yolu olamaz
     (Sevcan, 2026-12-23).
     closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir.
-    reply_stage: yanıt talimatının sadeleştirme aşaması (karşılaştırma için); verilmezse ayardan."""
+    reply_stage: yanıt talimatının sadeleştirme aşaması (karşılaştırma için); verilmezse ayardan.
+    reply_llm: yalnızca yanıtı yazan model (karşılaştırma için); risk ve analiz llm ile yapılır."""
     settings = get_settings()
     stage = settings.reply_stage if reply_stage is None else reply_stage
     turn_started = time.perf_counter()
@@ -759,7 +761,11 @@ def handle_message(
     trace["listening_mode"] = update_listening_mode(conversation, analysis)
     # PR A: BDT esinli adım (geçişler kodda; app/strategy/bdt_flow.py).
     bdt_change = bdt_flow.advance(
-        conversation, risk.level, analysis, conversation.listening_mode, ask_once=stage >= 3
+        conversation,
+        risk.level,
+        analysis,
+        conversation.listening_mode,
+        ask_once=text_stage(stage) >= 3,
     )
     decision = selector.select(
         risk.level,
@@ -866,7 +872,7 @@ def handle_message(
         if strategy_text:
             system = f"{system}\n\n{strategy_text}"
         chunks, trace["rag"] = retrieve_for_strategy(db, text, decision, settings)
-        knowledge_text = knowledge_context(usable_notes(chunks, stage))
+        knowledge_text = knowledge_context(usable_notes(chunks, text_stage(stage)))
         if knowledge_text:
             system = f"{system}\n\n{knowledge_text}"
         safety_check = (
@@ -942,11 +948,21 @@ def handle_message(
         system = f"{system}\n\n{emotion_instruction(analysis)}"
         if closing_soon and risk.level == "low" and conversation.safety_state == "normal":
             system = f"{system}\n\n{CLOSING_SOON_INSTRUCTION}"
-        system = simplify(system, stage)
+        system = simplify(system, text_stage(stage))
+        short = stage == SHORT and risk.level == "low" and conversation.safety_state == "normal"
+        if short:
+            system = short_system(
+                profile_text, memory_text, CLOSING_SOON_INSTRUCTION if closing_soon else None
+            )
+            # Kısa talimatta izin, doğrulama ve bakış açısı sorusu istenmez; sorulmuş sayılmaz.
+            conversation.bdt_asked = bdt_step = verification_question = perspective = False
+            target = None
+            trace["bdt"]["used"] = False
+            trace["rag"] = {"used": False, "reason": "short_prompt"}
         try:
             # 6b. Üretim ve yanıt denetimi (Aşama 7): kurallar, bir kez yeniden üretim, yedek yanıt.
             validated = generate_validated(
-                llm,
+                reply_llm or llm,
                 system,
                 history,
                 ValidationContext(
@@ -978,8 +994,9 @@ def handle_message(
                 reply = f"{reply}\n\n{support_reminder()}"
             trace["llm"] = {
                 "called": True,
-                "provider": llm.provider,
+                "provider": (reply_llm or llm).provider,
                 "model": result.model,
+                "short_prompt": short,
                 "reply_stage": stage,
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),

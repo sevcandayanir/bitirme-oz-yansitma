@@ -23,8 +23,13 @@ _NON_WORD = re.compile(r"[^\w\s]")
 _SPACES = re.compile(r"\s+")
 
 
+def turkish_lower(text: str) -> str:
+    """Python'un lower() işlevi "I" ve "İ" harflerini Türkçeye uygun çevirmez."""
+    return text.translate(_UPPER).lower()
+
+
 def normalize(text: str) -> str:
-    text = text.translate(_UPPER).lower().translate(_ASCII)
+    text = turkish_lower(text).translate(_ASCII)
     text = _NON_WORD.sub(" ", text)
     return _SPACES.sub(" ", text).strip()
 

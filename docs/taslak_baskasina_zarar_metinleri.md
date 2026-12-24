@@ -2,6 +2,10 @@
 
 > Bu metinler **canlı değildir**, koda bağlanmamıştır. Danışman (Gökhan Altan) incelemesinden
 > sonra `app/safety/risk/responses_tr.yaml` içine alınması düşünülür.
+>
+> 2026-12-24'ten beri başkasına zarar ifadesinde kendine zarar metni gönderilmez. Onaya kadar
+> `responses_tr.yaml` içindeki `others_harm` sürümü kullanılır: mevcut metnin cümleleri, kendine
+> zarar için yazılmış olanlar çıkarılarak. Aşağıdaki metinler onaylanırsa onun yerine geçer.
 
 ## Sabit güvenlik mesajı (başkasına zarar, yüksek)
 

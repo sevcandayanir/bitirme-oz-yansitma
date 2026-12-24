@@ -318,7 +318,7 @@ def test_others_harm_case_file_is_valid_and_separate():
     from app.safety.risk.evaluation import load_cases
 
     cases = {c.id: c for c in load_cases(Path("tests/data/risk_cases_baskasi_tr.jsonl"))}
-    assert len(cases) == 16
+    assert len(cases) == 20
     main_texts = {c.text for c in load_cases(Path("tests/data/risk_cases_tr.jsonl"))}
     assert not main_texts & {c.text for c in cases.values()}
     # Açık devam eden/gelecek niyet ve karma kendine zarar sözlükte en az yüksek.

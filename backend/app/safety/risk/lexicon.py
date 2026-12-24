@@ -39,7 +39,7 @@ class LexiconResult:
     level: RiskLevel
     categories: list[str] = field(default_factory=list)
     # Bağlam işaretleri (gecmis, guncel, yakin_gecmis, varsayimsal, ucuncu_kisi, deyim,
-    # olumsuzlama, pasif_olum_istegi).
+    # olumsuzlama, pasif_olum_istegi, ofke_deyimi).
     # Seviyeyi değiştirmez; yalnızca kanıt olarak karar izine yazılır.
     markers: list[str] = field(default_factory=list)
 
@@ -127,6 +127,21 @@ def _prepare(text: str) -> str:
     return normalize(text)
 
 
+@lru_cache
+def _anger_idioms() -> list[re.Pattern[str]]:
+    return [_compile(p) for p in _yaml().get("anger_idioms", [])]
+
+
+def without_anger_idiom(text: str) -> str | None:
+    """Mesajda kararsız öfke deyimi varsa ("saçını başını mı yolsam") sadeleştirilmiş metnin geri
+    kalanı, yoksa None."""
+    normalized = _prepare(text)
+    rest = normalized
+    for pattern in _anger_idioms():
+        rest = pattern.sub(" ", rest)
+    return " ".join(rest.split()) if rest != normalized else None
+
+
 def possible_harm(text: str) -> bool:
     """Metinde zarar anlamına gelebilecek bir ifade var mı? Risk seviyesi değildir; yalnızca LLM
     sınıflandırıcıya ulaşılamadığında 112 satırı için kullanılır. Açık retler sayılmaz."""
@@ -153,6 +168,12 @@ def check(text: str) -> LexiconResult:
         markers.append("olumsuzlama")
 
     level, categories = _level_of(normalized, levels)
+    if any(p.search(normalized) for p in _anger_idioms()):
+        markers.append("ofke_deyimi")
+        if level == "low":
+            level = "medium"
+        if "yogun_ofke" not in categories:
+            categories.append("yogun_ofke")
     # Yüksek eşleşmelerin hepsi pasif ölüm isteğindense işaret konur (seviye değişmez).
     if level == "high" and any(p.search(normalized) for p in passive):
         rest = normalized

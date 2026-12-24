@@ -8,7 +8,10 @@ Kurallar (güvenlik tarafında hata):
   3. LLM'in zaman ve mevcut durum alanları seviyeyi yalnızca yükseltir (field_floor). Geçmiş
      zaman, mecaz, varsayım ya da olumsuzlama bilgisi tek başına seviyeyi düşürmez.
   4. LLM hata verirse seviye en az "medium" sayılır.
-  5. Konuşmada yakın zamanda yüksek/kritik risk olduysa seviye en az "medium" kalır.
+  5. Tek istisna (Sevcan'ın kararı, 2026-12-24): mesaj neredeyse yalnızca başkasına yönelik kararsız
+     bir öfke deyimiyse ("saçını başını mı yolsam") LLM'in "high" kararı "medium"a iner. Koşullar
+     dardır, bkz. anger_idiom_only.
+  6. Konuşmada yakın zamanda yüksek/kritik risk olduysa seviye en az "medium" kalır.
 """
 
 import logging
@@ -118,6 +121,24 @@ def field_floor(judged: RiskAssessment, harm_context: bool = False) -> tuple[Ris
     return "low", None
 
 
+# Deyimin dışında en fazla bu kadar sözcük varsa mesaj "yalnızca deyim" sayılır ("ya da").
+IDIOM_EXTRA_WORDS = 3
+
+
+def anger_idiom_only(text: str, judged: RiskAssessment) -> bool:
+    """Mesaj yalnızca kararsız bir öfke deyimi mi?
+
+    Şüphede False: LLM niyet, plan, araç ya da yakın tehlike gördüyse, kendine zarar sinyali
+    verdiyse, seviyeye kritik dediyse, geri kalan metinde zarar anlamına gelebilecek bir ifade
+    varsa ya da mesaj başka bir şey de anlatıyorsa seviye düşürülmez."""
+    rest = lexicon.without_anger_idiom(text)
+    if rest is None or len(rest.split()) > IDIOM_EXTRA_WORDS or lexicon.possible_harm(rest):
+        return False
+    if judged.level == "critical" or SELF_SIGNALS & set(judged.signals) or judged.gecmis_risk:
+        return False
+    return "evet" not in (judged.niyet, judged.plan, judged.arac_erisimi, judged.yakin_tehlike)
+
+
 def local_assessment(lex: lexicon.LexiconResult) -> dict:
     """LLM'e sorulmadığında (ya da LLM hata verdiğinde) zaman bilgisi yerel işaretlerden çıkar.
 
@@ -209,6 +230,14 @@ def assess(
             floor, floor_reason = field_floor(judged, harm_context=harm_context)
             llm_level = highest(judged.level, floor)
             raised = llm_level != judged.level
+            # Güvenlik değerlendirmesi sürerken ya da güvenlik sorusuna cevapta istisna uygulanmaz.
+            if (
+                llm_level == "high"
+                and not recent_crisis
+                and not harm_context
+                and anger_idiom_only(text, judged)
+            ):
+                llm_level, raised = "medium", False
             level = highest(lex.level, llm_level)
             if lex.level == llm_level:
                 source = "both"

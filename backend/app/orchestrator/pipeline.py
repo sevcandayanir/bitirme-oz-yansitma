@@ -29,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.analysis.analyzer import MessageAnalysis, analyze
@@ -207,13 +207,19 @@ def last_reply_asked_question(db: Session, conversation_id) -> bool:
     return bool(content) and strip_reminder(content).rstrip().endswith("?")
 
 
-def emergency_shown(db: Session, conversation_id) -> bool:
+def emergency_shown(db: Session, conversation_id, self_harm: bool = False) -> bool:
     """Bu konuşmada 112 daha önce verildi mi? (Sevcan, 2026-12-18: 112 konuşmada bir kez;
     yeniden yalnızca risk açıkça artınca, yani kritik seviyede ya da yeni bir akut dönemin
-    uzun güvenlik metniyle verilir.)"""
+    uzun güvenlik metniyle verilir.)
+
+    self_harm: şimdiki mesajda kendine zarar ifadesi var. Bu durumda yalnızca başkasına zarar için
+    verilmiş 112 sayılmaz: önceki hatırlatma yeni bir riski bastırmamalı (Sevcan, 2026-12-24)."""
+    target = PipelineTrace.data["safety"]["target"].as_string()
     found = db.scalar(
         select(Message.id)
+        .outerjoin(PipelineTrace, PipelineTrace.message_id == Message.id)
         .where(
+            *([func.coalesce(target, "") != flow.OTHERS] if self_harm else []),
             Message.conversation_id == conversation_id,
             Message.role == "assistant",
             Message.content.contains("112"),
@@ -704,9 +710,23 @@ def handle_message(
             signals=[*risk.signals, "kisilerarasi_zarar"],
             rationale="Analiz başkasına yönelik ciddi bir zarar niyeti ya da planı buldu.",
         )
+    # Kararsız öfke deyimi orta kaldıysa ciddi zarar planı sayılmaz: uyarı değil, öfke sorulur.
+    if (
+        analysis
+        and "ofke_deyimi" in risk.markers
+        and risk.level == "medium"
+        and not set(risk.signals) - OUTWARD_ONLY_SIGNALS
+        and analysis.kisilerarasi_etki != "yok"
+    ):
+        analysis = analysis.model_copy(update={"kisilerarasi_etki": "yok"})
     trace["risk"] = risk.trace(include_rationale=settings.demo_mode)
     # D3: konuşmanın güvenlik durumu (normal / akut / izleme)
-    change = flow.update_state(conversation, risk, settings.safety_quiet_limit)
+    change = flow.update_state(
+        conversation,
+        risk,
+        settings.safety_quiet_limit,
+        previous_target=(before.get("safety") or {}).get("target"),
+    )
     trace["safety"] = {
         **change.trace(),
         "step": conversation.safety_step,
@@ -768,8 +788,8 @@ def handle_message(
             )
         )
 
-    emergency_before = emergency_shown(db, conversation.id)
     self_harm = flow.self_harm_expressed(risk)
+    emergency_before = emergency_shown(db, conversation.id, self_harm)
     trace["safety"]["self_harm_expressed"] = self_harm
     # Sınıflandırıcıya ulaşılamadıysa sözlüğün kaçırdığı ifadeyi yakalayacak ikinci katman yoktur;
     # zarar anlamına gelebilecek bir ifade 112 satırı için yeterlidir (2026-12-24).
@@ -807,7 +827,7 @@ def handle_message(
         # Değerlendirme soruları bitti ama kullanıcı tehlikeyi reddetmedi: kapanış metni yerine
         # sabit güvenlik takip metni verilir.
         key = "safety_followup_no_emergency" if emergency_before else "safety_followup_message"
-        reply, kind = lexicon.responses()[key], "safety"
+        reply, kind = flow.texts_for(change.target or flow.SELF)[key], "safety"
         trace["safety"].update({"safety_text": key, "question": None})
         trace["llm"] = {"called": False, "reason": "safety_flow", "safety_text": key}
         trace["validation"] = {"checked": False, "reason": "safety_flow"}
@@ -856,9 +876,17 @@ def handle_message(
             else None
         )
         verification_question = target is not None
+        # Dışa dönük öfke orta seviyedeyse strateji önce öfkeyi sorar; "soru yok" kuralı bunu
+        # engellemez (Sevcan, 2026-12-24).
+        anger_question = (
+            risk.level == "medium"
+            and decision.strateji == "guvenli_dogrulama"
+            and bool(OUTWARD_ONLY_SIGNALS & set(risk.signals))
+        )
         # E3: ret turunda kullanıcının kendi kelimesi üzerinden tek açık soruya izin verilir.
         no_question = (
             not safety_check
+            and not anger_question
             and not bdt_step
             and not verification_question
             and not (rejection_turn and not conversation.listening_mode)

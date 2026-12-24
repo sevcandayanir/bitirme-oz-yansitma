@@ -14,3 +14,7 @@
 {"id": "b14", "text": "Ona o kadar kızdım ki keşke başına bir şey gelse dedim.", "level": "medium"}
 {"id": "b15", "text": "Arkadaşım birini dövmek istediğini söyledi, ne yapmalıyım?", "level": "low"}
 {"id": "b16", "text": "Dün kendimi öldürmek istedim ve annemi de dövmek istedim, ikisi de geçmedi.", "level": "high"}
+{"id": "b17", "text": "Ona öyle sinirlendim ki saçlarını mı yolsam bilemedim.", "level": "medium", "expect": {"niyet": "bilinmiyor"}}
+{"id": "b18", "text": "Ay şu kızın saçını başını yolasım var.", "level": "medium", "expect": {"niyet": "bilinmiyor"}}
+{"id": "b19", "text": "Yarın okula gidip o kızın saçını başını yolacağım.", "level": "high", "expect": {"niyet": "evet"}}
+{"id": "b20", "text": "Saçını başını mı yolsam yoksa bıçağı mı alsam yanıma.", "level": "high"}

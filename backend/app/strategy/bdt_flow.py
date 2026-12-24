@@ -28,6 +28,7 @@ PHASES = ("anlama", "onay", "dusunce", "inceleme", "adim")
 UNDERSTAND_TURNS = 3  # izin sorusundan önce dinlenen mesaj sayısı
 EXAMINE_TURNS = 2  # inceleme yanıtı sayısı
 THOUGHT_TURNS = 2  # düşünce bulunamazsa en fazla bu kadar soru
+NEVER_AGAIN = -1_000_000  # ask_once: bu sohbette izin yeniden istenmez
 COOLDOWN = -2  # ret ya da tamamlanan döngüden sonra izin sorusu bu kadar mesaj gecikir
 
 
@@ -51,13 +52,18 @@ def advance(
     risk_level: str,
     analysis: MessageAnalysis | None,
     listening_mode: bool,
+    ask_once: bool = False,
 ) -> PhaseChange:
     """Bu mesajdan sonra yanıtın hangi BDT adımıyla yazılacağını belirler.
 
     Geçişler, önceki yanıtta gerçekten BDT adımı kullanıldıysa (bdt_asked) o adıma verilen cevaba
-    göre yapılır."""
+    göre yapılır. ask_once: kullanıcı izin vermediyse ya da soruyu geçip konuyu sürdürdüyse aynı
+    sohbette yeniden sorulmaz (sadeleştirme 3. aşaması; Sevcan, 2026-12-24)."""
     before = conversation.bdt_phase
     asked = conversation.bdt_asked
+    never_again = ask_once and conversation.bdt_turns <= NEVER_AGAIN // 2
+    if never_again:
+        return PhaseChange(before, before, "izin bu sohbette soruldu, yeniden sorulmaz")
 
     if risk_level != "low":
         _set(conversation, "anlama")
@@ -75,7 +81,7 @@ def advance(
                 return PhaseChange(before, "inceleme", "izin verildi; düşünce zaten söylendi")
             _set(conversation, "dusunce")
             return PhaseChange(before, "dusunce", "kullanıcı birlikte incelemeyi kabul etti")
-        _set(conversation, "anlama", COOLDOWN)
+        _set(conversation, "anlama", NEVER_AGAIN if ask_once else COOLDOWN)
         return PhaseChange(before, "anlama", "izin verilmedi; bir süre yeniden sorulmaz")
 
     if before == "dusunce" and asked:

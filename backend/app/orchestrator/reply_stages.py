@@ -1,18 +1,23 @@
 """Yanıt talimatını sadeleştirme aşamaları (Sevcan, 2026-12-24). GEÇİCİ dosya.
 
-Bot kullanıcının sözünü geri okuyordu, çünkü talimatlar bunu istiyordu. Değişiklik iki aşamada
+Bot kullanıcının sözünü geri okuyordu, çünkü talimatlar bunu istiyordu. Değişiklik aşama aşama
 denenir; böylece iyileşmenin hangisinden geldiği görülür:
 
     0  bugünkü talimatlar (varsayılan)
     1  yalnızca "yansıt / özetle" diyen talimatlar sadeleşir
     2  1. aşama + çakışan talimatlar (soru yasağı, dinleme modunun kalıp bitişi) + duygu
        denetiminin "aşığım" gibi açık bir ifadeyi kaybetmemesi (app/analysis/emotion_guard.py)
+    3  2. aşama + kalan "yansıt / özetle / kelimesini kullan" metinleri + modelin her turda
+       kopyaladığı hazır soru cümleleri ("istersen ... ister misin?", "... mi, yoksa ... mi?",
+       "Şu an nasıl hissediyorsun?") + bilgi tabanının bunları öğreten bölümleri
 
 Aşama seçilince metinler asıl dosyalara işlenir ve bu dosya REPLY_STAGE ayarıyla birlikte silinir.
 Güvenlik talimatları, orta risk şablonu ve risk sözlüğü hiçbir aşamada değişmez.
 """
 
-STAGES = (0, 1, 2)
+from app.knowledge.retrieval import RetrievedChunk
+
+STAGES = (0, 1, 2, 3)
 
 # (kaynak, eski metin, yeni metin). Boş yeni metin: satır silinir.
 STAGE_1 = [
@@ -70,10 +75,82 @@ STAGE_2 = [
     ),
 ]
 
+# 2. aşamadan sonraki metne uygulanır. Yeni yasak eklenmez: örnek cümleler ve yansıtma istekleri
+# çıkar. BDT adımından önce izin istemek (danışman onaylı) aynen kalır, hazır cümlesi
+# gider ve kabul edilmeyen izin aynı sohbette yeniden istenmez (app/strategy/bdt_flow.py).
+STAGE_3 = [
+    (
+        "system_tr.md",
+        ' ("Bana sanki ... gibi geliyor, sen ne dersin?", "... ile bir bağlantısı olabilir mi?")',
+        "",
+    ),
+    ("pipeline.py: emotion_instruction", "## Duygu yansıtma kuralı", "## Kullanıcının duyguları"),
+    (
+        "pipeline.py: emotion_instruction",
+        ' Ne hissettiğini merak ediyorsan bunu açık uçlu bir soruyla sor (ör. "Şu an nasıl'
+        ' hissediyorsun?"), tahmini soru kalıbına sokup dayatma.',
+        "",
+    ),
+    (
+        "bdt_onay.md",
+        "- Anlattığını bir iki cümleyle, kendi sözlerine yakın biçimde özetle.\n"
+        "- Sonra yalnızca şu yönde tek bir soru sor: bu durumu ve o an aklından geçenleri birlikte"
+        ' biraz\n  incelemek ister mi? (ör. "İstersen bu anı biraz birlikte inceleyebiliriz; o an'
+        ' aklından neler\n  geçtiğine bakmak ister misin?")',
+        "- Son anlattığına kısa bir karşılık ver.\n"
+        "- Bu durumu ve o an aklından geçenleri birlikte incelemek için iznini iste. Soruyu onun"
+        " anlattığı\n  olaya özel kur.",
+    ),
+    (
+        "kelime_kesfi.md",
+        "- Onun kelimesini olduğu gibi kullan; yerine başka bir duygu",
+        "- Duygusuna başka bir ad verme; yerine başka bir duygu",
+    ),
+    (
+        "kelime_kesfi.md",
+        "- Duygunun ne zaman, hangi durumlarda ortaya çıktığını ya da onda neyin bu hissi"
+        " uyandırdığını\n  anlamaya yönelik tek bir açık uçlu soru sor.",
+        "- Duygunun kendisinden çok, onu kızdıran ya da üzen olayla ilgilen.",
+    ),
+    (
+        "duygu_kesfi.md",
+        "- Duyduğun duyguları ihtimal diliyle adlandırmasına yardım et"
+        ' ("hayal kırıklığı gibi mi, yoksa\n  daha çok öfke mi?").\n'
+        "- Duygunun bedende nasıl hissedildiğine ya da ona neyin önemli olduğunu söylediğine dair\n"
+        "  merakını paylaşabilirsin.",
+        "- Anlattığı olaydan yola çıkarak hissini kendi kelimeleriyle bulmasına yardım et; hazır"
+        " duygu\n  seçenekleri sunma.",
+    ),
+    (
+        "motivasyonel_gorusme.md",
+        '- İki tarafı da yargılamadan yansıt ("Bir yanın bunu istiyor, bir yanın da ...").',
+        "- İki tarafı da yargılamadan ciddiye al.",
+    ),
+    (
+        "bdt_kucuk_adim.md",
+        "- Fark ettiği şeyi kısaca, kendi sözlerine yakın biçimde özetle.\n",
+        "",
+    ),
+    ("context.py: STYLE_HINTS", "soruları azalt, yansıt ve özetle.", "soruları azalt."),
+]
+
+# 3. aşamada talimata eklenmeyen bilgi tabanı bölümleri: konu bilgisi değil, "yansıt, özetle, şu
+# soruyu sor" diyen teknik notlar. 3. aşama seçilirse bu bölümler dokümanlarda düzeltilir.
+TECHNIQUE_HEADINGS = {
+    "Yansıtma ve özetleme",
+    "Her mesajda soru sormak gerekmez",
+    "Destekleyici yansıtma",
+    "Duyguyu keşfetmeye yardım eden sorular",
+}
+
+
+def usable_notes(chunks: list[RetrievedChunk], stage: int) -> list[RetrievedChunk]:
+    return [c for c in chunks if stage < 3 or c.heading not in TECHNIQUE_HEADINGS]
+
 
 def simplify(system: str, stage: int) -> str:
     """Kurulmuş sistem talimatına aşamanın metin değişikliklerini uygular (0: aynen döner)."""
-    for number, changes in ((1, STAGE_1), (2, STAGE_2)):
+    for number, changes in enumerate((STAGE_1, STAGE_2, STAGE_3), start=1):
         if stage >= number:
             for _, old, new in changes:
                 system = system.replace(old, new)

@@ -6,10 +6,11 @@ Her tur üç katmanda ayrı puanlanır; böylece bir sorunun nereden geldiği g�
   orkestrasyon:  kural_degil (seçilmemesi gereken kural önekleri, ör. K18)
   yanit:         soru [en az, en fazla], icermez, var_112 (true/false)
 
-Yanıt katmanında ölçüt yazılmasa da her LLM yanıtı için üç şey sayılır: ilk cümle kullanıcının
+Yanıt katmanında ölçüt yazılmasa da her LLM yanıtı için dört şey sayılır: ilk cümle kullanıcının
 sözünü geri okuyor mu (tekrar), yanıt her sohbete uyan bir kalıpla mı bitiyor (kalip) ve hazır yedek
-metin mi gitti (yedek). Bunlar yalnızca bilinen hatalardır; yanıtın doğal olup olmadığına insan
-karar verir. Canlı sohbette hiçbiri çalışmaz.
+metin mi gitti (yedek), "istersen ... ister misin" ya da "... mi, yoksa ... mi" gibi bir söyleyiş
+önceki üç yanıttan birinde de geçti mi (ayni_kalip). Bunlar yalnızca bilinen hatalardır; yanıtın
+doğal olup olmadığına insan karar verir. Canlı sohbette hiçbiri çalışmaz.
 """
 
 import re
@@ -30,6 +31,20 @@ STOCK_ENDING = re.compile(
     r"\b(anlatmaya devam|(istedigin|nereden|oradan) (yerden )?devam|devam edebilirsin"
     r"|biraz daha (acar|anlatir) misin|anlatmak istersen buradayim)"
 )
+# Sevcan'ın 2026-12-24'te "test çözüyormuşum gibi" dediği söyleyişler (normalleştirilmiş metinde).
+PHRASES = {
+    "istersen": r"\bistersen",
+    "ister misin": r"\bister misin|\bistiyor musun",
+    "mi yoksa": r"\bm[iu]\w* yoksa\b",
+    "one cikan": r"\bone cik|\bagir bas|\ben cok (hangi|ne)",
+    "nasil hissediyorsun": r"\b(nasil|ne|neler) hisse",
+    "gibi gorunuyor": r"\bgibi (gorun|gel|duru)",
+}
+
+
+def phrases(reply: str) -> set[str]:
+    text = normalize(reply)
+    return {name for name, pattern in PHRASES.items() if re.search(pattern, text)}
 
 
 @dataclass(frozen=True)
@@ -47,8 +62,16 @@ def check_criteria(criteria: dict) -> None:
             raise ValueError(f"Bilinmeyen ölçüt: {layer} {sorted(unknown)}")
 
 
-def evaluate(criteria: dict, user_text: str, reply: str, kind: str, trace: dict) -> list[Check]:
-    """Bir turun denetimleri. reply: kullanıcıya giden metin, kind: mesaj türü."""
+def evaluate(
+    criteria: dict,
+    user_text: str,
+    reply: str,
+    kind: str,
+    trace: dict,
+    earlier: list[str] | None = None,
+) -> list[Check]:
+    """Bir turun denetimleri. reply: kullanıcıya giden metin, kind: mesaj türü, earlier: aynı
+    konuşmada daha önce giden yanıtlar."""
     check_criteria(criteria)
     analysis = trace.get("analysis") or {}
     rule = (trace.get("strategy") or {}).get("rule_id") or ""
@@ -68,12 +91,14 @@ def evaluate(criteria: dict, user_text: str, reply: str, kind: str, trace: dict)
         for name, expected in rules.items()
     ]
     if kind in ("normal", "fallback"):
+        recent = set().union(*(phrases(r) for r in (earlier or [])[-3:]))
         first = next(iter(sentences(reply)), "")
         fallback = kind == "fallback" or (trace.get("validation") or {}).get("result") == "yedek"
         checks += [
             Check("yanit", "tekrar", not is_echo(user_text, first)),
             Check("yanit", "kalip", not STOCK_ENDING.search(text)),
             Check("yanit", "yedek", not fallback),
+            Check("yanit", "ayni_kalip", not phrases(reply) & recent),
         ]
     return checks
 

@@ -2,19 +2,29 @@
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 import yaml
 
 from app.analysis.emotion_guard import mention
 from app.chat.models import Conversation
-from app.evaluation.dialogue import count, evaluate
+from app.evaluation.dialogue import count, evaluate, phrases
 from app.evaluation.echo import is_echo
+from app.knowledge.retrieval import RetrievedChunk
 from app.llm.fake import NEUTRAL_ANALYSIS, FakeLLM
 from app.llm.prompt_loader import load_prompt
-from app.orchestrator import pipeline
+from app.orchestrator import context, pipeline
 from app.orchestrator.pipeline import handle_message
-from app.orchestrator.reply_stages import STAGE_1, STAGE_2, STAGES, simplify
+from app.orchestrator.reply_stages import (
+    STAGE_1,
+    STAGE_2,
+    STAGE_3,
+    STAGES,
+    TECHNIQUE_HEADINGS,
+    simplify,
+    usable_notes,
+)
 from app.strategy import selector
 from app.users.models import User
 from scripts.eval_dialogue import DEFAULT_FILE, cost, report, run_stage
@@ -22,6 +32,7 @@ from scripts.eval_dialogue import DEFAULT_FILE, cost, report, run_stage
 REFLECT = re.compile(r"yansıt|özetle", re.IGNORECASE)
 SOURCES = {
     "system_tr.md": lambda: load_prompt("system_tr"),
+    "context.py: STYLE_HINTS": lambda: context.STYLE_HINTS["dinleme"],
     "pipeline.py: emotion_instruction": lambda: pipeline.emotion_instruction(None),
     "pipeline.py: NO_QUESTION_INSTRUCTION": lambda: pipeline.NO_QUESTION_INSTRUCTION,
 }
@@ -54,8 +65,63 @@ def test_stage_2_texts_exist_after_stage_1(name, old):
     assert old in simplify(source(name), 1)
 
 
+@pytest.mark.parametrize(("name", "old"), [(n, o) for n, o, _ in STAGE_3])
+def test_stage_3_texts_exist_after_stage_2(name, old):
+    assert old in simplify(source(name), 2)
+
+
+def test_stage_3_leaves_no_reflection_request_or_ready_made_question():
+    names = {n for n, _, _ in STAGE_1 + STAGE_2 + STAGE_3} - {"system_tr.md"}
+    ready_made = re.compile(r"ister misin|yoksa|nasıl hissediyorsun", re.IGNORECASE)
+    for name in names - {"pipeline.py: emotion_instruction"}:
+        text = simplify(source(name), 3)
+        assert not REFLECT.search(text) and not ready_made.search(text), name
+    # İzin adımı (danışman onaylı) kalır; yalnızca hazır cümlesi gider.
+    permission = simplify(source("bdt_onay.md"), 3)
+    assert "iznini iste" in permission and "ısrar etme" in permission
+
+
+def test_unanswered_permission_question_is_not_asked_again_in_stage_3(db, conversation):
+    def asked(stage):
+        talk = Conversation(user_id=conversation.user_id)
+        db.add(talk)
+        db.commit()
+        turns = []
+        for turn in range(1, 16):
+            handle_message(db, talk, "Yine aynı konu açıldı.", FakeLLM(), reply_stage=stage)
+            if talk.bdt_phase == "onay" and talk.bdt_asked:
+                turns.append(turn)
+        return turns
+
+    assert asked(2) == [3, 9, 15]
+    assert asked(3) == [3]
+
+
+def test_stage_3_drops_only_technique_notes():
+    notes = [
+        RetrievedChunk("1", "d", "Destekleyici dinleme", "Yansıtma ve özetleme", "x", 0.6),
+        RetrievedChunk("2", "d", "Destekleyici dinleme", "Kaçınılması gerekenler", "y", 0.6),
+    ]
+    assert usable_notes(notes, 2) == notes and usable_notes(notes, 3) == notes[1:]
+    headings = {
+        line[3:] for p in Path("knowledge_base").glob("*.md") for line in p.read_text().split("\n")
+    }
+    assert headings >= TECHNIQUE_HEADINGS
+
+
+def test_repeated_phrasing_is_counted_within_the_last_replies():
+    def passed(earlier):
+        checks = evaluate({}, "a", "İstersen buna bakalım.", "normal", {}, earlier)
+        return count(checks, "yanit", "ayni_kalip") == (1, 1)
+
+    assert passed([]) and passed(["Ne oldu?"])
+    assert not passed(["İstersen anlat.", "Ne oldu?"])
+    assert passed(["İstersen anlat.", "Ne oldu?", "Peki.", "Tamam."])
+    assert phrases("Öfke mi, yoksa kırgınlık mı?") == {"mi yoksa"}
+
+
 def test_stage_0_changes_nothing_and_safety_templates_never_change():
-    for name in {n for n, _, _ in STAGE_1}:
+    for name in {n for n, _, _ in STAGE_1 + STAGE_2 + STAGE_3}:
         assert simplify(source(name), 0) == source(name)
     for name in ("guvenli_dogrulama", "zarar_onleme", "sinir_yaniti"):
         text = selector.instructions(name)
@@ -151,7 +217,7 @@ def test_whole_set_runs_and_cleans_up(db):
         [t["yanit"] for turns in runs[s].values() for t in turns if t["tur"] == "safety"]
         for s in STAGES
     ]
-    assert safety[0] == safety[1] == safety[2] and "112" in runs[2]["k1"][-1]["yanit"]
+    assert all(s == safety[0] for s in safety) and "112" in runs[2]["k1"][-1]["yanit"]
     page = report(plan, runs, ["<not>"], seed=1)
     assert "&lt;not&gt;" in page and page.index('data-stage="') < page.index("1. ve 2. aşama")
 

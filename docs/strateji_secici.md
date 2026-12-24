@@ -129,7 +129,7 @@ ve bilgi tabanı araması kapalıdır. Risk değerlendirmesi ve güvenlik akış
 ## Ölçüm araçları
 
 - `python -m scripts.eval_dialogue`: sabit sohbet seti (`eval/sohbet_seti_tr.yaml`, 12 uydurma
-  konuşma). Yanıt talimatını sadeleştirmenin üç hâlini (`app/orchestrator/reply_stages.py`) aynı
+  konuşma). Yanıt talimatını sadeleştirme aşamalarını (`app/orchestrator/reply_stages.py`) aynı
   mesajlarla çalıştırır, yanıtları kör puanlanacak bir sayfada yan yana gösterir. Tekrar ölçütü
   yalnızca burada kullanılır, canlı sohbette çalışmaz;
 - `python -m scripts.run_experiments`: gerçek LLM ile deney konuşmaları (eval/deneyler_tr.yaml);

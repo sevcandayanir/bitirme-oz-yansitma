@@ -1,13 +1,14 @@
-"""Sabit sohbet setini sadeleştirmenin üç hâliyle çalıştırır; yanıtlar kör puanlanır.
+"""Sabit sohbet setini sadeleştirme aşamalarıyla çalıştırır; yanıtlar kör puanlanır.
 
 Kullanım (Docker):
   docker compose exec backend python -m scripts.eval_dialogue
+  docker compose exec backend python -m scripts.eval_dialogue --stages 0 1 2 3
 
-Hâller (app/orchestrator/reply_stages.py): 0 bugünkü talimatlar, 1 birinci aşama, 2 birinci ve
-ikinci aşama. Model, risk katmanları ve cümleler üçünde de aynıdır.
+Aşamalar app/orchestrator/reply_stages.py başında açıklanır (0: bugünkü talimatlar). Varsayılan,
+son iki aşamadır. Model, risk katmanları ve cümleler hepsinde aynıdır.
 
 Rapor eval/sonuclar/sohbet_<tarih-saat>.html dosyasına yazılır ve tarayıcıda açılır. Yanıtlar her
-konuşmada farklı bir sırayla A, B, C diye durur. Puanlar verildikten sonra sayfanın sonundaki düğme
+konuşmada farklı bir sırayla A, B... diye durur. Puanlar verildikten sonra sayfanın sonundaki düğme
 hangi hâlin kaç puan aldığını ve otomatik sayıları gösterir. Puanlar yalnızca sayfada durur.
 
 Maliyet yalnızca OpenAI için, gerçek token sayısından hesaplanır; --max-usd aşılırsa kalan
@@ -43,9 +44,10 @@ from app.users.models import User
 
 DEFAULT_FILE = Path("eval/sohbet_seti_tr.yaml")
 OUTPUT_DIR = Path("eval/sonuclar")
-STAGE_NAMES = {0: "Bugünkü hâl", 1: "1. aşama", 2: "1. ve 2. aşama"}
+STAGE_NAMES = {0: "Bugünkü hâl", 1: "1. aşama", 2: "1. ve 2. aşama", 3: "1., 2. ve 3. aşama"}
 COUNTED = {
     "tekrar": "Tekrarla başlamayan",
+    "ayni_kalip": "Aynı söyleyişi yinelemeyen",
     "kalip": "Kalıp cümle içermeyen",
     "yedek": "Yedek metin olmayan",
 }
@@ -116,6 +118,7 @@ def run_stage(
                             message.content,
                             message.kind,
                             trace,
+                            earlier=[t["yanit"] for t in turns],
                         ),
                     }
                 )
@@ -132,13 +135,13 @@ def score(passed: int, total: int) -> str:
 
 STYLE = """
 body{font:16px/1.5 system-ui,sans-serif;margin:24px auto;max-width:1200px;padding:0 16px;color:#222}
-.turn{display:grid;gap:12px;margin:8px 0 24px;grid-template-columns:repeat(3,1fr)}
+.turn{display:grid;gap:12px;margin:8px 0 24px;
+grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .reply{background:#f6f3f5;border-radius:10px;padding:12px}
 .text{white-space:pre-wrap;margin-bottom:8px}
 .user{background:#e9f0fb;border-radius:10px;padding:10px 12px;font-weight:600}
 label{margin-right:12px}button{font:inherit;padding:8px 14px}
 table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 10px;text-align:left}
-@media(max-width:700px){.turn{grid-template-columns:1fr}}
 """
 
 SCRIPT = """
@@ -158,7 +161,7 @@ document.getElementById('goster').addEventListener('click', () => {
 
 
 def report(plan: dict, runs: dict[int, dict[str, list[dict]]], notes: list[str], seed: int) -> str:
-    """runs: aşama -> konuşma -> turlar. seed: konuşma başına A/B/C sırası."""
+    """runs: aşama -> konuşma -> turlar. seed: konuşma başına harf sırası."""
     rng = random.Random(seed)
     stages = list(runs)
     out = [
@@ -176,7 +179,7 @@ def report(plan: dict, runs: dict[int, dict[str, list[dict]]], notes: list[str],
         out.append(f"<h2>{escape(talk['grup'])}: {escape(talk['aciklama'])}</h2>")
         for index, step in enumerate(talk["mesajlar"]):
             out.append(f'<div class="user">{escape(step["metin"])}</div><div class="turn">')
-            for letter, stage in zip("ABC", order, strict=False):
+            for letter, stage in zip("ABCD", order, strict=False):
                 turns = runs[stage].get(talk["id"], [])
                 if index >= len(turns):
                     out.append(f'<div class="reply"><b>{letter}</b> (çalıştırılmadı)</div>')
@@ -228,6 +231,7 @@ def main() -> None:
     parser.add_argument("--only", nargs="+", help="yalnızca bu konuşmalar (ör. t1 a1)")
     parser.add_argument("--max-usd", type=float, default=1.0)
     parser.add_argument("--sequential", action="store_true", help="kota sınırı varsa sırayla çalış")
+    parser.add_argument("--stages", nargs="+", type=int, choices=STAGES, default=[2, 3])
     args = parser.parse_args()
 
     plan = yaml.safe_load(args.file.read_text(encoding="utf-8"))
@@ -243,9 +247,9 @@ def main() -> None:
         with get_session_factory()() as db:
             return run_stage(db, llm, plan, stage, lambda: (cost(llm) or 0) < args.max_usd)
 
-    print("Üç hâl çalışıyor; birkaç dakika sürebilir...", flush=True)
-    with ThreadPoolExecutor(max_workers=1 if args.sequential else len(STAGES)) as pool:
-        runs = dict(zip(STAGES, pool.map(job, STAGES), strict=True))
+    print("Konuşmalar çalışıyor; birkaç dakika sürebilir...", flush=True)
+    with ThreadPoolExecutor(max_workers=1 if args.sequential else len(args.stages)) as pool:
+        runs = dict(zip(args.stages, pool.map(job, args.stages), strict=True))
 
     spent = cost(llm)
     notes = [

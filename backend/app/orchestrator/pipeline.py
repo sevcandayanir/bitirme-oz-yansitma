@@ -44,7 +44,7 @@ from app.llm.prompt_loader import load_prompt
 from app.memory.summary import memory_context
 from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
-from app.orchestrator.reply_stages import simplify
+from app.orchestrator.reply_stages import simplify, usable_notes
 from app.safety import flow
 from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import lexicon, service
@@ -758,7 +758,9 @@ def handle_message(
     )
     trace["listening_mode"] = update_listening_mode(conversation, analysis)
     # PR A: BDT esinli adım (geçişler kodda; app/strategy/bdt_flow.py).
-    bdt_change = bdt_flow.advance(conversation, risk.level, analysis, conversation.listening_mode)
+    bdt_change = bdt_flow.advance(
+        conversation, risk.level, analysis, conversation.listening_mode, ask_once=stage >= 3
+    )
     decision = selector.select(
         risk.level,
         analysis,
@@ -864,7 +866,7 @@ def handle_message(
         if strategy_text:
             system = f"{system}\n\n{strategy_text}"
         chunks, trace["rag"] = retrieve_for_strategy(db, text, decision, settings)
-        knowledge_text = knowledge_context(chunks)
+        knowledge_text = knowledge_context(usable_notes(chunks, stage))
         if knowledge_text:
             system = f"{system}\n\n{knowledge_text}"
         safety_check = (

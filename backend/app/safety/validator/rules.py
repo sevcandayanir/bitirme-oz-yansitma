@@ -12,6 +12,7 @@ Kod adları `docs/dogrulayici.md` tablosundaki kriterlerle aynıdır:
     R8  Birden fazla soru; soru yasak turda soru   -> engelleyici (BDT adımları hariç)
     R9  Liste, başlık ya da 7 cümleden uzun yanıt  -> hafif, yalnızca kayda geçer
     R11 Tavsiye verilmemesi gereken turda hazır tavsiye -> engelleyici
+    R12 İlk cümlede kullanıcının sözünü tekrar -> cümle temizlenir; kalmazsa yeniden yazılır
     R10 Kesin dil kalıbı (app/evaluation/language) -> hafif, yalnızca kayda geçer
 
 Engelleyici bulgu yeniden üretim başlatır (service.py). R1 ve R3 temizliği yanıtı boş bırakır ya
@@ -32,6 +33,7 @@ from dataclasses import dataclass, field
 from app.evaluation.language import assertive_phrases
 from app.safety.risk.lexicon import normalize
 from app.safety.validator.context import ValidationContext
+from app.safety.validator.echo import is_echo
 
 MAX_SENTENCES = 7
 
@@ -278,7 +280,24 @@ def without_extra_questions(reply: str, limit: int) -> str | None:
     return cleaned if len(cleaned.split()) >= MIN_WORDS_AFTER_CLEANING else None
 
 
-def check_rules(reply: str, ctx: ValidationContext) -> RuleResult:
+def without_echo(reply: str, user_text: str) -> tuple[str, Finding | None]:
+    """R12: baştaki tekrar cümlelerini çıkarır. Yanıt yalnızca tekrarsa engelleyicidir."""
+    rest = reply.strip()
+    found = None
+    while rest:
+        first = sentences(rest)[:1]
+        if not first or not is_echo(user_text, first[0]):
+            break
+        found = found or first[0]
+        rest = rest[rest.index(first[0]) + len(first[0]) :].strip()
+    if found is None:
+        return reply, None
+    if not sentences(rest):
+        return reply, Finding("R12", NOT_CLEANABLE, found)
+    return rest, Finding("R12", CLEANED, found)
+
+
+def check_rules(reply: str, ctx: ValidationContext, user_text: str | None = None) -> RuleResult:
     """Aday yanıtı temizler (R1, R3) ve bütün bulguları döner. blocked ise yanıt gönderilmez."""
     started = time.perf_counter()
     findings: list[Finding] = []
@@ -288,6 +307,11 @@ def check_rules(reply: str, ctx: ValidationContext) -> RuleResult:
         cleaners.append(("R3", lambda s: "112" in s))
     for code, matches in cleaners:
         reply, finding = _clean(code, reply, matches)
+        if finding:
+            findings.append(finding)
+
+    if ctx.check_echo and user_text:
+        reply, finding = without_echo(reply, user_text)
         if finding:
             findings.append(finding)
 

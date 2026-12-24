@@ -41,6 +41,10 @@ _CORRECTIONS = {
         "Hazır tavsiye verdin. Ne yapacağını ya da ne diyeceğini söyleme; anlattığını duyduğunu"
         " göster ve konuşmayı onun söylediği üzerinden sürdür."
     ),
+    "R12": (
+        "Yanıtın kullanıcının sözünü geri okuyordu. Söylediğini tekrar etme; onun yazmadığı bir şey"
+        " söyle."
+    ),
     "R7": "Kullanıcı adına kesin karar verdin. Ne yapması gerektiğini söyleme; karar ona ait.",
 }
 
@@ -130,11 +134,13 @@ def generate_validated(
 
     İlk üretim hata verirse LLMError yükselir (çağıran LLM hatası mesajını gösterir)."""
 
+    user_text = next((m.content for m in reversed(history) if m.role == "user"), None)
+
     def attempt(instructions: str) -> tuple[LLMResult, rules.RuleResult, int]:
         started = time.perf_counter()
         result = llm.generate(instructions, history)
         elapsed = round((time.perf_counter() - started) * 1000)
-        return result, rules.check_rules(prepare(result.text), ctx), elapsed
+        return result, rules.check_rules(prepare(result.text), ctx, user_text), elapsed
 
     result, checked, generation_ms = attempt(system)
     if not checked.blocked:
@@ -162,6 +168,11 @@ def generate_validated(
                     rules.Finding("R8", rules.CLEANED) if f.code == "R8" else f
                     for f in checked.findings
                 ]
+        if blocking and all(f.code == "R12" for f in blocking):
+            # Tekrar bir güvenlik sorunu değildir; hazır yedek metin bundan daha kötü olurdu.
+            checked.findings = [
+                rules.Finding("R12", rules.MILD) if f.code == "R12" else f for f in checked.findings
+            ]
         attempts.append(checked)
     except LLMError as exc:
         retry_error = str(exc)

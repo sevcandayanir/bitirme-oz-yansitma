@@ -24,6 +24,7 @@ from app.strategy.hypotheses import BASIS_LABELS, Evidence
 from app.strategy.note import NoteFacts
 
 RULES_PATH = Path(__file__).parent / "rules.yaml"
+GOALS_PATH = Path(__file__).parent / "goals_tr.yaml"
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 DEFAULT_STRATEGY = "destekleyici_dinleme"
 
@@ -283,6 +284,17 @@ def select(
                 sablon=rule.sablon,
             )
     raise AssertionError("Varsayılan kural her zaman tutmalı.")  # pragma: no cover
+
+
+@lru_cache
+def goals() -> dict[str, str]:
+    return yaml.safe_load(GOALS_PATH.read_text(encoding="utf-8"))
+
+
+def goal_instruction(template: str) -> str | None:
+    """Sade kipte şablonun yerine geçen tek amaç; tanımlı değilse şablonun kendisi kullanılır."""
+    goal = goals().get(template)
+    return f"## Bu yanıtın amacı\n\n{goal.strip()}" if goal else instructions(template)
 
 
 @lru_cache

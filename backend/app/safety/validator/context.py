@@ -15,6 +15,8 @@ class ValidationContext:
     clean_questions: bool = False
     # False: hazır tavsiye verilmemeli (kullanıcı istemedi ya da ihtiyacı henüz sorulmadı).
     advice_allowed: bool = True
+    # İlk cümlede kullanıcının sözünü geri okuma denetlensin mi? (R12)
+    check_echo: bool = False
     # BDT adımlarında soru sormak adımın kendisidir; R8 uygulanmaz.
     bdt_step: bool = False
     # 112 bilgisini kod verdiği için LLM yazmamalı (D4).

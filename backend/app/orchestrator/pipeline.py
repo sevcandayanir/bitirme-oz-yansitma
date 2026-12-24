@@ -147,12 +147,24 @@ REFLECT_INSTRUCTION = (
     "## Bu yanıt için tarz\n\nBu yanıtta soru sorma; başka bir talimat soru önerse bile."
     " Yeni bir açıklama, neden ya da tahmin ekleme. Son cümlesini başka kelimelerle tekrar"
     " etme: konuşmada söylediği iki şeyi birbirine bağla ya da onun için önemli görünen"
-    " ayrıntıyı kendi sözüyle öne çıkar. Daha önce yansıttığın bir şeyi yeniden yansıtma. Kullanıcıya düşünmesi için ödev ya da"
-    " soru bırakma; bir iki cümle yeter."
+    " ayrıntıyı kendi sözüyle öne çıkar. Daha önce yansıttığın bir şeyi yeniden yansıtma."
+    " Kullanıcıya düşünmesi için ödev ya da soru bırakma; bir iki cümle yeter."
 )
 
 
-def question_instruction(policy: question_policy.QuestionPolicy, listening: bool) -> str | None:
+PLAIN_NO_QUESTION = (
+    "## Soru sayısı\n\nBu yanıtta soru sorma. Sözünü geri okumak yerine anlattığının önemli yerine"
+    " kısa bir karşılık ver."
+)
+
+
+def question_instruction(
+    policy: question_policy.QuestionPolicy, listening: bool, plain: bool = False
+) -> str | None:
+    if policy.limit == 0 and plain:
+        return None if listening else PLAIN_NO_QUESTION
+    if policy.limit == 1 and plain:
+        return "## Soru sayısı\n\nBu yanıtta en fazla bir soru sor."
     if policy.limit == 0:
         return None if listening else REFLECT_INSTRUCTION  # dinleme modunun kendi talimatı var
     if policy.limit > 1:
@@ -493,6 +505,15 @@ def emotion_instruction(analysis: MessageAnalysis | None) -> str:
         ' hissediyorsun?"), tahmini soru kalıbına sokup dayatma.'
     )
     return "\n\n".join(lines)
+
+
+def plain_emotion_instruction(analysis: MessageAnalysis | None) -> str:
+    """Sade kipteki karşılığı: söylenen duygular bilinir, gerisi yazılmaz."""
+    stated = [
+        EMOTION_LABELS[e] for e in (analysis.duygular if analysis else []) if e in EMOTION_LABELS
+    ]
+    known = f"Söylediği duygular: {', '.join(stated)}." if stated else "Bir duygu söylemedi."
+    return f"## Duygular\n\n{known} Söylemediği bir duyguyu ona yükleme."
 
 
 def hypothesis_instruction(
@@ -883,7 +904,8 @@ def handle_message(
     else:
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)
-        system = load_prompt("system_tr")
+        plain = settings.reply_style == "sade"
+        system = load_prompt("system_sade_tr" if plain else "system_tr")
         profile = db.get(Profile, conversation.user_id)
         profile_text = profile_context(profile)
         if profile_text:
@@ -914,7 +936,9 @@ def handle_message(
         if note_facts and decision.kural_id == "K15b_davranis_dogrulama" and target is None:
             # Doğrulatılacak bir tahmin yoksa davranışın altındaki duygu sorulur.
             template = "davranis_duygu"
-        strategy_text = selector.instructions(template)
+        strategy_text = (
+            selector.goal_instruction(template) if plain else selector.instructions(template)
+        )
         if strategy_text and no_emergency:
             strategy_text = without_emergency_rules(strategy_text)
         if strategy_text:
@@ -959,7 +983,8 @@ def handle_message(
             trace["question_policy"] = questions.trace()
         # Ret bilgisi, kural hipotezleri kapatsa bile (ör. K14b) modele iletilir: reddedilen
         # tahmin hiçbir stratejide yeniden önerilmemeli.
-        if use_hypotheses or rejection_turn:
+        # Sade kipte doğrulatılmayacak tahminler modele hiç verilmez.
+        if (use_hypotheses and (target or rejected or not plain)) or rejection_turn:
             text_h = hypothesis_instruction(
                 found if use_hypotheses else [],
                 target,
@@ -988,7 +1013,7 @@ def handle_message(
         if safety_check:
             system = f"{system}\n\n{SAFETY_CHECK_INSTRUCTION}"
         elif questions:
-            question_text = question_instruction(questions, conversation.listening_mode)
+            question_text = question_instruction(questions, conversation.listening_mode, plain)
             if question_text:
                 system = f"{system}\n\n{question_text}"
         elif no_question:
@@ -1009,7 +1034,10 @@ def handle_message(
             ethics_text = without_emergency_rules(ethics_text)
         if ethics_text:
             system = f"{system}\n\n{ethics_text}"
-        system = f"{system}\n\n{emotion_instruction(analysis)}"
+        emotion_text = (
+            plain_emotion_instruction(analysis) if plain else emotion_instruction(analysis)
+        )
+        system = f"{system}\n\n{emotion_text}"
         if closing_soon and risk.level == "low" and conversation.safety_state == "normal":
             system = f"{system}\n\n{CLOSING_SOON_INSTRUCTION}"
         try:
@@ -1023,6 +1051,7 @@ def handle_message(
                     # Dinleme modunun talimatı da "soru sorma" der.
                     questions_allowed=not no_question and decision.sablon != "dinleme_modu",
                     bdt_step=bdt_step,
+                    check_echo=settings.echo_guard_enabled,
                     no_emergency=no_emergency,
                     max_questions=questions.limit or 1 if questions else 1,
                     clean_questions=questions is not None,
@@ -1060,6 +1089,7 @@ def handle_message(
                 "called": True,
                 "provider": llm.provider,
                 "model": result.model,
+                "reply_style": settings.reply_style,
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),
                 "profile_context": profile_text is not None,

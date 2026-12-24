@@ -88,8 +88,6 @@ class FakeLLM(LLMClient):
             text = self.replies.pop(0)
         elif any(rule in system for rule in NO_QUESTION_RULES):
             text = "Anlattıklarını okudum. İstediğin yerden devam edebilirsin."
-        elif "birlikte incelemek için izin" in system:
-            text = "Buna birlikte bakmak ister misin?"
         else:
             text = "Bunu biraz daha açar mısın?"
         return LLMResult(text=text, model=self.model, latency_ms=1)

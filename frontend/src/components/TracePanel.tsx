@@ -65,7 +65,6 @@ const MARKERS: Record<string, string> = {
   ucuncu_kisi: 'başkası hakkında',
   deyim: 'deyim (mecaz ya da gerçek olabilir)',
   olumsuzlama: 'açık ret',
-  ofke_deyimi: 'kararsız öfke deyimi (orta)',
 }
 
 // Konuşmanın güvenlik durumu ve aşamalı değerlendirme soruları (Adım 2, D3 + D4)
@@ -89,7 +88,6 @@ function describeSafety(s: NonNullable<Trace['safety']>): string {
       ? SAFETY_STATES[s.after] ?? s.after
       : `${SAFETY_STATES[s.before] ?? s.before} → ${SAFETY_STATES[s.after] ?? s.after}`
   const parts = [`${state} (${s.reason})`]
-  if (s.target) parts.push(s.target === 'baskasina' ? 'konu: başkasına zarar' : 'konu: kendine zarar')
   if (s.question) parts.push(`sorulan: ${QUESTIONS[s.question] ?? s.question}`)
   if (s.answered_question) parts.push('mesaj önceki güvenlik sorusuna cevap olarak okundu')
   if (s.past_risk) parts.push('konuşmada geçmiş risk var (unutulmaz)')
@@ -252,46 +250,6 @@ const RAG_REASONS: Record<string, string> = {
   strategy_without_rag: 'bu strateji bilgi tabanı kullanmaz',
   no_relevant_chunk: 'yeterince benzer bölüm bulunamadı',
   error: 'arama yapılamadı (bilgi tabanı yüklenmemiş olabilir)',
-}
-
-const OBJECTIONS: Record<string, string> = {
-  tavsiye_istemiyor: 'tavsiye istemiyor',
-  daha_az_soru: 'daha az soru istiyor',
-  daha_cok_soru: 'daha çok soru istiyor',
-  anlasilmadi: 'yanlış anlaşıldığını söyledi',
-  yararsiz_yanit: 'yanıtı yetersiz buldu',
-}
-
-function describeNote(note: NonNullable<Trace['note']>): string {
-  const parts = []
-  if (note.itiraz) parts.push(`bu mesajda itiraz: ${OBJECTIONS[note.itiraz] ?? note.itiraz}`)
-  if (note.soru !== 'yok') parts.push(note.soru === 'cok' ? 'daha çok soru istiyor' : 'daha az soru istiyor')
-  if (note.tavsiye !== 'yok') parts.push(note.tavsiye === 'istiyor' ? 'tavsiye istedi' : 'tavsiye istemiyor')
-  const earlier = Object.keys(note.itirazlar).filter((c) => c !== note.itiraz)
-  if (earlier.length) parts.push(`önceki itirazlar: ${earlier.map((c) => OBJECTIONS[c] ?? c).join(', ')}`)
-  if (note.acik_konu) parts.push('açık kalan bir ayrıntı var')
-  if (note.kayip !== 'yok') parts.push('bir kaybından söz etti')
-  return parts.join('; ') || 'henüz bir şey yok'
-}
-
-// Yanıt denetimi (Aşama 7). Kodların açıklaması docs/dogrulayici.md içinde.
-const VALIDATION_RESULTS: Record<string, string> = {
-  gecti: 'geçti',
-  temizlendi: 'uygunsuz cümle çıkarıldı',
-  yeniden_uretildi: 'ilk taslak geçmedi, yanıt yeniden yazıldı',
-  yedek: 'iki taslak da geçmedi, hazır yedek metin gönderildi',
-}
-
-const VALIDATION_SKIPPED: Record<string, string> = {
-  safety_flow: 'yapılmadı (onaylı güvenlik metni)',
-  llm_error: 'yapılmadı (LLM yanıt vermedi)',
-  daily_limit: 'yapılmadı (günlük hak doldu)',
-}
-
-function describeValidation(v: NonNullable<Trace['validation']>): string {
-  if (!v.checked) return VALIDATION_SKIPPED[v.reason ?? ''] ?? 'yapılmadı'
-  const codes = (v.findings ?? []).map((f) => `${f.code} (${f.attempt}. taslak)`)
-  return `${VALIDATION_RESULTS[v.result ?? ''] ?? v.result}${codes.length ? `; bulgular: ${codes.join(', ')}` : ''}`
 }
 
 function describeRag(rag: NonNullable<Trace['rag']>) {
@@ -551,29 +509,8 @@ export function TracePanel({ conversationId, messageId }: Props) {
               <dd>{describeRag(trace.rag)}</dd>
             </>
           )}
-          {trace.note && (
-            <>
-              <dt>Konuşma notu</dt>
-              <dd>{describeNote(trace.note)}</dd>
-            </>
-          )}
-          {trace.question_policy && (
-            <>
-              <dt>Soru kararı</dt>
-              <dd>
-                {trace.question_policy.limit === 0
-                  ? 'bu yanıtta soru yok'
-                  : `en fazla ${trace.question_policy.limit} soru`}{' '}
-                ({trace.question_policy.reason})
-              </dd>
-            </>
-          )}
-          {trace.validation && (
-            <>
-              <dt>Yanıt denetimi (Aşama 7)</dt>
-              <dd>{describeValidation(trace.validation)}</dd>
-            </>
-          )}
+          <dt>Henüz yok</dt>
+          <dd>yanıt kalite kontrolü (Aşama 7)</dd>
         </dl>
       )}
     </details>

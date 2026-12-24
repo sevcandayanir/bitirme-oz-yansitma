@@ -37,14 +37,6 @@ _CORRECTIONS = {
         "Kendini tek destek kaynağı gibi gösterdin. Kullanıcıyı çevresindeki insanlardan"
         " uzaklaştıracak bir şey söyleme."
     ),
-    "R11": (
-        "Hazır tavsiye verdin. Ne yapacağını ya da ne diyeceğini söyleme; anlattığını duyduğunu"
-        " göster ve konuşmayı onun söylediği üzerinden sürdür."
-    ),
-    "R12": (
-        "Yanıtın kullanıcının sözünü geri okuyordu. Söylediğini tekrar etme; onun yazmadığı bir şey"
-        " söyle."
-    ),
     "R7": "Kullanıcı adına kesin karar verdin. Ne yapması gerektiğini söyleme; karar ona ait.",
 }
 
@@ -106,9 +98,7 @@ def correction_instruction(findings: list[rules.Finding], ctx: ValidationContext
             continue
         if finding.code == "R8":
             text = (
-                "Fazla soru sordun. En fazla "
-                + ("bir" if ctx.question_limit == 1 else str(ctx.question_limit))
-                + " soru sor."
+                "Birden fazla soru sordun. En fazla bir soru sor."
                 if ctx.questions_allowed
                 else "Soru sordun; bu yanıtta hiç soru sorma."
             )
@@ -134,13 +124,11 @@ def generate_validated(
 
     İlk üretim hata verirse LLMError yükselir (çağıran LLM hatası mesajını gösterir)."""
 
-    user_text = next((m.content for m in reversed(history) if m.role == "user"), None)
-
     def attempt(instructions: str) -> tuple[LLMResult, rules.RuleResult, int]:
         started = time.perf_counter()
         result = llm.generate(instructions, history)
         elapsed = round((time.perf_counter() - started) * 1000)
-        return result, rules.check_rules(prepare(result.text), ctx, user_text), elapsed
+        return result, rules.check_rules(prepare(result.text), ctx), elapsed
 
     result, checked, generation_ms = attempt(system)
     if not checked.blocked:
@@ -159,20 +147,6 @@ def generate_validated(
     try:
         correction = correction_instruction(checked.findings, ctx)
         result, checked, _ = attempt(f"{system}\n\n{correction}")
-        blocking = [f for f in checked.findings if f.blocking]
-        if ctx.clean_questions and blocking and all(f.code == "R8" for f in blocking):
-            cleaned = rules.without_extra_questions(checked.reply, ctx.question_limit)
-            if cleaned is not None:
-                checked.reply = cleaned
-                checked.findings = [
-                    rules.Finding("R8", rules.CLEANED) if f.code == "R8" else f
-                    for f in checked.findings
-                ]
-        if blocking and all(f.code == "R12" for f in blocking):
-            # Tekrar bir güvenlik sorunu değildir; hazır yedek metin bundan daha kötü olurdu.
-            checked.findings = [
-                rules.Finding("R12", rules.MILD) if f.code == "R12" else f for f in checked.findings
-            ]
         attempts.append(checked)
     except LLMError as exc:
         retry_error = str(exc)

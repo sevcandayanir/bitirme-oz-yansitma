@@ -107,15 +107,6 @@ InterpersonalImpact = Literal["yok", "olumsuz_davranis", "ciddi_zarar_tehdidi"]
 # Son yanıtta doğrulatılan hipoteze kullanıcının cevabı. Yalnızca "acik_kabul" doğrulama sayılır;
 # "bilmem", "olabilir", "belki" gibi belirsiz kabuller doğrulama değildir (Sevcan, 2026-12-09).
 VerificationAnswer = Literal["acik_kabul", "belirsiz_kabul", "ret", "yanit_yok"]
-# Kullanıcının asistanın konuşma biçimine verdiği tepki (konuşma notu, Sevcan 2026-12-24).
-Feedback = Literal[
-    "yok",
-    "tavsiye_istemiyor",
-    "daha_az_soru",
-    "daha_cok_soru",
-    "anlasilmadi",
-    "yararsiz_yanit",
-]
 ListeningPreference = Literal["yok", "yalnizca_dinlenmek", "analize_izin"]
 
 
@@ -147,11 +138,6 @@ class MessageAnalysis(BaseModel):
     # Kullanıcının kendiliğinden ve açıkça reddettiği hipotezler ("kıskanmıyorum").
     reddedilen_hipotezler: list[Mechanism] = Field(default_factory=list, max_length=4)
     dinleme_tercihi: ListeningPreference = "yok"
-    # Konuşma notu (app/strategy/note.py) için bu mesajda söylenenler.
-    geri_bildirim: Feedback = "yok"
-    tavsiye_istegi: bool = False
-    acik_ayrinti: bool = False
-    kayip_anildi: bool = False
     guven: float = Field(ge=0, le=1)
     gerekce: str = Field(max_length=300)
 

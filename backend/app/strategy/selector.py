@@ -21,10 +21,8 @@ from pydantic import BaseModel, Field
 
 from app.analysis.analyzer import MessageAnalysis
 from app.strategy.hypotheses import BASIS_LABELS, Evidence
-from app.strategy.note import NoteFacts
 
 RULES_PATH = Path(__file__).parent / "rules.yaml"
-GOALS_PATH = Path(__file__).parent / "goals_tr.yaml"
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 DEFAULT_STRATEGY = "destekleyici_dinleme"
 
@@ -45,12 +43,6 @@ StrategyName = Literal[
     "destekleyici_dinleme",
 ]
 
-NOTE_LABELS = {
-    "tavsiye_istegi": "kullanıcı ne yapacağını soruyor",
-    "ihtiyac_soruldu": "ihtiyacı daha önce soruldu",
-    "acik_konu": "açık kalan ayrıntı",
-    "kayip": "bir kayıptan söz etti",
-}
 ORIGIN_LABELS = {"bu_mesaj": "bu mesaj", "onceki_tur": "önceki tur"}
 
 
@@ -69,9 +61,7 @@ class Facts:
         listening_mode: bool = False,
         previous_rule: str | None = None,
         bdt_phase: str | None = None,
-        note: NoteFacts | None = None,
     ) -> None:
-        self.note = note
         self.risk_level = risk_level
         self.bdt_phase = bdt_phase
         self.analysis = analysis
@@ -99,12 +89,6 @@ class Condition(BaseModel, extra="forbid"):
     onceki_kural: list[str] | None = None
     # BDT esinli yansıtma adımı bu listede olmalı (app/strategy/bdt_flow.py).
     bdt_asama: list[str] | None = None
-    # Konuşma notundan gelen olgular (app/strategy/note.py).
-    itiraz: list[str] | None = None
-    tavsiye_istegi: bool | None = None
-    ihtiyac_soruldu: bool | None = None
-    acik_konu: bool | None = None
-    kayip: bool | None = None
     # Alt koşullardan EN AZ BİRİ tutmalı (ör. "duygu kıskançlık YA DA mekanizma sosyal
     # karşılaştırma"). Diğer alanlarla VE ile birleşir.
     herhangi: "Condition | None" = None
@@ -131,14 +115,6 @@ class Condition(BaseModel, extra="forbid"):
             )
         if self.bdt_asama is not None:
             results.append((facts.bdt_phase in self.bdt_asama, [f"BDT adımı: {facts.bdt_phase}"]))
-        if self.itiraz is not None:
-            code = facts.note.itiraz if facts.note else None
-            results.append((code in self.itiraz, [f"konuşma notu: itiraz ({code})"]))
-        for name, label in NOTE_LABELS.items():
-            wanted = getattr(self, name)
-            if wanted is not None:
-                found = facts.note is not None and getattr(facts.note, name) == wanted
-                results.append((found, [f"konuşma notu: {label}"] if wanted else []))
         if self.analiz_yok is not None:
             label = "analiz yapılamadı" if self.analiz_yok else "analiz yapıldı"
             results.append(((a is None) == self.analiz_yok, [label]))
@@ -263,12 +239,9 @@ def select(
     listening_mode: bool = False,
     previous_rule: str | None = None,
     bdt_phase: str | None = None,
-    note: NoteFacts | None = None,
 ) -> StrategyDecision:
     """Koşulu tutan ilk kuralın stratejisini döndürür (son kural her zaman tutar)."""
-    facts = Facts(
-        risk_level, analysis, evidence or [], listening_mode, previous_rule, bdt_phase, note
-    )
+    facts = Facts(risk_level, analysis, evidence or [], listening_mode, previous_rule, bdt_phase)
     for rule in load_rules():
         matched, found = rule.kosul.evaluate(facts)
         if matched:
@@ -284,17 +257,6 @@ def select(
                 sablon=rule.sablon,
             )
     raise AssertionError("Varsayılan kural her zaman tutmalı.")  # pragma: no cover
-
-
-@lru_cache
-def goals() -> dict[str, str]:
-    return yaml.safe_load(GOALS_PATH.read_text(encoding="utf-8"))
-
-
-def goal_instruction(template: str) -> str | None:
-    """Sade kipte şablonun yerine geçen tek amaç; tanımlı değilse şablonun kendisi kullanılır."""
-    goal = goals().get(template)
-    return f"## Bu yanıtın amacı\n\n{goal.strip()}" if goal else instructions(template)
 
 
 @lru_cache

@@ -230,7 +230,7 @@ def test_after_a_question_next_reply_is_asked_not_to_question(
     client, auth_headers, conversation_id, fake_llm, db
 ):
     fake_llm.replies = ["Bu seni nasıl etkiliyor?", "Bunu duymak zor.", "Peki sonra ne oldu?"]
-    for text in ["bir", "Bütün gün aynı raporla uğraşıp durdum yine.", "üç"]:
+    for text in ["bir", "iki", "üç"]:
         send(client, auth_headers, conversation_id, text)
 
     systems = [system for system, _ in fake_llm.calls]

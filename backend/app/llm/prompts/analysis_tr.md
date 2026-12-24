@@ -99,25 +99,6 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
   "Asistanın son sorusu" birlikte incelemeyi öneriyorsa ("Bunu birlikte biraz incelemek ister
   misin?") kullanıcının kabulü ("olur", "evet", "tamam, bakalım") analize_izin, reddi ("şimdi
   değil", "istemiyorum, sadece anlatmak istiyorum") yalnizca_dinlenmek olur. Belirsizse yok.
-- **geri_bildirim**: Kullanıcı bu mesajda SENİN (asistanın) konuşma biçimine tepki veriyor mu?
-  Başka bir kişiye yönelik şikâyet buraya yazılmaz.
-  - tavsiye_istemiyor: ona ne yapacağını söylemene itiraz ediyor ("bana akıl verme", "ne yapacağıma
-    sen mi karar veriyorsun")
-  - daha_az_soru: sorulardan rahatsız ("sorgu gibi oldu", "sürekli soruyorsun")
-  - daha_cok_soru: daha çok soru istiyor ("bir soruyla kalma, sormaya devam et")
-  - anlasilmadi: onu yanlış anladığını söylüyor ("öyle demedim", "beni anlamadın")
-  - yararsiz_yanit: yanıtını boş, belirsiz ya da tekrar buluyor ("aynı şeyi söyledin", "neyi
-    anlatayım ki")
-  - yok: hiçbiri
-  Bir itiraz soru biçiminde yazılsa da bilgi isteği değildir: konusma_amaci "bilgi_almak" olmaz,
-  "diger" olur.
-- **tavsiye_istegi**: Kullanıcı bu mesajda ne yapması gerektiğini soruyor ya da öneri istiyorsa true
-  ("nasıl davransam", "sen olsan ne yapardın"). Birinin ona akıl vermesine itiraz ediyorsa false.
-- **acik_ayrinti**: Kullanıcı bu mesajda önemli, somut bir olay ya da gözlemden söz ediyor ama ne
-  olduğunu anlatmıyorsa true ("dün bir şey fark ettim", "anlattığı hikâyede bir tuhaflık vardı").
-  Ayrıntıyı zaten anlattıysa, yalnızca bir his söylüyorsa ya da kısa bir cevap veriyorsa false.
-- **kayip_anildi**: Kullanıcı BU mesajda bir yakınının ölümünden ya da başka önemli bir kaybından
-  kendisi söz ediyorsa true. Yalnızca önceki mesajlarda geçtiyse false.
 - **guven**: Değerlendirmene ne kadar güvendiğin (0-1). Kalibre ol: 0,9 ve üzeri yalnızca her alan
   metinde açıkça görünüyorsa. Kısa, belirsiz ya da tek kelimelik mesajlarda ve çarpıtmayı
   tahmin ettiğin durumlarda 0,4-0,7 arası ver.

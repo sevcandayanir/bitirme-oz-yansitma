@@ -40,31 +40,6 @@ kural kimliğiyle açıklanır ve demo modunda süreç panelinde görünür.
 | 19 | K19_analiz_yok | analiz yapılamadı | destekleyici dinleme | — |
 | 20 | K20_varsayilan | (her zaman) | destekleyici dinleme | destekleyici_yansitma |
 
-## Konuşma notu (2026-12-24)
-
-Strateji her mesajda yeniden seçilir; not ise konuşmanın sürekliliğini taşır
-(`app/strategy/note.py`, `conversations.note`). Ek LLM çağrısı yoktur. Notta soru ve tavsiye
-tercihi, itirazlar, henüz sorulmamış somut ayrıntı ve kayıp bilgisi tutulur. Kullanıcının cümlesi
-kopyalanmaz (açık ayrıntı için yalnızca mesaj kimliği), not yeni sohbete taşınmaz ve konuşmayla
-silinir. Formülasyon (taslak PR 12) ne konuşulduğunu, bu not nasıl konuşulacağını tutar.
-
-| Kural | Koşul | Yanıt |
-| --- | --- | --- |
-| K4c_soru_istegi | kullanıcı daha çok soru istedi | istenen iki üç soru sorulur |
-| K4b_itiraz | yanıta itiraz | savunmadan kabul, düzeltme, konuya dönüş |
-| K5b_tavsiye_ihtiyac | ne yapacağını soruyor, ihtiyacı sorulmadı | tavsiye yerine ihtiyaç sorusu |
-| K5c_tavsiye_secenek | yeniden soruyor, ihtiyacı soruldu | iki seçenek, karar kullanıcının |
-| K7b_kayip | bir kaybından ilk kez söz etti | önce kayıp görülür, bağlantı hükmü verilmez |
-| K15c_acik_konu | anlatılmamış somut ayrıntı | yansıtmak yerine o ayrıntı sorulur |
-
-**Soru kararı** (`app/strategy/question_policy.py`). Eskiden önceki yanıt soruyla bittiyse her zaman
-soru yasaktı; bu, "tek bir soru sor" diyen stratejilerle çelişiyordu. Artık sıra şudur: dinleme
-modu, güvenlik ve BDT soruları, kullanıcının tercihi, üst üste en fazla üç sorulu yanıt, açık kalan
-ayrıntı, strateji gereği, kısa cevap (en fazla beş sözcük). Hiçbiri yoksa eski kural geçerlidir.
-
-`CONVERSATION_NOTE_ENABLED=false` önceki davranışı geri getirir. Önce/sonra ölçümü:
-`python -m scripts.eval_dialogue` (uydurma konuşmalar: `eval/cok_turlu_tr.yaml`).
-
 ## Sıralamanın gerekçesi
 
 - **Güvenlik her şeyden önce gelir** (K1-K3) ve dinleme modundan etkilenmez.
@@ -153,6 +128,10 @@ ve bilgi tabanı araması kapalıdır. Risk değerlendirmesi ve güvenlik akış
 
 ## Ölçüm araçları
 
+- `python -m scripts.eval_dialogue`: sabit sohbet seti (`eval/sohbet_seti_tr.yaml`, 12 uydurma
+  konuşma). Yanıt talimatını sadeleştirmenin üç hâlini (`app/orchestrator/reply_stages.py`) aynı
+  mesajlarla çalıştırır, yanıtları kör puanlanacak bir sayfada yan yana gösterir. Tekrar ölçütü
+  yalnızca burada kullanılır, canlı sohbette çalışmaz;
 - `python -m scripts.run_experiments`: gerçek LLM ile deney konuşmaları (eval/deneyler_tr.yaml);
   her yanıt için kesin dil ve ihtiyatlı ifade işaretleri ayrı ayrı (yalnızca ölçüm,
   `app/evaluation/language.py`) ve duygu kök denetiminin yaptığı düzeltme.

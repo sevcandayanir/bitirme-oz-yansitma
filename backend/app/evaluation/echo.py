@@ -1,4 +1,6 @@
-"""İlk cümlede kullanıcının sözünü tekrar etme denetimi (R12; Sevcan, 2026-12-24).
+"""İlk cümlede kullanıcının sözünü tekrar etme ölçütü (Sevcan, 2026-12-24).
+
+Yalnızca değerlendirme setinde kullanılır; canlı sohbette çalışan bir denetim kuralı değildir.
 
 "Ev arkadaşımın odama girdiğini düşünüyorum" -> "Ev arkadaşının odana girdiğini düşünüyorsun."
 Böyle bir cümle yeni bir şey söylemez. Kök benzerliği sözcüğün ilk harflerine bakılarak bulunur;

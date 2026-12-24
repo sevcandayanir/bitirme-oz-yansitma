@@ -153,7 +153,7 @@ def test_question_is_blocked_in_a_no_question_turn(say, fake_llm, db):
     fake_llm.replies = [GOOD, "Anlıyorum. Sonra ne oldu?", "Anlıyorum. Bu gün uzun sürmüş."]
 
     say("Merhaba")
-    reply = say("İşte bütün gün aynı rapor için uğraştım.")
+    reply = say("İşte zordu.")
 
     assert reply["content"] == "Anlıyorum. Bu gün uzun sürmüş."
     assert "bu yanıtta hiç soru sorma" in fake_llm.calls[2][0]
@@ -164,7 +164,7 @@ def test_fallback_has_no_question_in_a_no_question_turn(say, fake_llm, db):
 
     say("Merhaba")
 
-    assert "?" not in say("İşte bütün gün aynı rapor için uğraştım.")["content"]
+    assert "?" not in say("İşte zordu.")["content"]
 
 
 def test_listening_mode_forbids_questions(say, fake_llm, db):

@@ -1,28 +1,27 @@
-"""Aynı sohbetleri birkaç yanıt biçimiyle çalıştırır ve yanıtları yan yana gösterir.
+"""Sabit sohbet setini sadeleştirmenin üç hâliyle çalıştırır; yanıtlar kör puanlanır.
 
 Kullanım (Docker):
   docker compose exec backend python -m scripts.eval_dialogue
 
-Varsayılan üç biçim:
-  simdiki     2026-12-24 öncesi davranış (konuşma notu ve tekrar denetimi kapalı, klasik talimat)
-  sade        konuşma notu + tekrar denetimi + sade yanıt talimatı
-  sade-guclu  "sade" ile aynı, yalnızca yanıtı daha güçlü bir model yazar (--strong)
-İsteğe bağlı: not (konuşma notu + tekrar denetimi, klasik talimat).
-Risk ve mesaj analizi her biçimde aynı modelle (LLM_MODEL) yapılır.
+Hâller (app/orchestrator/reply_stages.py): 0 bugünkü talimatlar, 1 birinci aşama, 2 birinci ve
+ikinci aşama. Model, risk katmanları ve cümleler üçünde de aynıdır.
 
-Rapor eval/sonuclar/sohbet_<tarih-saat>.html dosyasına yazılır ve tarayıcıda açılır. Yanıtlar
-A, B, C diye karışık sırada durur; hangisinin hangisi olduğu ve sayılar sayfanın sonunda kapalıdır.
-Böylece seçim, etikete değil yanıta bakılarak yapılır.
+Rapor eval/sonuclar/sohbet_<tarih-saat>.html dosyasına yazılır ve tarayıcıda açılır. Yanıtlar her
+konuşmada farklı bir sırayla A, B, C diye durur. Puanlar verildikten sonra sayfanın sonundaki düğme
+hangi hâlin kaç puan aldığını ve otomatik sayıları gösterir. Puanlar yalnızca sayfada durur.
 
-Maliyet yalnızca OpenAI için, gerçek token sayısından hesaplanır; --max-usd aşılırsa durulur.
-Konuşmalar uydurmadır; geçici kullanıcı ve bütün kayıtları sonda silinir.
+Maliyet yalnızca OpenAI için, gerçek token sayısından hesaplanır; --max-usd aşılırsa kalan
+konuşmalar atlanır. Konuşmalar uydurmadır; geçici kullanıcılar ve bütün kayıtları sonda silinir.
 """
 
 import argparse
+import json
 import random
+import threading
 import time
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -33,23 +32,23 @@ from sqlalchemy import select
 from app.chat.models import Conversation
 from app.core.config import get_settings
 from app.core.db import get_session_factory
-from app.evaluation.dialogue import HEADINGS, evaluate, summarize
+from app.evaluation.dialogue import LAYERS, Check, count, evaluate
+from app.knowledge.embeddings import get_embedder
 from app.llm.base import LLMClient
-from app.llm.factory import build_client
-from app.llm.split import SplitLLM
+from app.llm.factory import get_llm
 from app.orchestrator.models import PipelineTrace
 from app.orchestrator.pipeline import handle_message
+from app.orchestrator.reply_stages import STAGES
 from app.users.models import User
 
-DEFAULT_FILE = Path("eval/cok_turlu_tr.yaml")
+DEFAULT_FILE = Path("eval/sohbet_seti_tr.yaml")
 OUTPUT_DIR = Path("eval/sonuclar")
-STRONG_MODEL = "gpt-6.2-sol"
-
-OLD = {"conversation_note_enabled": False, "echo_guard_enabled": False, "reply_style": "klasik"}
-NOTE = {"conversation_note_enabled": True, "echo_guard_enabled": True, "reply_style": "klasik"}
-PLAIN = {**NOTE, "reply_style": "sade"}
-VARIANTS = {"simdiki": OLD, "not": NOTE, "sade": PLAIN, "sade-guclu": PLAIN}
-DEFAULT_VARIANTS = ["simdiki", "sade", "sade-guclu"]
+STAGE_NAMES = {0: "Bugünkü hâl", 1: "1. aşama", 2: "1. ve 2. aşama"}
+COUNTED = {
+    "tekrar": "Tekrarla başlamayan",
+    "kalip": "Kalıp cümle içermeyen",
+    "yedek": "Yedek metin olmayan",
+}
 
 # 1 milyon token için ABD doları: girdi, önbellekten girdi, çıktı.
 # Kaynak: developers.openai.com/api/docs/pricing (2026-12-24).
@@ -70,41 +69,44 @@ def cost(client: LLMClient) -> float | None:
     return sum(tokens * rate for tokens, rate in parts) / 1_000_000
 
 
-def run_plan(
-    db,
-    llm: LLMClient,
-    plan: dict,
-    options: dict,
-    delay: float = 0,
-    keep_going: Callable[[], bool] = lambda: True,
-) -> list[dict]:
-    """Plandaki konuşmaları verilen ayarlarla çalıştırır; tur başına yanıt ve denetimler."""
-    settings = get_settings()
-    before = {key: getattr(settings, key) for key in options}
-    for key, value in options.items():
-        setattr(settings, key, value)
+def serialize_embedder() -> None:
+    """Yerel embedding modeli aynı anda birkaç iş parçacığından çağrılmasın."""
+    embedder, lock = get_embedder(), threading.Lock()
+    original = embedder.embed_documents
+
+    def locked(texts: list[str]) -> list[list[float]]:
+        with lock:
+            return original(texts)
+
+    embedder.embed_documents = locked
+
+
+def run_stage(
+    db, llm: LLMClient, plan: dict, stage: int, keep_going: Callable[[], bool] = lambda: True
+) -> dict[str, list[dict]]:
+    """Konuşma kimliği -> turlar (yanıt, tür, kural, denetimler)."""
     user = User(nickname=f"olcum_{uuid.uuid4().hex[:8]}", password_hash="-")
     db.add(user)
     db.commit()
-    turns = []
+    result: dict[str, list[dict]] = {}
     try:
         for talk in plan["konusmalar"]:
             if not keep_going():
-                print("  Maliyet sınırına ulaşıldı; kalan konuşmalar atlandı.")
+                print(f"  {STAGE_NAMES[stage]}: maliyet sınırı; kalan konuşmalar atlandı.")
                 break
             conversation = Conversation(user_id=user.id)
             db.add(conversation)
             db.commit()
-            for number, step in enumerate(talk["mesajlar"], start=1):
-                if delay and turns:
-                    time.sleep(delay)
-                message = handle_message(db, conversation, step["metin"], llm).assistant_message
+            turns = result[talk["id"]] = []
+            for step in talk["mesajlar"]:
+                message = handle_message(
+                    db, conversation, step["metin"], llm, reply_stage=stage
+                ).assistant_message
                 trace = db.scalar(
                     select(PipelineTrace.data).where(PipelineTrace.message_id == message.id)
                 )
                 turns.append(
                     {
-                        "id": f"{talk['id']}.{number}",
                         "yanit": message.content,
                         "tur": message.kind,
                         "kural": trace.get("strategy", {}).get("rule_id"),
@@ -117,125 +119,156 @@ def run_plan(
                         ),
                     }
                 )
-            print(f"  {talk['id']} bitti", flush=True)
+            print(f"  {STAGE_NAMES[stage]}: {talk['id']} bitti", flush=True)
     finally:
         db.delete(user)
         db.commit()
-        for key, value in before.items():
-            setattr(settings, key, value)
-    return turns
+    return result
 
 
 def score(passed: int, total: int) -> str:
-    return f"{passed}/{total} (%{round(100 * passed / total)})" if total else "-"
+    return f"{passed}/{total}" if total else "-"
 
 
 STYLE = """
 body{font:16px/1.5 system-ui,sans-serif;margin:24px auto;max-width:1200px;padding:0 16px;color:#222}
-.turn{display:grid;gap:12px;margin:8px 0 24px;grid-template-columns:repeat(var(--n),1fr)}
-.reply{background:#f6f3f5;border-radius:10px;padding:12px;white-space:pre-wrap}
+.turn{display:grid;gap:12px;margin:8px 0 24px;grid-template-columns:repeat(3,1fr)}
+.reply{background:#f6f3f5;border-radius:10px;padding:12px}
+.text{white-space:pre-wrap;margin-bottom:8px}
 .user{background:#e9f0fb;border-radius:10px;padding:10px 12px;font-weight:600}
+label{margin-right:12px}button{font:inherit;padding:8px 14px}
 table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 10px;text-align:left}
 @media(max-width:700px){.turn{grid-template-columns:1fr}}
 """
 
+SCRIPT = """
+document.getElementById('goster').addEventListener('click', () => {
+  const sums = {}
+  document.querySelectorAll('input:checked').forEach((i) => {
+    const s = (sums[i.dataset.stage] ??= [0, 0])
+    s[0] += Number(i.value); s[1] += 1
+  })
+  document.querySelectorAll('[data-score]').forEach((cell) => {
+    const s = sums[cell.dataset.score]
+    cell.textContent = s ? `${(s[0] / s[1]).toFixed(2)} (${s[1]} yanıt)` : 'puan yok'
+  })
+  document.getElementById('sonuc').hidden = false
+})
+"""
 
-def report(plan: dict, runs: dict[str, list[dict]], order: list[str], notes: list[str]) -> str:
-    """runs: biçim -> turlar. order: A, B, C sırasıyla biçimler."""
-    letters = {name: chr(ord("A") + i) for i, name in enumerate(order)}
-    by_id = {name: {t["id"]: t for t in turns} for name, turns in runs.items()}
+
+def report(plan: dict, runs: dict[int, dict[str, list[dict]]], notes: list[str], seed: int) -> str:
+    """runs: aşama -> konuşma -> turlar. seed: konuşma başına A/B/C sırası."""
+    rng = random.Random(seed)
+    stages = list(runs)
     out = [
         '<!doctype html><html lang="tr"><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         f"<title>Sohbet karşılaştırması</title><style>{STYLE}</style>",
-        f'<body style="--n:{len(order)}"><h1>Sohbet karşılaştırması</h1>',
-        "<p>Her mesajın altında aynı soruya verilen yanıtlar var. Okurken hangisiyle konuşmak"
-        " isteyeceğine bak; harflerin karşılığı sayfanın sonunda. Konuşmalar uydurmadır.</p>",
+        "<h1>Sohbet karşılaştırması</h1>",
+        "<p>Her yanıta tek soruyla puan ver: <b>Bu yanıt burada doğal ve yeterli mi?</b> 0: rahatsız"
+        " edici ya da yersiz, 1: idare eder, 2: doğal ve yeterli. Kısa ve sade bir karşılık da"
+        " 2 alabilir; yeni bir gözlem beklenmez. Harflerin sırası her konuşmada değişir. Hepsini"
+        " puanlamak zorunda değilsin.</p><p>Konuşmalar uydurmadır.</p>",
     ]
     for talk in plan["konusmalar"]:
-        out.append(f"<h2>{escape(talk['id'])}: {escape(talk['aciklama'])}</h2>")
-        for number, step in enumerate(talk["mesajlar"], start=1):
+        order = rng.sample(stages, len(stages))
+        out.append(f"<h2>{escape(talk['grup'])}: {escape(talk['aciklama'])}</h2>")
+        for index, step in enumerate(talk["mesajlar"]):
             out.append(f'<div class="user">{escape(step["metin"])}</div><div class="turn">')
-            for name in order:
-                turn = by_id[name].get(f"{talk['id']}.{number}")
-                text = escape(turn["yanit"]) if turn else "(çalıştırılmadı)"
-                out.append(f'<div class="reply"><b>{letters[name]}</b>\n{text}</div>')
-            out.append("</div>")
-    out.append("<details><summary>Harflerin karşılığı ve sayılar</summary><table><tr><th></th>")
-    out += [f"<th>{letters[n]}: {escape(n)}</th>" for n in order]
-    out.append("</tr>")
-    summaries = {n: summarize([c for t in runs[n] for c in t["denetimler"]]) for n in order}
-    for key, title in HEADINGS.items():
-        cells = "".join(f"<td>{score(*summaries[n][key])}</td>" for n in order)
-        out.append(f"<tr><td>{title}</td>{cells}</tr>")
-    out.append(
-        "</table><p>Sayılar yalnızca bilinen hataları sayar, yanıtın iyi olduğunu göstermez."
-    )
-    out.append("</p><h3>Kalan denetimler</h3><ul>")
-    for name in order:
-        for turn in runs[name]:
-            failed = [f"{HEADINGS[c.heading]}/{c.name}" for c in turn["denetimler"] if not c.passed]
-            if failed:
-                out.append(
-                    f"<li>{letters[name]} {turn['id']} ({escape(str(turn['kural']))}):"
-                    f" {', '.join(failed)}</li>"
+            for letter, stage in zip("ABC", order, strict=False):
+                turns = runs[stage].get(talk["id"], [])
+                if index >= len(turns):
+                    out.append(f'<div class="reply"><b>{letter}</b> (çalıştırılmadı)</div>')
+                    continue
+                name = f"{talk['id']}-{index}-{letter}"
+                marks = "".join(
+                    f'<label><input type="radio" name="{name}" value="{v}" data-stage="{stage}">'
+                    f"{v}</label>"
+                    for v in (0, 1, 2)
                 )
-    out.append("</ul>" + "".join(f"<p>{escape(n)}</p>" for n in notes) + "</details></body></html>")
+                text = escape(turns[index]["yanit"])
+                out.append(
+                    f'<div class="reply"><b>{letter}</b><div class="text">{text}</div>{marks}</div>'
+                )
+            out.append("</div>")
+
+    checks: dict[int, list[Check]] = {
+        s: [c for turns in runs[s].values() for t in turns for c in t["denetimler"]] for s in stages
+    }
+
+    def row(title: str, cells: list[str]) -> str:
+        return f"<tr><td>{title}</td>{''.join(f'<td>{c}</td>' for c in cells)}</tr>"
+
+    out.append('<button id="goster">Puanlarımı ve sonucu göster</button><div id="sonuc" hidden>')
+    out.append("<table><tr><th></th>" + "".join(f"<th>{STAGE_NAMES[s]}</th>" for s in stages))
+    scores = "".join(f'<td data-score="{s}"></td>' for s in stages)
+    out.append(f"</tr><tr><td>Senin ortalaman (0-2)</td>{scores}</tr>")
+    for name, title in COUNTED.items():
+        out.append(row(title, [score(*count(checks[s], "yanit", name)) for s in stages]))
+    for layer, title in LAYERS.items():
+        cells = [score(*count(checks[s], layer)) for s in stages]
+        out.append(row(f"{title} denetimleri (hepsi)", cells))
+    out.append("</table><h3>Kalan denetimler</h3><ul>")
+    for stage in stages:
+        for talk_id, turns in runs[stage].items():
+            for index, turn in enumerate(turns, start=1):
+                failed = [f"{c.layer}/{c.name}" for c in turn["denetimler"] if not c.passed]
+                if failed:
+                    where = f"{STAGE_NAMES[stage]}, {talk_id}.{index} ({turn['kural']})"
+                    out.append(f"<li>{escape(where)}: {', '.join(failed)}</li>")
+    out.append("</ul>" + "".join(f"<p>{escape(n)}</p>" for n in notes))
+    out.append(f"</div><script>{SCRIPT}</script></html>")
     return "\n".join(out)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--file", type=Path, default=DEFAULT_FILE)
-    parser.add_argument("--variants", nargs="+", choices=list(VARIANTS), default=DEFAULT_VARIANTS)
-    parser.add_argument("--strong", default=STRONG_MODEL, help="sade-guclu biçiminde yanıt modeli")
-    parser.add_argument("--only", nargs="+", help="yalnızca bu konuşmalar (ör. c1 c7)")
-    parser.add_argument("--max-usd", type=float, default=2.0)
-    parser.add_argument("--delay", type=float, default=0, help="mesajlar arası bekleme (sn)")
-    parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--only", nargs="+", help="yalnızca bu konuşmalar (ör. t1 a1)")
+    parser.add_argument("--max-usd", type=float, default=1.0)
+    parser.add_argument("--sequential", action="store_true", help="kota sınırı varsa sırayla çalış")
     args = parser.parse_args()
 
     plan = yaml.safe_load(args.file.read_text(encoding="utf-8"))
     if args.only:
         plan["konusmalar"] = [t for t in plan["konusmalar"] if t["id"] in args.only]
     settings = get_settings()
-    names = list(args.variants)
-    if "sade-guclu" in names and settings.llm_provider != "openai" and args.strong == STRONG_MODEL:
-        print(
-            "sade-guclu atlandı: varsayılan güçlü model yalnızca OpenAI içindir (--strong verin)."
-        )
-        names.remove("sade-guclu")
+    llm = get_llm()
+    if settings.rag_enabled:
+        serialize_embedder()
+    started = time.perf_counter()
 
-    clients: list[LLMClient] = []
+    def job(stage: int) -> dict[str, list[dict]]:
+        with get_session_factory()() as db:
+            return run_stage(db, llm, plan, stage, lambda: (cost(llm) or 0) < args.max_usd)
 
-    def client(model: str) -> LLMClient:
-        clients.append(build_client(model))
-        return clients[-1]
+    print("Üç hâl çalışıyor; birkaç dakika sürebilir...", flush=True)
+    with ThreadPoolExecutor(max_workers=1 if args.sequential else len(STAGES)) as pool:
+        runs = dict(zip(STAGES, pool.map(job, STAGES), strict=True))
 
-    def spent() -> float:
-        return sum(cost(c) or 0 for c in clients)
-
-    runs, notes = {}, []
-    with get_session_factory()() as db:
-        for name in names:
-            print(f"{name} çalışıyor...", flush=True)
-            started, already = time.perf_counter(), spent()
-            llm = client(settings.llm_model)
-            if name == "sade-guclu":
-                llm = SplitLLM(llm, client(args.strong))
-            runs[name] = run_plan(
-                db, llm, plan, VARIANTS[name], args.delay, lambda: spent() < args.max_usd
-            )
-            minutes = (time.perf_counter() - started) / 60
-            known = all(cost(c) is not None for c in clients)
-            price = f"{spent() - already:.3f} dolar" if known else "maliyet bilinmiyor"
-            notes.append(f"{name}: yanıt modeli {llm.model}, {minutes:.1f} dk, {price}")
-            print("  " + notes[-1], flush=True)
-
-    order = random.sample(names, len(names))
-    out = args.out or OUTPUT_DIR / f"sohbet_{datetime.now():%Y%m%d_%H%M}.html"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(report(plan, runs, order, notes), encoding="utf-8")
+    spent = cost(llm)
+    notes = [
+        f"Model: {llm.provider} / {llm.model}; süre:"
+        f" {(time.perf_counter() - started) / 60:.1f} dk; maliyet: "
+        + (f"{spent:.3f} dolar" if spent is not None else "bilinmiyor"),
+        f"Set: {args.file} (sürüm {plan.get('surum')})",
+    ]
+    stamp = f"{datetime.now():%Y%m%d_%H%M}"
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    out = OUTPUT_DIR / f"sohbet_{stamp}.html"
+    out.write_text(report(plan, runs, notes, seed=random.randrange(10**6)), encoding="utf-8")
+    raw = {
+        STAGE_NAMES[s]: {
+            k: [{x: t[x] for x in ("yanit", "tur", "kural")} for t in turns]
+            for k, turns in run.items()
+        }
+        for s, run in runs.items()
+    }
+    out.with_suffix(".json").write_text(
+        json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print("\n".join(notes))
     print(f"\nRapor kaydedildi: backend/{out}")
 
 

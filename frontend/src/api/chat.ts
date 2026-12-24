@@ -92,7 +92,6 @@ export type Trace = {
     quiet: number
     past_risk: boolean
     answered_question?: boolean
-    target?: string | null
     safety_text?: string
     question?: string | null
   }
@@ -118,24 +117,6 @@ export type Trace = {
     ignored?: string[]
     answered?: string | null
     active: { mechanism: string; status: string; origin: string; basis?: string | null }[]
-  }
-  // Konuşma notu ve bu yanıttaki soru kararı (app/strategy/note.py, question_policy.py)
-  note?: {
-    soru: string
-    tavsiye: string
-    itiraz: string | null
-    itirazlar: Record<string, number>
-    acik_konu: boolean
-    kayip: string
-  }
-  question_policy?: { limit: number; reason: string }
-  validation?: {
-    checked: boolean
-    reason?: string
-    result?: string
-    attempts?: number
-    fallback?: string
-    findings?: { attempt: number; code: string; action: string }[]
   }
   rag?: {
     used: boolean

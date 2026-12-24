@@ -16,7 +16,6 @@ from app.knowledge.ingest import ingest_directory
 from app.orchestrator.models import PipelineTrace
 from app.strategy import selector
 from app.strategy.hypotheses import Evidence
-from app.strategy.note import NoteFacts
 from app.strategy.selector import Condition, StrategyName, load_rules
 from app.strategy.selector import select as _select
 
@@ -28,9 +27,7 @@ def as_evidence(result, basis="ifade_edilen_duygu"):
     return [Evidence(m, "dogrulanmamis", "bu_mesaj", basis) for m in result.olasi_mekanizmalar]
 
 
-def choose(
-    risk, result, previous=None, listening=False, previous_rule=None, bdt_phase=None, note=None
-):
+def choose(risk, result, previous=None, listening=False, previous_rule=None, bdt_phase=None):
     return _select(
         risk,
         result,
@@ -39,7 +36,6 @@ def choose(
         listening_mode=listening,
         previous_rule=previous_rule,
         bdt_phase=bdt_phase,
-        note=note,
     )
 
 
@@ -68,24 +64,7 @@ BDT_CASE_PHASES = {
     "K19e_bdt_adim": "adim",
 }
 
-# Konuşma notundan gelen olgularla seçilen kurallar.
-NOTE_CASE_FACTS = {
-    "K4b_itiraz": NoteFacts(itiraz="tavsiye_istemiyor"),
-    "K4c_soru_istegi": NoteFacts(itiraz="daha_cok_soru"),
-    "K5b_tavsiye_ihtiyac": NoteFacts(tavsiye_istegi=True),
-    "K5c_tavsiye_secenek": NoteFacts(tavsiye_istegi=True, ihtiyac_soruldu=True),
-    "K7b_kayip": NoteFacts(kayip=True),
-    "K15c_acik_konu": NoteFacts(acik_konu=True),
-}
-
 RULE_CASES = [
-    # İtiraz bilgi isteği sayılmaz.
-    ("K4b_itiraz", "low", analysis(konusma_amaci="bilgi_almak"), "destekleyici_dinleme"),
-    ("K4c_soru_istegi", "low", analysis(), "duygu_kesfi"),
-    ("K5b_tavsiye_ihtiyac", "low", analysis(etik_kategori="karar_talebi"), "deger_ihtiyac_kesfi"),
-    ("K5c_tavsiye_secenek", "low", analysis(konusma_amaci="karar_vermek"), "deger_ihtiyac_kesfi"),
-    ("K7b_kayip", "low", analysis(konusma_amaci="bilgi_almak"), "duygusal_dogrulama"),
-    ("K15c_acik_konu", "low", analysis(carpitma="zihin_okuma"), "destekleyici_dinleme"),
     ("K1_kriz", "high", analysis(), "guvenlik_akisi"),
     ("K1_kriz", "critical", None, "guvenlik_akisi"),
     (
@@ -174,8 +153,7 @@ def test_each_rule_selects_its_strategy(rule_id, risk, result, strategy) -> None
         result,
         listening=rule_id == "K7_dinleme_modu",
         previous_rule="K15_olumsuz_davranis" if rule_id == "K15b_davranis_dogrulama" else None,
-        bdt_phase="anlama" if rule_id == "K15c_acik_konu" else BDT_CASE_PHASES.get(rule_id),
-        note=NOTE_CASE_FACTS.get(rule_id),
+        bdt_phase=BDT_CASE_PHASES.get(rule_id),
     )
     assert (decision.kural_id, decision.strateji) == (rule_id, strategy)
     assert decision.gerekce
@@ -276,7 +254,6 @@ NEW_KB_TAGS = {
     "K18_bilgi": {"davranissal_aktivasyon", "problem_cozme"},
     "K9_karar_verme": {"problem_cozme"},
     "K6_karar_talebi": {"problem_cozme"},
-    "K5c_tavsiye_secenek": {"problem_cozme"},
 }
 
 
@@ -758,7 +735,7 @@ def test_old_hypothesis_does_not_override_question_skipping(
     fake_llm.analyses = [analysis_json(olasi_mekanizmalar=["haset"]), analysis_json()]
     fake_llm.replies = ["Bu seni ne zamandır düşündürüyor?", "Yanıt."]
     send(client, auth_headers, conversation_id, "Keşke onun gibi olsam.")
-    send(client, auth_headers, conversation_id, "Ne zamandır böyle olduğunu tam olarak bilmiyorum.")
+    send(client, auth_headers, conversation_id, "Bilmiyorum.")
 
     system, _ = fake_llm.calls[1]
     assert "Bu yanıtta soru sorma" in system

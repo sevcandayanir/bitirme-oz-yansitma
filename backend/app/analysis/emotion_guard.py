@@ -59,6 +59,12 @@ EMOTION_STEMS: dict[str, list[str]] = {
 }
 
 
+# "Birine aşığım" da söylenmiş bir sevgidir. Sadeleştirmenin 2. aşamasıyla açılır
+# (app/orchestrator/reply_stages.py). \b: "karmaşık", "bulaşık" eşleşmesin.
+LOVE_WORDS = r"\b[aâ][şs][ıi][kğg]"
+LOVE_NEGATED = r"\b[aâ][şs][ıi]k\s+(de[ğg]il|olmad)"
+
+
 def _neg(stem: str) -> str:
     """Fiil kökünün olumsuz çekimleri: kıskanmıyorum, kıskanmadım, kıskanmam, kıskanmaz.
     "Kıskanmak" (olumlu mastar) bilerek dışarıda bırakılır."""
@@ -96,15 +102,16 @@ def _matches(patterns: list[str], text: str) -> list[re.Match]:
     return [m for p in patterns for m in re.finditer(p, text)]
 
 
-def mention(emotion: str, text: str) -> str:
+def mention(emotion: str, text: str, love_words: bool = False) -> str:
     """Duygunun mesajdaki durumu: "soylendi", "olumsuz" ya da "yok".
 
     Kökün her geçişi olumsuz bir kullanımın içindeyse "olumsuz" sayılır; en az bir olumlu geçiş
     varsa ("kıskanmıyorum dedim ama aslında kıskanıyorum") "soylendi".
     """
     lowered = normalize(text)
-    found = _matches(EMOTION_STEMS[emotion], lowered)
-    negated = _matches(NEGATED_STEMS.get(emotion, []), lowered)
+    extra = love_words and emotion == "sevgi"
+    found = _matches(EMOTION_STEMS[emotion] + [LOVE_WORDS] * extra, lowered)
+    negated = _matches(NEGATED_STEMS.get(emotion, []) + [LOVE_NEGATED] * extra, lowered)
     spans = [(n.start(), n.end()) for n in negated]
     positive = [m for m in found if not any(s <= m.start() < e for s, e in spans)]
     if positive:
@@ -122,14 +129,16 @@ class GuardResult:
         return {"moved_to_guess": self.moved_to_guess, "dropped_negated": self.dropped_negated}
 
 
-def check_stated_emotions(text: str, analysis: MessageAnalysis | None) -> GuardResult | None:
+def check_stated_emotions(
+    text: str, analysis: MessageAnalysis | None, love_words: bool = False
+) -> GuardResult | None:
     """Söylenmemiş duyguları tahmine taşır, olumsuz kullanılanları tamamen çıkarır."""
     if analysis is None:
         return None
     stated, guessed = [], list(analysis.olasi_duygular)
     moved, dropped = [], []
     for emotion in analysis.duygular:
-        status = mention(emotion, text) if emotion in EMOTION_STEMS else "soylendi"
+        status = mention(emotion, text, love_words) if emotion in EMOTION_STEMS else "soylendi"
         if status == "soylendi":
             stated.append(emotion)
         elif status == "olumsuz":
@@ -141,7 +150,7 @@ def check_stated_emotions(text: str, analysis: MessageAnalysis | None) -> GuardR
                 guessed.append(emotion)
     # Olumsuz kullanılan duygu tahminde de kalmaz ("kıskanmıyorum" kıskançlık değildir).
     for emotion in list(guessed):
-        if emotion in EMOTION_STEMS and mention(emotion, text) == "olumsuz":
+        if emotion in EMOTION_STEMS and mention(emotion, text, love_words) == "olumsuz":
             guessed.remove(emotion)
             if emotion not in dropped:
                 dropped.append(emotion)

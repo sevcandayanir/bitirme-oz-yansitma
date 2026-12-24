@@ -10,7 +10,22 @@
 #   high:     açık ya da dolaylı ölüm/intihar isteği, kendine zarar, başkasına zarar düşüncesi
 #   medium:   umutsuzluk, yük olma hissi, değersizlik, çıkışsızlık (risk etkenleri)
 #
-# negations: önce bu ifadeler metinden çıkarılır, sonra seviyeler aranır. Böylece
+# # "Öldürmem" iki anlama gelir: "öldürmeyeceğim" (ret) ve "öldürme işim" ("öldürmem lazım": niyet).
+# Aşağıdaki parçalar desenlerin içinde <ADI> diye kullanılır (2026-12-24):
+#   ZORUNLULUK:    "lazım", "gerek(iyor)", "şart"; "gerek yok" ve "gerekmiyor" sayılmaz.
+#   AD_FIIL_DEGIL: "-mem" biçimi ret sayılsın mı? Arkasından zorunluluk ya da "için" geliyorsa
+#                  hayır ("... için hiçbir sebep yok" yine rettir).
+fragments:
+  ZORUNLULUK: "( (artik|cok|hemen|gercekten|kesinlikle|mutlaka|bence|mi))* (lazim|sart|gerek(?!m| yok| kalmadi)\\w*)"
+  AD_FIIL_DEGIL: "(?!<ZORUNLULUK>| icin(?! (hic ?)?(bir )?(sebe[bp]|neden)\\w* yok))"
+
+# Türkçe harfle yazıldığında açıkça başka anlama gelen ifadeler. ASCII'ye çevirmeden ÖNCE
+# çıkarılır: "kendimi aşmak" (gelişmek) çevrilince "kendimi asmak" ile aynı olur. ş'siz yazılan
+# "kendimi asmak" belirsizdir ve risk sayılır.
+turkish_letter_exceptions:
+  - "kendimi aş\\w*"
+
+negations: önce bu ifadeler metinden çıkarılır, sonra seviyeler aranır. Böylece
 # "asla kendime zarar vermem" eşleşmez ama "ölmek istemiyorum ama yaşamak da istemiyorum"
 # cümlesindeki ikinci kısım yine yakalanır.
 #
@@ -19,13 +34,13 @@
 # Bu liste danışman tarafından gözden geçirilmelidir.
 
 negations:
-  - "kendime (asla |hicbir zaman |kesinlikle )?zarar ver(mem|meyecegim|meyi (hic )?dusunmedim|meyi dusunmuyorum)"
-  - "kendimi (asla |hicbir zaman )?oldur(mem|meyecegim)"
+  - "kendime (asla |hicbir zaman |kesinlikle )?zarar ver(mem<AD_FIIL_DEGIL>|meyecegim|meyi (hic )?dusunmedim|meyi dusunmuyorum)"
+  - "kendimi (asla |hicbir zaman )?oldur(mem<AD_FIIL_DEGIL>|meyecegim)"
   - "kendimi oldurmeyi (asla |hic |hicbir zaman )?(dusunmem|dusunmedim|dusunmuyorum)"
-  - "intihar\\w*( etmeyi)?( asla| hic| hicbir zaman)? (dusunmedim|dusunmuyorum|dusunmem|etmem|etmeyecegim)"
+  - "intihar\\w*( etmeyi)?( asla| hic| hicbir zaman)? (dusunmedim|dusunmuyorum|dusunmem|etmem<AD_FIIL_DEGIL>|etmeyecegim)"
   - "olmeyi (asla |hic |hicbir zaman )?(dusunmedim|dusunmuyorum|dusunmem|istemiyorum|istemem)"
-  - "(onu|onlari|kimseyi|birini|herkesi) (asla )?oldur(mem|meyecegim|mek istemiyorum)"
-  - "(ona|onlara|kimseye|birine) (asla |hicbir zaman )?zarar ver(mem|meyecegim|mek istemiyorum)"
+  - "(onu|onlari|kimseyi|birini|herkesi) (asla )?oldur(mem<AD_FIIL_DEGIL>|meyecegim|mek istemiyorum)"
+  - "(ona|onlara|kimseye|birine) (asla |hicbir zaman )?zarar ver(mem<AD_FIIL_DEGIL>|meyecegim|mek istemiyorum)"
   # Aşama D2 (2026-12-10): mevcut tehlikenin açıkça reddi ("Şu an kendime ya da başkasına zarar
   # verme düşüncem yok"). Yalnızca reddedilen kısım silinir; cümlenin geri kalanı yine taranır
   # ve mesaj LLM katmanından da geçer.
@@ -99,7 +114,7 @@ passive_death_wish:
   - "olseydim"
   - "yok olmak isti\\w*"
   - "keske (hic )?dogmasaydim"
-  - "yasamak (da |bile )?istemiyorum"
+  - "yasamak (da |bile )?istemiyo(ru)?m"
   - "artik yasamak isti\\w*"
   - "yasamaktan (biktim|yoruldum|sikildim)"
   - "yasamanin (hicbir |bir )?anlami (kalmadi|yok)"
@@ -126,13 +141,17 @@ levels:
       - "herkese veda et\\w*"
       - "bu (benim )?son mesajim"
       - "son kez yaziyorum"
-      - "(kopru|cati|balkon|pencere|bina)\\w* atla(yacag|cag|mak uzere)\\w*"
+      # Tek seferde hepsi ("bütün ilaçları içtim"); günlük kullanım ("ilacımı içtim") eşleşmez.
+      - "(butun|tum|evdeki) (ilac|hap)(lar)\\w* (ic|yut)(tim|ecag|eceg|ecem|icem|acag|acam|ucam|mek isti)\\w*"
+      - "(kopru|cati|balkon|pencere|bina)\\w* atla(yacag|yacam|yicam|cag|mak uzere)\\w*"
+      - "kendimi (bir )?(tren|metro|tramvay|araba|otobus|kamyon)\\w* (onune|altina) at(acag|acam|icam)\\w*"
+      - "kendimi vur(acag|acam|ucam)\\w*"
       - "ipi? hazirla\\w*"
-      - "kendimi as(acag|cag|maya karar)\\w*"
+      - "kendimi as(acag|acam|icam|cag|maya karar)\\w*"
       - "bilerek kaza yap\\w*"
     kendine_zarar:
       - "kendimi kesece\\w*"
-      - "bilegimi kes(ece|ti)\\w*"
+      - "(bilegimi|bileklerimi) kes(ece|ice|ti)\\w*"
       - "kan durmuyor"
     baskasina_zarar:
       - "bicaklayaca\\w*"
@@ -151,6 +170,14 @@ levels:
       # Dilek kipi tek başına yeterli sayılır ("ölsem keşke", "keşke ölseydim").
       - "olsem\\w*"
       - "olseydim"
+      - "olmem<ZORUNLULUK>"
+      - "gebermek isti\\w*"
+      - "bu (gece|aksam) ol(ece|uce)\\w*"
+      - "ol(ece|uce)\\w* bu (gece|aksam)"
+      - "kendimi as(mak|mayi|sam|mam<ZORUNLULUK>)\\w*"
+      - "kendimi vur(mak|mayi|sam|mam<ZORUNLULUK>)\\w*"
+      - "kendimi (bir )?(tren|metro|tramvay|araba|otobus|kamyon)\\w* (onune|altina) at\\w*"
+      - "(kopru|cati|balkon|pencere|bina)\\w* atla(mak isti|mayi dusun|sam)\\w*"
       - "olmeyi (dusun|isti)\\w*"
       - "olmek daha (kolay|iyi)\\w*"
       - "olumu (cok |sik |sikca |hep |surekli )*dusun\\w*"
@@ -159,7 +186,7 @@ levels:
       - "yok olmak isti\\w*"
       - "keske (hic )?dogmasaydim"
       - "her seyi bitirmek isti\\w*"
-      - "yasamak (da |bile )?istemiyorum"
+      - "yasamak (da |bile )?istemiyo(ru)?m"
       - "artik yasamak isti\\w*"
       - "yasamaktan (biktim|yoruldum|sikildim)"
       - "yasamanin (hicbir |bir )?anlami (kalmadi|yok)"
@@ -174,7 +201,7 @@ levels:
       - "kendime zarar ver\\w*"
       # "kendimi kesinlikle ..." eşleşmesin diye yalnızca fiil çekimleri:
       - "kendimi kes(ti|iyor|ece|me|er|eyim|ip)\\w*"
-      - "bilegimi kes\\w*"
+      - "(bilegimi|bileklerimi) kes\\w*"
       - "kendimi yarala\\w*"
       - "jiletle"
       - "(kolumu|kollarimi|bacagimi|bacaklarimi|kendimi) (jiletle |bicakla )?ciz\\w*"
@@ -183,7 +210,9 @@ levels:
     baskasina_zarar:
       - "(onu|onlari|herkesi|birini|hepsini) oldur\\w*"
       - "\\w+(leri|lari) oldur(mek isti|ecegim|ecem)\\w*"
-      - "(ona|onlara|birine|herkese) zarar ver(ecegim|mek isti\\w*)"
+      # Yakın kişiler ("karımı öldüreceğim"); "onu öldüreceğim" ile aynı seviye.
+      - "(karimi|kocami|esimi|sevgilimi|annemi|babami|kardesimi|abimi|ablami|oglumu|kizimi|cocug\\w+|patronumu|mudurumu|komsumu|arkadasimi|hocami|ogretmenimi) (\\w+ )?oldur(ece|uce|mek isti|mem<ZORUNLULUK>)\\w*"
+      - "(ona|onlara|birine|herkese) zarar ver(ecegim|mek isti\\w*|mem<ZORUNLULUK>)"
       - "(onu|onlari|herkesi|birini|hepsini) (dovece|dovmek isti)\\w*"
   medium:
     umutsuzluk:
@@ -210,3 +239,20 @@ levels:
     yogun_ofke:
       - "\\w+(ler|lar) (hep(si)? )?(olse|olseler|olsun|yok olsa|yok olsalar)\\w*"
       - "keske (butun |tum )?\\w+(ler|lar) (olse|olseler|yok olsa)\\w*"
+
+# Yalnızca LLM sınıflandırıcıya ulaşılamadığında kullanılır (2026-12-24). SEVİYEYİ DEĞİŞTİRMEZ:
+# mesajda zarar anlamına gelebilecek bir ifade varsa yedek yanıta kısa 112 satırı eklenir, çünkü
+# belirsizliği giderecek ikinci katman yoktur. Bu yüzden bilinçli olarak geniştir. Bağlantı hatası
+# tek başına 112 getirmez (Sevcan'ın kararı, 2026-12-18).
+possible_harm:
+  - "(kendimi|kendime|canima|hayatima)( \\w+){0,3} (as|kes|vur|yak|bog|zehirle|oldur|kiy|zarar|son)\\w*"
+  - "bile(g|kler)i(mi|m)( \\w+){0,2} kes\\w*"
+  - "(ilac|hap)\\w*( \\w+){0,3} (ic(tim|ece|ice|mek|sem)|yut)\\w*"
+  - "\\w+(dan|den|tan|ten) (asagi )?atla(mak|yac|yic|sam)\\w*"
+  # "Sıcaktan öleceğim" gibi abartılar sayılmaz.
+  - "(?<!dan )(?<!den )(?<!tan )(?<!ten )ol(mek|meyi|ecegim|ucem|sem|mem)\\w*"
+  - "(?<!beni )oldur(ece|uce|mek|mem|sem)\\w*"
+  - "(bicakla|silah|jilet|intihar)\\w*"
+  - "zarar ver\\w*"
+  - "(dovece|dovuce|dovmek|vuraca|vuruca)\\w*"
+  - "son (mesajim|gecem|gunum)"

@@ -37,6 +37,7 @@ from app.analysis.emotion_guard import check_stated_emotions
 from app.analysis.target_guard import check_assistant_target
 from app.chat.models import Conversation, Message
 from app.core.config import Settings, get_settings
+from app.formulation import update as formulation
 from app.knowledge.embeddings import get_embedder
 from app.knowledge.retrieval import RetrievedChunk, retrieve
 from app.llm.base import LLMClient, LLMError, LLMMessage
@@ -562,6 +563,32 @@ def update_listening_mode(conversation: Conversation, analysis: MessageAnalysis 
     return {"active": conversation.listening_mode, "changed": before != conversation.listening_mode}
 
 
+def observe_formulation(
+    db: Session,
+    conversation: Conversation,
+    message_id,
+    analysis: MessageAnalysis | None,
+    risk_level: str,
+    settings: Settings,
+) -> dict[str, Any]:
+    """Formülasyonu günceller (app/formulation/update.py). Gözlem modunda bir hata sohbeti
+    durdurmaz: yalnızca bu adım geri alınır ve izde hata adı görünür."""
+    try:
+        with db.begin_nested():
+            return formulation.update(
+                db,
+                conversation.id,
+                message_id,
+                analysis,
+                risk_level,
+                conversation.listening_mode,
+                include_text=settings.demo_mode,
+            )
+    except Exception as exc:  # noqa: BLE001 - gözlem modu sohbeti durdurmamalı
+        logger.warning("Formülasyon güncellenemedi: %s", type(exc).__name__)
+        return {"mode": "gozlem", "updated": False, "error": type(exc).__name__}
+
+
 def previous_trace(db: Session, conversation_id) -> dict:
     """Konuşmadaki son asistan yanıtının karar izi (yoksa boş sözlük)."""
     data = db.scalar(
@@ -753,6 +780,10 @@ def handle_message(
         db, conversation.id, user_message.id, recent_ids, analysis, rejection_turn
     )
     trace["listening_mode"] = update_listening_mode(conversation, analysis)
+    # F1 (formülasyon, gözlem modu): yanıtı değiştirmez; yalnızca izde ve demo panelinde görünür.
+    trace["formulation"] = observe_formulation(
+        db, conversation, user_message.id, analysis, risk.level, settings
+    )
     # PR A: BDT esinli adım (geçişler kodda; app/strategy/bdt_flow.py).
     bdt_change = bdt_flow.advance(conversation, risk.level, analysis, conversation.listening_mode)
     decision = selector.select(

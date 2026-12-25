@@ -108,6 +108,12 @@ InterpersonalImpact = Literal["yok", "olumsuz_davranis", "ciddi_zarar_tehdidi"]
 # "bilmem", "olabilir", "belki" gibi belirsiz kabuller doğrulama değildir (Sevcan, 2026-12-09).
 VerificationAnswer = Literal["acik_kabul", "belirsiz_kabul", "ret", "yanit_yok"]
 ListeningPreference = Literal["yok", "yalnizca_dinlenmek", "analize_izin"]
+# Formülasyon (F1): kullanıcının anlattığı davranışın gözlemsel türü. Kişilik yorumu değildir.
+BehaviorType = Literal["geri_cekilme", "kacinma", "erteleme", "guvence_arama", "diger", "yok"]
+
+
+# Kullanıcının sözlerine yakın metin alanları: izde yalnızca demo modunda tutulur.
+FORMULATION_TEXT_FIELDS = ("durum", "davranis", "hedef_ifadesi")
 
 
 class MessageAnalysis(BaseModel):
@@ -138,15 +144,27 @@ class MessageAnalysis(BaseModel):
     # Kullanıcının kendiliğinden ve açıkça reddettiği hipotezler ("kıskanmıyorum").
     reddedilen_hipotezler: list[Mechanism] = Field(default_factory=list, max_length=4)
     dinleme_tercihi: ListeningPreference = "yok"
+    # Formülasyon (F1, gözlem modu): durum-düşünce-duygu-davranış döngüsünün kullanıcının
+    # söylediği parçaları. Hepsinin varsayılanı var; eski testler ve kayıtlar geçerli kalır.
+    # Metin alanları kullanıcının sözüne yakındır; söylenmediyse null.
+    durum: str | None = Field(default=None, max_length=200)
+    davranis: str | None = Field(default=None, max_length=200)
+    davranis_turu: BehaviorType = "yok"
+    # Çözülebilir, somut bir pratik sorun mu (problem çözme tekniği için, F2).
+    pratik_sorun: bool = False
+    # "Neyin farklı olmasını isterdin" türünden, kullanıcının kendi söylediği hedef.
+    hedef_ifadesi: str | None = Field(default=None, max_length=200)
     guven: float = Field(ge=0, le=1)
     gerekce: str = Field(max_length=300)
 
     def trace(self, include_text: bool) -> dict:
         """Karar izine yazılacak özet. Kullanıcının sözlerine yakın olan otomatik düşünce
         yalnızca demo modunda (süreç paneli için) tutulur; gerekçe hiç tutulmaz."""
-        data = self.model_dump(exclude={"gerekce", "otomatik_dusunce"}, mode="json")
+        text_fields = {"otomatik_dusunce", *FORMULATION_TEXT_FIELDS}
+        data = self.model_dump(exclude={"gerekce", *text_fields}, mode="json")
         if include_text:
-            data["otomatik_dusunce"] = self.otomatik_dusunce
+            for name in sorted(text_fields):
+                data[name] = getattr(self, name)
         return data
 
 

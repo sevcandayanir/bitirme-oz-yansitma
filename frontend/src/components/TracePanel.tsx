@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getTrace, type Trace } from '../api/chat'
+import { getTrace, type FormulationCycle, type FormulationTrace, type Trace } from '../api/chat'
 
 // Etiketler gözlemseldir, klinik değildir: sistem tanı koymaz, ifadede ne gördüğünü söyler.
 const LEVELS: Record<string, string> = {
@@ -286,6 +286,144 @@ function describeReply(llm: NonNullable<Trace['llm']>): string {
   return `LLM yanıtı (${mode}, ${llm.model}, ${llm.latency_ms} ms)`
 }
 
+// BDT esinli adım (PR A): izde yazılıyordu, panelde gösterilmiyordu.
+const BDT_PHASES: Record<string, string> = {
+  anlama: 'anlama',
+  onay: 'birlikte incelemek için izin',
+  dusunce: 'düşünceyi bulma',
+  inceleme: 'düşünceyi inceleme',
+  adim: 'küçük adım',
+}
+
+function describeBdt(bdt: NonNullable<Trace['bdt']>): string {
+  const phase =
+    bdt.before === bdt.after
+      ? BDT_PHASES[bdt.after] ?? bdt.after
+      : `${BDT_PHASES[bdt.before] ?? bdt.before} → ${BDT_PHASES[bdt.after] ?? bdt.after}`
+  return `${phase} (${bdt.reason})${bdt.used ? '; bu yanıt bu adımla yazıldı' : '; bu yanıtta kullanılmadı'}`
+}
+
+// Vaka formülasyonu (F1, gözlem modu). Tanı değildir; yanıtı henüz değiştirmez.
+const ITEM_STATUS: Record<string, string> = {
+  onerildi: 'önerildi',
+  onaylandi: 'onaylandı',
+  reddedildi: 'reddedildi',
+  kapandi: 'kapandı',
+  taslak: 'taslak',
+}
+
+const CYCLE_PARTS: Record<string, string> = {
+  durum: 'durum',
+  dusunce: 'düşünce',
+  duygular: 'duygu',
+  davranis: 'davranış',
+}
+
+const BEHAVIORS: Record<string, string> = {
+  geri_cekilme: 'geri çekilme',
+  kacinma: 'kaçınma',
+  erteleme: 'erteleme',
+  guvence_arama: 'güvence arama',
+  diger: 'diğer',
+}
+
+const ITEM_KINDS: Record<string, string> = {
+  sorun: 'sorun',
+  dongu: 'döngü',
+  hedef: 'hedef',
+  deneme: 'deneme',
+}
+
+const ACTIONS: Record<string, string> = {
+  eklendi: 'eklendi',
+  guncellendi: 'güncellendi',
+  etkin: 'etkin oldu',
+  atlandi: 'atlandı',
+  reddedildi: 'yazılmadı',
+}
+
+function describeCyclePart(cycle: FormulationCycle, part: string): string {
+  if (!cycle.said.includes(part)) return `${CYCLE_PARTS[part]}: eksik`
+  const status = cycle.status === 'onaylandi' ? 'onaylandı' : 'kullanıcı söyledi'
+  let value = ''
+  if (part === 'duygular') value = cycle.duygular.map((e) => EMOTIONS[e] ?? e).join(', ')
+  else if (cycle.fields) value = `“${cycle.fields[part as 'durum' | 'dusunce' | 'davranis'] ?? ''}”`
+  if (part === 'davranis' && cycle.davranis_turu)
+    value += ` (${BEHAVIORS[cycle.davranis_turu] ?? cycle.davranis_turu})`
+  return `${CYCLE_PARTS[part]}: ${value ? `${value}, ` : ''}${status}`
+}
+
+function describeFields(change: NonNullable<FormulationTrace['changes']>[number]): string {
+  const fields = change.fields ?? (change.field ? [change.field] : [])
+  if (!fields.length) return ''
+  return `: ${fields.map((f) => (f === 'hedef_ifadesi' ? 'hedef' : CYCLE_PARTS[f] ?? f)).join(', ')}`
+}
+
+function FormulationSection({ formulation }: { formulation: FormulationTrace }) {
+  if (formulation.error) {
+    return <dd>bu turda güncellenemedi ({formulation.error}); yanıt etkilenmedi</dd>
+  }
+  const problems = formulation.state?.problems ?? []
+  const plan = formulation.state?.plan
+  const changes = formulation.changes ?? []
+  return (
+    <dd>
+      <p>Tanı değildir; kullanıcının anlattıklarından çıkarılan çalışma notudur.</p>
+      {problems.length ? (
+        <ul>
+          {problems.map((p, i) => (
+            <li key={i}>
+              {p.active ? 'Etkin sorun' : 'Sorun'}
+              {p.text ? `: “${p.text}”` : ''} ({TOPICS[p.konu ?? ''] ?? p.konu},{' '}
+              {ITEM_STATUS[p.status] ?? p.status}
+              {p.pratik_sorun ? ', somut pratik sorun' : ''})
+              {p.cycles.length > 0 && (
+                <ul>
+                  {p.cycles.map((c, j) => (
+                    <li key={j}>
+                      Döngü {j + 1} ({ITEM_STATUS[c.status] ?? c.status}):{' '}
+                      {['durum', 'dusunce', 'duygular', 'davranis']
+                        .map((part) => describeCyclePart(c, part))
+                        .join('; ')}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {p.goals.length > 0 && (
+                <ul>
+                  {p.goals.map((g, j) => (
+                    <li key={j}>
+                      Hedef{g.text ? `: “${g.text}”` : ''} ({ITEM_STATUS[g.status] ?? g.status})
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>henüz sorun yok (somut bir durum anlatılınca eklenir)</p>
+      )}
+      <p>
+        Teknik ve adım: {plan?.technique ? `${plan.technique} / ${plan.step ?? '-'}` : 'seçilmedi (gözlem modu)'}
+      </p>
+      <p>
+        Bu turda:{' '}
+        {formulation.reason
+          ? `değişiklik yok (${formulation.reason})`
+          : changes.length
+            ? changes
+                .map(
+                  (c) =>
+                    `${ITEM_KINDS[c.kind] ?? c.kind} ${ACTIONS[c.action] ?? c.action} (${c.reason}${describeFields(c)})`,
+                )
+                .join('; ')
+            : 'değişiklik yok'}
+      </p>
+    </dd>
+  )
+}
+
 type Props = { conversationId: string; messageId: string }
 
 export function TracePanel({ conversationId, messageId }: Props) {
@@ -501,6 +639,18 @@ export function TracePanel({ conversationId, messageId }: Props) {
                   ? `; doğrulatılacak: ${MECHANISMS[trace.llm.verification_target] ?? trace.llm.verification_target}${trace.llm.verification_asked ? ' (soruldu)' : ' (yanıtta soru yok)'}`
                   : ''}
               </dd>
+            </>
+          )}
+          {trace.bdt && (
+            <>
+              <dt>BDT esinli adım</dt>
+              <dd>{describeBdt(trace.bdt)}</dd>
+            </>
+          )}
+          {trace.formulation && (
+            <>
+              <dt>Çalışma planı (BDT esinli formülasyon)</dt>
+              <FormulationSection formulation={trace.formulation} />
             </>
           )}
           {trace.rag && (

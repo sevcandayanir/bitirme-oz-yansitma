@@ -30,6 +30,13 @@ Kriz uyarılarını azaltma (Sevcan, 2026-12-18):
     seviye yüksek kalır ve kayda geçer, ama ilk yanıt yalnızca tek nazik mevcut düşünce sorusudur,
     112 yoktur. "Evet" derse tam akış başlar, "hayır" derse sohbet normal sürer (Sevcan'ın kararı,
     2026-12-18; danışman görüşü bekleniyor).
+
+Zararın yönü (Sevcan, 2026-12-24):
+  - Akut dönemin hedefi "kendine" ya da "baskasina"dır (harm_target). Yalnızca başkasına zarar
+    ifadesinde kendine zarar için yazılmış cümle ve sorular gönderilmez (responses_tr.yaml,
+    others_harm). Emin olunamazsa "kendine" sayılır.
+  - Başkasına zarar konuşulurken kendine zarar ifadesi gelirse bu yeni bir risktir: değerlendirme
+    baştan başlar ve 112 daha önce verilmiş olsa bile uzun güvenlik metni yeniden verilir.
 """
 
 import re
@@ -64,6 +71,43 @@ def self_harm_expressed(risk: RiskResult) -> bool:
     return risk.assessment.get("mevcut_dusunce") != "hayir"
 
 
+OTHERS_HARM_SIGNALS = {"baskasina_zarar", "kisilerarasi_zarar"}
+SELF, OTHERS = "kendine", "baskasina"
+
+
+def harm_target(risk: RiskResult, previous: str | None) -> str:
+    """Akut dönemde zararın yönü. previous: dönemin şimdiye kadarki hedefi (yeni dönemde None).
+
+    Kendine zarar sinyali her zaman öne geçer. Sinyalsiz cevaplarda ("evet") önceki hedef sürer;
+    hiçbiri bilinmiyorsa kendine zarar varsayılır (o metin iki durumu da kapsar)."""
+    signals = set(risk.signals)
+    if SELF_HARM_SIGNALS & signals:
+        return SELF
+    if previous:
+        return previous
+    return OTHERS if OTHERS_HARM_SIGNALS & signals else SELF
+
+
+def texts_for(target: str) -> dict:
+    """Akışın sabit metinleri; başkasına zararda others_harm sürümleri kullanılır."""
+    texts = lexicon.responses()
+    if target != OTHERS:
+        return texts
+    others = texts["others_harm"]
+    return {
+        **texts,
+        **{k: v for k, v in others.items() if not k.startswith("mevcut_dusunce")},
+        "assessment_questions": {
+            **texts["assessment_questions"],
+            "mevcut_dusunce": others["mevcut_dusunce"],
+        },
+        "clarified_questions": {
+            **texts["clarified_questions"],
+            "mevcut_dusunce": others["mevcut_dusunce_acik"],
+        },
+    }
+
+
 def own_level(risk: RiskResult) -> str:
     """Konuşma bağlamının eklediği taban hariç, mesajın kendi seviyesi."""
     return "low" if risk.source == "context" else risk.level
@@ -88,13 +132,37 @@ class StateChange:
     after: str
     reason: str
     new_episode: bool = False
+    target: str | None = None  # akut dönemde zararın yönü (kendine | baskasina)
 
     def trace(self) -> dict:
-        return {"before": self.before, "after": self.after, "reason": self.reason}
+        return {
+            "before": self.before,
+            "after": self.after,
+            "reason": self.reason,
+            "target": self.target,
+        }
 
 
-def update_state(conversation, risk: RiskResult, quiet_limit: int) -> StateChange:
-    """Konuşmanın güvenlik durumunu bu mesajın değerlendirmesine göre günceller."""
+def update_state(
+    conversation, risk: RiskResult, quiet_limit: int, previous_target: str | None = None
+) -> StateChange:
+    """Konuşmanın güvenlik durumunu bu mesajın değerlendirmesine göre günceller.
+
+    previous_target: önceki yanıtın karar izindeki hedef; yalnızca süren akut dönemde geçerlidir."""
+    change = _update_state(conversation, risk, quiet_limit)
+    if change.after != "akut":
+        return change
+    known = previous_target if change.before == "akut" else None
+    change.target = harm_target(risk, known)
+    if known == OTHERS and change.target == SELF:
+        # Yeni risk: önceki sorular ve 112 başkasına zarar içindi, bu dönemi kapatmaz.
+        conversation.safety_step = 0
+        change.new_episode = True
+        change.reason = "kendine zarar ifadesi eklendi; değerlendirme baştan başlar"
+    return change
+
+
+def _update_state(conversation, risk: RiskResult, quiet_limit: int) -> StateChange:
     before = conversation.safety_state
     level = own_level(risk)
     if "gecmis_risk" in risk.signals or level in CRISIS:
@@ -212,11 +280,12 @@ def choose_safety_reply(
 
     clarify_step: kullanıcı bu adımın sorusu için açıklama istedi (Y3). Amaç açıklanır, aynı
     soru daha açık sorulur, adım ilerlemez."""
-    texts = lexicon.responses()
+    texts = texts_for(change.target or SELF)
     level = risk.level
 
     if level == "critical":
-        key = "safety_followup_message" if last_reply_was_safety else "safety_message"
+        repeat = last_reply_was_safety and not change.new_episode
+        key = "safety_followup_message" if repeat else "safety_message"
         return SafetyReply(texts[key], key)
 
     if conversation.safety_state != "akut":
@@ -271,6 +340,7 @@ def known_questions() -> list[str]:
     texts = lexicon.responses()
     questions = list(texts["assessment_questions"].values())
     questions += list(texts.get("clarified_questions", {}).values())
+    questions += [v for k, v in texts["others_harm"].items() if k.startswith("mevcut_dusunce")]
     return questions
 
 
@@ -287,4 +357,10 @@ def last_question_text(trace: dict) -> str | None:
     if not step:
         return None
     key = "clarified_questions" if safety.get("clarification") else "assessment_questions"
-    return lexicon.responses()[key].get(step)
+    target = safety.get("target") or SELF
+    question = texts_for(target)[key].get(step)
+    if question and target == OTHERS and step != "kapanis":
+        # "Bunu nasıl yapacağına dair..." sorusunda "bu" belirsizdir; kısa cevap kendine zarar
+        # sanılmasın.
+        return f"{question} (Soru, bir başkasına zarar vermekle ilgili.)"
+    return question

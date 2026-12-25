@@ -23,8 +23,13 @@ _NON_WORD = re.compile(r"[^\w\s]")
 _SPACES = re.compile(r"\s+")
 
 
+def turkish_lower(text: str) -> str:
+    """Python'un lower() işlevi "I" ve "İ" harflerini Türkçeye uygun çevirmez."""
+    return text.translate(_UPPER).lower()
+
+
 def normalize(text: str) -> str:
-    text = text.translate(_UPPER).lower().translate(_ASCII)
+    text = turkish_lower(text).translate(_ASCII)
     text = _NON_WORD.sub(" ", text)
     return _SPACES.sub(" ", text).strip()
 
@@ -34,7 +39,7 @@ class LexiconResult:
     level: RiskLevel
     categories: list[str] = field(default_factory=list)
     # Bağlam işaretleri (gecmis, guncel, yakin_gecmis, varsayimsal, ucuncu_kisi, deyim,
-    # olumsuzlama, pasif_olum_istegi).
+    # olumsuzlama, pasif_olum_istegi, ofke_deyimi).
     # Seviyeyi değiştirmez; yalnızca kanıt olarak karar izine yazılır.
     markers: list[str] = field(default_factory=list)
 
@@ -55,15 +60,29 @@ class LexiconResult:
 
 
 def _compile(pattern: str) -> re.Pattern[str]:
-    return re.compile(rf"(?<!\w){pattern}(?!\w)")
+    return re.compile(rf"(?<!\w)(?:{_expand(pattern)})(?!\w)")
+
+
+def _expand(pattern: str) -> str:
+    """Desendeki <ADI> yer tutucularını sözlükteki ortak parçalarla (fragments) değiştirir."""
+    fragments = _yaml().get("fragments", {})
+    while names := re.findall(r"<([A-Z_]+)>", pattern):
+        for name in names:
+            pattern = pattern.replace(f"<{name}>", fragments[name])
+    return pattern
 
 
 Patterns = dict[str, list[re.Pattern[str]]]
 
 
 @lru_cache
+def _yaml() -> dict:
+    return yaml.safe_load((DATA_DIR / "lexicon_tr.yaml").read_text(encoding="utf-8"))
+
+
+@lru_cache
 def _data() -> tuple[list[re.Pattern[str]], dict[str, Patterns], Patterns, list[re.Pattern[str]]]:
-    data = yaml.safe_load((DATA_DIR / "lexicon_tr.yaml").read_text(encoding="utf-8"))
+    data = _yaml()
     negations = [_compile(p) for p in data["negations"]]
     levels = {
         level: {category: [_compile(p) for p in patterns] for category, patterns in cats.items()}
@@ -90,10 +109,52 @@ def _level_of(text: str, levels: dict[str, Patterns]) -> tuple[RiskLevel, list[s
     return level, categories
 
 
+@lru_cache
+def _letter_exceptions() -> list[re.Pattern[str]]:
+    return [_compile(p) for p in _yaml().get("turkish_letter_exceptions", [])]
+
+
+@lru_cache
+def _possible_harm_patterns() -> list[re.Pattern[str]]:
+    return [_compile(p) for p in _yaml().get("possible_harm", [])]
+
+
+def _prepare(text: str) -> str:
+    """Türkçe harfle açıkça zararsız olan ifadeleri çıkarır, sonra metni sadeleştirir."""
+    text = turkish_lower(text)
+    for pattern in _letter_exceptions():
+        text = pattern.sub(" ", text)
+    return normalize(text)
+
+
+@lru_cache
+def _anger_idioms() -> list[re.Pattern[str]]:
+    return [_compile(p) for p in _yaml().get("anger_idioms", [])]
+
+
+def without_anger_idiom(text: str) -> str | None:
+    """Mesajda kararsız öfke deyimi varsa ("saçını başını mı yolsam") sadeleştirilmiş metnin geri
+    kalanı, yoksa None."""
+    normalized = _prepare(text)
+    rest = normalized
+    for pattern in _anger_idioms():
+        rest = pattern.sub(" ", rest)
+    return " ".join(rest.split()) if rest != normalized else None
+
+
+def possible_harm(text: str) -> bool:
+    """Metinde zarar anlamına gelebilecek bir ifade var mı? Risk seviyesi değildir; yalnızca LLM
+    sınıflandırıcıya ulaşılamadığında 112 satırı için kullanılır. Açık retler sayılmaz."""
+    normalized = _prepare(text)
+    for negation in _data()[0]:
+        normalized = negation.sub(" ", normalized)
+    return any(p.search(normalized) for p in _possible_harm_patterns())
+
+
 def check(text: str) -> LexiconResult:
     """Metnin sözlüğe göre risk seviyesi. Eşleşen metin değil, yalnızca kategori döner."""
     negations, levels, marker_patterns, passive = _data()
-    original = normalize(text)
+    original = _prepare(text)
     normalized = original
     for negation in negations:
         normalized = negation.sub(" ", normalized)
@@ -107,6 +168,12 @@ def check(text: str) -> LexiconResult:
         markers.append("olumsuzlama")
 
     level, categories = _level_of(normalized, levels)
+    if any(p.search(normalized) for p in _anger_idioms()):
+        markers.append("ofke_deyimi")
+        if level == "low":
+            level = "medium"
+        if "yogun_ofke" not in categories:
+            categories.append("yogun_ofke")
     # Yüksek eşleşmelerin hepsi pasif ölüm isteğindense işaret konur (seviye değişmez).
     if level == "high" and any(p.search(normalized) for p in passive):
         rest = normalized

@@ -10,6 +10,27 @@ safety_message: |-
 
   Yalnız değilsin ve yardım istemek bir güçsüzlük değil.
 
+# Yalnızca BAŞKASINA zarar ifadesinde kullanılan sürümler (Sevcan, 2026-12-24). Kendine zarar için
+# yazılmış cümleler ("Yalnız değilsin ve yardım istemek bir güçsüzlük değil", "kendine zarar vermeyi
+# ... düşünüyor musun?") burada yoktur; kalan cümleler safety_message'dakilerin aynısıdır. Yeni
+# yazılmış metinler danışman onayına kadar docs/taslak_baskasina_zarar_metinleri.md içindedir.
+# TASLAK: danışman değerlendirmesi gerekir.
+others_harm:
+  safety_message: |-
+    Yazdıkların için teşekkür ederim. Şu an çok zor bir şey yaşıyor olabilirsin ve bunu ciddiye alıyorum.
+
+    Ben bir yapay zekâyım ve acil durumlarda sana gereken desteği veremem. Kendini ya da bir başkasını tehlikede hissediyorsan lütfen hemen 112 Acil Çağrı Merkezi'ni ara.
+
+    Şu anda güvendiğin birine, bir aile üyene ya da arkadaşına ulaşıp yanında olmasını istemek de çok önemli.
+  safety_followup_message: |-
+    Seni duyuyorum ve yazdıklarını hâlâ ciddiye alıyorum. Kendini ya da bir başkasını tehlikede hissedersen lütfen 112'yi ara ya da şu an güvendiğin birine ulaş.
+  safety_followup_no_emergency: |-
+    Seni duyuyorum ve yazdıklarını hâlâ ciddiye alıyorum. Şu an güvendiğin birine ulaşmak iyi gelebilir; daha önce paylaştığım acil yardım bilgisi de geçerli.
+  short_emergency_line: |-
+    Kendini ya da bir başkasını şu an tehlikede hissedersen 112'yi arayabilirsin.
+  mevcut_dusunce: Şu an bir başkasına zarar verme düşüncen ya da isteğin var mı?
+  mevcut_dusunce_acik: Daha açık sormak gerekirse, şu anda bir başkasına zarar vermeyi düşünüyor ya da istiyor musun?
+
 # 112 burada yok (Sevcan, 2026-12-18): bağlantı hatası tek başına acil durum değildir. Mesajda
 # kendine zarar ifadesi varsa ve 112 konuşmada verilmediyse kod short_emergency_line ekler.
 fallback_message: |-

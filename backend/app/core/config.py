@@ -30,12 +30,13 @@ class Settings(BaseSettings):
     consent_version: str = "2026-12-v1"
 
     # LLM ayarları. Sağlayıcı değiştirmek için yalnızca bunlar değişir.
-    llm_provider: str = "fake"  # "gemini" veya testler için "fake"
+    llm_provider: str = "fake"  # "gemini", "openai" veya testler için "fake"
     llm_api_key: str = ""
     llm_model: str = "gemini-3.1-flash-lite"
     llm_temperature: float = 0.7
     llm_timeout_seconds: float = 30
-    # Gemini 3 "düşünme" seviyesi: minimal, low, medium, high. Desteklemeyen modelde boş bırakın.
+    # "Düşünme" seviyesi. Gemini 3: minimal, low, medium, high. OpenAI: none, low, medium, high.
+    # Desteklemeyen modelde boş bırakın.
     llm_thinking_level: str = "low"
     # Embedding (bilgi tabanı araması). "local": Hugging Face modeli bilgisayarda çalışır;
     # "fake": testler için, model indirmeden çalışan basit sahte embedding.

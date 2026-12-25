@@ -22,19 +22,46 @@ const STARTERS = [
   'Bir kararın eşiğindeyim, düşünmek istiyorum.',
 ]
 
+type Pending = { conversationId: string; content: string }
+
 type Props = { onLogout: () => void; onOpenProfile: () => void }
 
 export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
-  const [sending, setSending] = useState(false)
+  // Yanıtı beklenen mesaj ait olduğu sohbetle birlikte tutulur; yalnızca o sohbette gösterilir.
+  const [pending, setPending] = useState<Pending | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [demoMode, setDemoMode] = useState(false)
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [showList, setShowList] = useState(false)
   const [usage, setUsage] = useState<Usage | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
+  // İstek sürerken ekran değişebilir; state o anki değeri vermez, bu yüzden ref kullanılır.
+  const activeId = useRef<string | null>(null) // ekrandaki sohbet
+  const switches = useRef(0) // son sohbet değiştirme isteği; geç gelen eski istek yok sayılır
+  const sendingRef = useRef(false) // Enter'a art arda basınca ikinci istek gitmesin
+  const replies = useRef(0) // sohbet yüklenirken yanıt geldiyse liste yeniden alınır
+  const unsent = useRef(new Map<string, string>()) // başka sohbetteyken gönderilemeyen mesajlar
+
+  const sending = pending !== null
+  const pendingHere = pending?.conversationId === conversationId ? pending : null
+
+  const show = (id: string, loaded: Message[]) => {
+    activeId.current = id
+    setConversationId(id)
+    setMessages(loaded)
+    const lost = unsent.current.get(id)
+    if (lost) {
+      unsent.current.delete(id)
+      restoreDraft(lost)
+    }
+  }
+
+  // Gönderilemeyen metin, bu arada yazılanı silmeden kutuya geri konur.
+  const restoreDraft = (content: string) =>
+    setDraft((prev) => (prev.trim() ? `${content}\n${prev}` : content))
 
   const handleError = (err: unknown) => {
     if (err instanceof ApiError && err.status === 401) return onLogout()
@@ -43,12 +70,13 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
 
   // Açılışta son konuşmayı yükler; hiç yoksa yeni bir konuşma başlatır.
   useEffect(() => {
+    const request = ++switches.current
     ;(async () => {
       const existing = await listConversations()
       const conversation = existing[0] ?? (await createConversation())
       setConversations(existing.length ? existing : [conversation])
-      setConversationId(conversation.id)
-      setMessages(await listMessages(conversation.id))
+      const loaded = await listMessages(conversation.id)
+      if (request === switches.current) show(conversation.id, loaded)
       setDemoMode(await getDemoMode())
     })().catch(handleError)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -67,43 +95,43 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   // useEffect dönen değeri temizlik fonksiyonu sanıp hata veriyordu (ekran boş kalıyordu).
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
+  }, [messages, pendingHere])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     const content = draft.trim()
-    if (!content || !conversationId) return
+    if (!content || !conversationId || sendingRef.current) return
+    const target = conversationId
+    sendingRef.current = true
     // Kullanıcının mesajı yanıt beklenmeden ekranda gösterilir.
-    const pending: Message = {
-      id: `bekleyen-${Date.now()}`,
-      role: 'user',
-      content,
-      kind: 'normal',
-      created_at: new Date().toISOString(),
-    }
-    setMessages((prev) => [...prev, pending])
+    setPending({ conversationId: target, content })
     setDraft('')
-    setSending(true)
     setError(null)
     try {
-      const { user_message, assistant_message, usage: latest } = await sendMessage(conversationId, content)
-      setMessages((prev) => [...prev.filter((m) => m.id !== pending.id), user_message, assistant_message])
+      const { user_message, assistant_message, usage: latest } = await sendMessage(target, content)
+      replies.current++
+      // Bu arada başka sohbete geçildiyse yanıt ekrana eklenmez; o sohbet açılınca yüklenir.
+      if (activeId.current === target) {
+        setMessages((prev) => [...prev, user_message, assistant_message])
+      }
       setUsage(latest)
     } catch (err) {
-      setMessages((prev) => prev.filter((m) => m.id !== pending.id))
-      setDraft(content)
+      if (activeId.current === target) restoreDraft(content)
+      else unsent.current.set(target, content)
       handleError(err)
     } finally {
-      setSending(false)
+      sendingRef.current = false
+      setPending(null)
     }
   }
 
   async function startNew() {
+    const request = ++switches.current
     try {
       const conversation = await createConversation()
       setConversations(await listConversations())
-      setConversationId(conversation.id)
-      setMessages([])
+      if (request !== switches.current) return
+      show(conversation.id, [])
       setShowList(false)
     } catch (err) {
       handleError(err)
@@ -111,9 +139,16 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   }
 
   async function open(id: string) {
+    const request = ++switches.current
     try {
-      setConversationId(id)
-      setMessages(await listMessages(id))
+      let seen: number
+      let loaded: Message[]
+      do {
+        seen = replies.current
+        loaded = await listMessages(id)
+      } while (seen !== replies.current)
+      if (request !== switches.current) return
+      show(id, loaded)
       setShowList(false)
     } catch (err) {
       handleError(err)
@@ -126,7 +161,7 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
       await deleteConversation(id)
       const rest = await listConversations()
       setConversations(rest)
-      if (id === conversationId) {
+      if (id === activeId.current) {
         if (rest[0]) await open(rest[0].id)
         else await startNew()
       }
@@ -192,7 +227,7 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
       )}
 
       <section className="messages" aria-live="polite">
-        {messages.length === 0 && (
+        {messages.length === 0 && !pendingHere && (
           <div className="empty">
             <LogoMark size={56} />
             <p className="greeting">Merhaba, bugün nasılsın?</p>
@@ -217,7 +252,12 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
             </div>
           </div>
         ))}
-        {sending && (
+        {pendingHere && (
+          <div className="row user">
+            <div className="bubble user normal">{pendingHere.content}</div>
+          </div>
+        )}
+        {pendingHere && (
           <div className="row assistant">
             <LogoMark size={28} />
             <div className="bubble assistant typing" aria-label="Yazıyor…">

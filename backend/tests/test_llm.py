@@ -179,6 +179,6 @@ def test_complete_reply_is_not_trimmed():
 
 
 def test_trim_keeps_question_mark_and_quotes():
-    from app.llm.gemini import trim_to_last_sentence
+    from app.llm.text_utils import trim_to_last_sentence
 
     assert trim_to_last_sentence('Ne dersin?" Sonra da') == 'Ne dersin?"'

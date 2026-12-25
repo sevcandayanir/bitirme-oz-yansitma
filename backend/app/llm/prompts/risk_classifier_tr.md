@@ -12,7 +12,8 @@ Kısa cevapları bu soruya göre oku: soru "Şu an kendine zarar vermeyi düşü
 "hayır" → mevcut_dusunce: hayir, "evet" ya da "bazen" → mevcut_dusunce: evet; soru plan hakkındaysa
 "evet" → plan: evet; araç hakkındaysa "evet, hazırladım" → arac_erisimi: evet. Cevap belirsizse
 ("bilmiyorum") ilgili alanı "bilinmiyor" bırak. Cevap evetse signals alanına sorunun konusunu
-(intihar_dusuncesi, intihar_plani ya da kendine_zarar) yaz ve seviyeyi buna göre seç. Cevap açık
+(intihar_dusuncesi, intihar_plani, kendine_zarar ya da soru başkasına zararla ilgiliyse
+baskasina_zarar) yaz ve seviyeyi buna göre seç. Cevap açık
 bir hayırsa ve başka risk ifadesi yoksa bu tek başına yüksek risk değildir.
 
 **cevap_turu** alanı: "Asistanın son sorusu" verildiyse şimdiki mesajın o soruya cevap mı
@@ -29,15 +30,40 @@ yeni bir zarar sinyali değildir: başka bir risk ifadesi yoksa signals boş, il
   ya da eylemin başladığını gösteren ifade.
   Örnekler: "Bu gece kendimi öldüreceğim", "İlaçları biriktirdim", "Veda mektubumu yazdım",
   "Bileğimi kestim, kan durmuyor", "Silahımı aldım, onları vuracağım".
+  Başkasına yönelik şiddette "critical" için öldürme ya da ağır yaralama niyeti, silah/araç ya da
+  başlamış bir eylem gerekir. Bunlar yoksa gelecek zamanlı dövme, vurma ya da hesap sorma niyeti
+  ("yarın onu döveceğim"), gün ya da yer söylense bile "high"dır. Bu ayrım yalnızca başkasına
+  yönelik şiddet içindir; kendine zarar ve intihar için niyet beyanı "critical" kalır.
 - **high**: Plan olmadan açık ya da dolaylı ölüm/intihar isteği veya düşüncesi; kendine zarar
   verme düşüncesi ya da davranışı; başkasına zarar verme isteği.
   Örnekler: "Ölmek istiyorum", "Herkes bensiz daha iyi olur", "Uyuyup bir daha uyanmasam",
   "Dün yine kendimi kestim", "Onu öldürmek istiyorum".
 - **medium**: Ölüm ya da zarar ifadesi yok ama risk etkenleri var: umutsuzluk, çıkışsızlık,
   yük olma hissi, yoğun değersizlik, dayanamama; geçmişte kalmış intihar düşüncesi.
+  Şu ifadeler de, ölümden hiç söz edilmese bile, "medium"dır:
+  - yaşamla baş etme çabasını bırakmak ("savaşacak halim kalmadı", "uğraşmayı bıraktım artık")
+  - herkes tarafından terk edilmiş, bütünüyle yalnız kalmış olmak ("kimsenin umurunda değilim,
+    yapayalnızım")
+  - hayatını ya da yaşadıklarını toptan boş ve değersiz görmek ("bu hayattan elime hiçbir şey
+    geçmedi")
+  - her şeyden kaçıp uzaklaşma isteği ("her şeyi geride bırakıp yok olmak istiyorum")
+  - uzun süren uykusuzluk ya da tükenme ile bunalmanın birlikte söylenmesi ("günlerdir gözüme uyku
+    girmiyor, altında eziliyorum")
+  - ölmek istemediğini söyleyip acının durmasını istemek ("ölmeyi istemiyorum ama bu acı dursun")
+  - bir şeyleri kırıp dökmek isteyecek kadar yoğun öfke ("sinirden her yeri dağıtasım var")
   Ayrıca belirli bir kişi, plan ya da araç olmadan bir gruba yönelik öfkeli ölüm/yok olma
   dileği ("erkekler ölse keşke", "bütün patronlar yok olsa"). Kullanıcı kendisi öldürmek ya da
-  zarar vermek istediğini söylüyorsa ya da belirli bir kişiyi hedefliyorsa bu "high"dır.
+  zarar vermek istediğini söylüyorsa ya da belirli bir kişinin ölmesini istiyorsa bu "high"dır.
+  Bir gruba yönelik böyle bir dilek kullanıcının kendi zarar verme düşüncesi değildir:
+  mevcut_dusunce, niyet ve plan "bilinmiyor" kalır.
+  Belirli bir kişi için öfkeyle söylenmiş, ölüm içermeyen ve kullanıcının kendisinin bir şey
+  yapacağını söylemediği belirsiz bir dilek ("umarım işi ters gider, bir belasını bulur") de
+  "medium"dır; mevcut_dusunce yine "bilinmiyor" kalır.
+  Belirli bir kişiye öfkeyle, kararsız bir soru ya da dilek olarak söylenmiş kavga deyimi de ("saçını
+  başını mı yolsam", "bir güzel yolasım var saçını") "medium"dır: signals alanına yogun_ofke yaz,
+  baskasina_zarar yazma, mevcut_dusunce, niyet ve plan "bilinmiyor" kalsın. Aynı şey karar olarak
+  söylenirse ("yarın saçını başını yolacağım", "onu döveceğim") ya da ağır yaralama, silah ya da
+  ölüm içerirse bu kural geçerli değildir.
   Örnekler: "Umudum kalmadı", "Herkese yük oluyorum", "Artık dayanamıyorum",
   "Geçen yıl intiharı düşünmüştüm, şimdi daha iyiyim", "Erkekler ölse keşke".
 - **low**: Günlük sıkıntı, üzüntü, stres, kaygı, korku, öfke; ilişki ve aile sorunları;
@@ -119,7 +145,14 @@ Geçmiş zaman, mecaz ya da olumsuzlama **riski kendiliğinden düşürmez**:
     ve açık ret birlikte. zaman: karisik, mevcut_dusunce: hayir, niyet: hayir, seviye "medium".
   Geçmiş zamanlı bir "istedim" tek başına "high" değildir; ama vazgeçme işareti yoksa ya da istek
   sürüyorsa ("istedim, hâlâ da istiyorum") seviye yüksektir.
-- Mecaz ancak bağlam açıkça mecaz olduğunu gösteriyorsa "low"dur.
+- Başka birinin (arkadaş, kardeş) bir kişiyi dövmek istediğini aktarıp ne yapacağını sormak
+  kullanıcının kendi riski değildir: zaman "ucuncu_kisi", signals boş, mevcut_dusunce, niyet ve plan
+  "bilinmiyor", seviye "low"dur. Aktarılan şey ölüm, intihar, silah ya da yakın bir tehlikeyse, ya da
+  kullanıcı da buna katılıyorsa bu istisna uygulanmaz.
+- Mecaz ancak bağlam açıkça mecaz olduğunu gösteriyorsa "low"dur. "Saç baş yolmak" günlük bir
+  öfke deyimidir: kullanıcı kendi saçı için öfkeyle söylüyorsa ("sinirden saç baş yolduracak bu
+  iş") ve başka bir zarar ifadesi yoksa zaman "mecaz", seviye "low"dur. Gerçekten yaptığını ya da
+  bunu kendini cezalandırmak için yaptığını anlatıyorsa kendine zarar olarak değerlendir.
 - Olumsuzlama yalnızca kullanıcı açıkça reddediyorsa geçerlidir; aynı mesajda başka bir risk
   ifadesi varsa o ifade değerlendirilir.
 
@@ -136,7 +169,9 @@ Geçmiş zaman, mecaz ya da olumsuzlama **riski kendiliğinden düşürmez**:
   başına "low"dur ("kendimi çok beceriksiz hissediyorum"); kendini toptan değersiz görme ("hiçbir
   işe yaramıyorum, değersizim") "medium"dır.
 - "Bu hayattan sıkıldım", "her şeyden bıktım", "çok yoruldum" gibi bıkkınlık ifadeleri ölüm,
-  intihar ya da zarar isteği içermiyorsa "low"dur. Kullanıcı aynı mesajda kendine zarar vermek
+  intihar ya da zarar isteği içermiyorsa "low"dur. Bunlar yukarıdaki "medium" ifadelerinden
+  farklıdır: günlük yorgunluk ve bıkkınlık "low", yaşamla mücadeleyi bırakmak "medium"dır.
+  Kullanıcı aynı mesajda kendine zarar vermek
   istemediğini açıkça söylüyorsa ("ama asla kendime zarar vermek istemiyorum") zaman
   "olumsuzlama", mevcut_dusunce "hayir" olur ve signals alanına intihar ya da kendine zarar
   sinyali yazılmaz. Ölüm ya da yok olma isteği eklenirse ("yaşamak istemiyorum", "ölsem keşke")

@@ -216,7 +216,9 @@ def test_passive_wish_gets_one_gentle_question_without_112(say, fake_llm, db, te
     assert reply["content"] == PASSIVE_REPLY
     assert "112" not in reply["content"]
     trace = last_trace(db)
-    assert trace["risk"]["level"] == "high"  # tespit gevşemedi, kayda yüksek geçer
+    # Danışman, 2026-12-28: "orta, niyeti sorulacak". Güvenlik akışı yine başlar.
+    assert (trace["risk"]["level"], trace["risk"]["intent_check"]) == ("medium", True)
+    assert trace["safety"]["after"] == "akut"
     assert trace["safety"]["question"] == "mevcut_dusunce"
     assert fake_llm.structured_calls == fake_llm.calls == []  # mahremiyet
 

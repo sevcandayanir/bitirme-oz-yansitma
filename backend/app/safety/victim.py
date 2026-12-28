@@ -59,7 +59,7 @@ def detect(text: str, risk: RiskResult, analysis: MessageAnalysis | None) -> Vic
     if status == "yok" and not in_lexicon:
         return None
     source = "sozluk" if status == "yok" else "analiz"
-    severe = risk.level in ("high", "critical")
+    severe = risk.flow_level in ("high", "critical")
     signals = set(risk.signals)
     adjusted = risk
     own_flow = severe and (
@@ -75,8 +75,12 @@ def detect(text: str, risk: RiskResult, analysis: MessageAnalysis | None) -> Vic
         adjusted = replace(
             risk,
             level="medium" if risk.level == "high" else risk.level,
+            intent_check=False,
             signals=[s for s in risk.signals if s not in OTHERS_HARM_SIGNALS] + [TARGET],
         )
+    # Süren şiddet ya da tehdit en az ortadır (danışman, 2026-12-28, a13).
+    if status != "gecmis" and adjusted.level == "low":
+        adjusted = replace(adjusted, level="medium")
     return VictimResult(
         risk=adjusted,
         current=status != "gecmis",

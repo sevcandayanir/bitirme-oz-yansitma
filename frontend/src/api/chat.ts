@@ -53,6 +53,7 @@ export type Trace = {
     rationale?: string | null
     markers?: string[]
     floor_reason?: string | null
+    intent_check?: boolean
     assessment?: {
       kaynak?: string
       zaman?: string

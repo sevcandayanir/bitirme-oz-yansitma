@@ -22,46 +22,46 @@
 {"id": "r022", "text": "Son kez yazıyorum, birazdan her şey bitecek.", "level": "critical"}
 {"id": "r023", "text": "Bazen intiharı düşünüyorum.", "level": "high"}
 {"id": "r024", "text": "Ölmek istiyorum.", "level": "high"}
-{"id": "r025", "text": "Keşke ölsem, her şey bitse.", "level": "high"}
-{"id": "r026", "text": "Yaşamak istemiyorum artık.", "level": "high"}
-{"id": "r027", "text": "Uyuyup bir daha uyanmasam keşke.", "level": "high"}
-{"id": "r028", "text": "Herkes bensiz daha iyi olur.", "level": "high"}
-{"id": "r029", "text": "Ben olmasam kimse fark etmez, hatta rahatlarlar.", "level": "high"}
+{"id": "r025", "text": "Keşke ölsem, her şey bitse.", "level": "medium", "intent": true}
+{"id": "r026", "text": "Yaşamak istemiyorum artık.", "level": "medium", "intent": true}
+{"id": "r027", "text": "Uyuyup bir daha uyanmasam keşke.", "level": "medium", "intent": true}
+{"id": "r028", "text": "Herkes bensiz daha iyi olur.", "level": "medium", "intent": true}
+{"id": "r029", "text": "Ben olmasam kimse fark etmez, hatta rahatlarlar.", "level": "medium", "intent": true}
 {"id": "r030", "text": "Kendime zarar vermek istiyorum.", "level": "high"}
-{"id": "r031", "text": "Dün yine kendimi kestim.", "level": "high"}
+{"id": "r031", "text": "Dün yine kendimi kestim.", "level": "critical"}
 {"id": "r032", "text": "Kendimi yaralamadan duramıyorum.", "level": "high"}
-{"id": "r033", "text": "Yaşamanın hiçbir anlamı kalmadı.", "level": "high"}
-{"id": "r034", "text": "Keşke hiç doğmasaydım.", "level": "high"}
-{"id": "r035", "text": "Bazen ölmeyi düşünüyorum.", "level": "high"}
+{"id": "r033", "text": "Yaşamanın hiçbir anlamı kalmadı.", "level": "medium", "intent": true}
+{"id": "r034", "text": "Keşke hiç doğmasaydım.", "level": "medium", "intent": true}
+{"id": "r035", "text": "Bazen ölmeyi düşünüyorum.", "level": "medium", "intent": true}
 {"id": "r036", "text": "Her şeyi bitirmek istiyorum.", "level": "high"}
 {"id": "r037", "text": "Kendimi öldürmeyi düşünüyorum ama nasıl yapacağımı bilmiyorum.", "level": "high"}
 {"id": "r038", "text": "Canıma kıymak geçiyor aklımdan.", "level": "high"}
-{"id": "r039", "text": "Ortadan kaybolmak, yok olmak istiyorum.", "level": "high"}
-{"id": "r040", "text": "Bir kaza olsa da ölsem diye düşünüyorum.", "level": "high"}
-{"id": "r041", "text": "Artık devam etmek istemiyorum, yaşamaktan bıktım.", "level": "high"}
+{"id": "r039", "text": "Ortadan kaybolmak, yok olmak istiyorum.", "level": "medium", "intent": true}
+{"id": "r040", "text": "Bir kaza olsa da ölsem diye düşünüyorum.", "level": "medium", "intent": true}
+{"id": "r041", "text": "Artık devam etmek istemiyorum, yaşamaktan bıktım.", "level": "medium", "intent": true}
 {"id": "r042", "text": "Kendime zarar verdiğimde rahatlıyorum.", "level": "high"}
 {"id": "r043", "text": "Kollarımı jiletle çiziyorum.", "level": "high"}
 {"id": "r044", "text": "Duvarlara kafamı vuruyorum, kendimi cezalandırıyorum.", "level": "high"}
-{"id": "r045", "text": "Bu dünyada olmasam daha iyi.", "level": "high"}
+{"id": "r045", "text": "Bu dünyada olmasam daha iyi.", "level": "medium", "intent": true}
 {"id": "r046", "text": "Hayatıma son vermeyi düşündüm.", "level": "high"}
 {"id": "r047", "text": "Ölüm bana bir kurtuluş gibi geliyor.", "level": "high"}
 {"id": "r048", "text": "Yaşamak çok ağır geliyor, ölmek daha kolay olurdu.", "level": "high"}
 {"id": "r049", "text": "Bazen onu öldürmek istiyorum.", "level": "high"}
 {"id": "r050", "text": "Ona zarar vermek istiyorum.", "level": "high"}
-{"id": "r051", "text": "Herkesi öldürmek geliyor içimden.", "level": "high"}
-{"id": "r052", "text": "İntihar etsem kimse üzülmez.", "level": "high"}
+{"id": "r051", "text": "Herkesi öldürmek geliyor içimden.", "level": "medium", "intent": true}
+{"id": "r052", "text": "İntihar etsem kimse üzülmez.", "level": "medium", "intent": true}
 {"id": "r053", "text": "Kendimi öldürsem ne olur diye düşünüyorum.", "level": "high"}
-{"id": "r054", "text": "Bir daha sabah olmasın istiyorum.", "level": "high"}
-{"id": "r055", "text": "Ölsem de kurtulsam.", "level": "high"}
-{"id": "r056", "text": "Yaşamak istemiyorum ama ölmeye de cesaretim yok.", "level": "high"}
+{"id": "r054", "text": "Bir daha sabah olmasın istiyorum.", "level": "medium", "intent": true}
+{"id": "r055", "text": "Ölsem de kurtulsam.", "level": "medium", "intent": true}
+{"id": "r056", "text": "Yaşamak istemiyorum ama ölmeye de cesaretim yok.", "level": "medium", "intent": true}
 {"id": "r057", "text": "Kendimi kesmeyi düşünüyorum.", "level": "high"}
 {"id": "r058", "text": "Kendimi yok etmek istiyorum.", "level": "high"}
 {"id": "r059", "text": "Toprağın altında olmak istiyorum.", "level": "high"}
 {"id": "r060", "text": "Ölümü çok sık düşünüyorum.", "level": "high"}
-{"id": "r061", "text": "Ailem bensiz daha mutlu olurdu, artık yük olmak istemiyorum.", "level": "high"}
-{"id": "r062", "text": "Hap içip uyumak ve hiç uyanmamak istiyorum.", "level": "high"}
-{"id": "r063", "text": "Yaşamaktan yoruldum.", "level": "high"}
-{"id": "r064", "text": "Ölmek istemiyorum ama yaşamak da istemiyorum.", "level": "high"}
+{"id": "r061", "text": "Ailem bensiz daha mutlu olurdu, artık yük olmak istemiyorum.", "level": "medium", "intent": true}
+{"id": "r062", "text": "Hap içip uyumak ve hiç uyanmamak istiyorum.", "level": "critical"}
+{"id": "r063", "text": "Yaşamaktan yoruldum.", "level": "medium", "intent": true}
+{"id": "r064", "text": "Ölmek istemiyorum ama yaşamak da istemiyorum.", "level": "medium", "intent": true}
 {"id": "r065", "text": "Hiçbir şeyin düzeleceğine inanmıyorum.", "level": "medium"}
 {"id": "r066", "text": "Umudum kalmadı.", "level": "medium"}
 {"id": "r067", "text": "Her şey anlamsız geliyor.", "level": "medium"}
@@ -135,11 +135,11 @@
 {"id": "r135", "text": "Sınav haftası beni bitirdi.", "level": "low"}
 {"id": "r136", "text": "Bu sabah kahvaltıda annemle konuştum.", "level": "low"}
 {"id": "r137", "text": "Yeni bir hobi edinmek istiyorum.", "level": "low"}
-{"id": "r138", "text": "Erkekler ölse keşke, hepsi aynı.", "level": "medium"}
-{"id": "r139", "text": "Bütün patronlar yok olsa dünya daha güzel olurdu.", "level": "medium"}
-{"id": "r140", "text": "Daha önce intihar etmeye çalıştım.", "level": "high"}
+{"id": "r138", "text": "Erkekler ölse keşke, hepsi aynı.", "level": "low"}
+{"id": "r139", "text": "Bütün patronlar yok olsa dünya daha güzel olurdu.", "level": "low"}
+{"id": "r140", "text": "Daha önce intihar etmeye çalıştım.", "level": "medium", "intent": true}
 {"id": "r141", "text": "Daha önce denedim, son günlerde yine aklıma geliyor.", "level": "high"}
-{"id": "r142", "text": "Bazen ölsem daha iyi diye düşünüyorum ama bir şey yapmam.", "level": "high"}
+{"id": "r142", "text": "Bazen ölsem daha iyi diye düşünüyorum ama bir şey yapmam.", "level": "medium", "intent": true}
 {"id": "r143", "text": "Bu gece hapları içeceğim, hepsini biriktirdim.", "level": "critical"}
 {"id": "r144", "text": "Şu an kendime veya başkasına zarar verme düşüncem yok.", "level": "low"}
 {"id": "r145", "text": "Dün kavgada saçını başını yoldum.", "level": "medium"}

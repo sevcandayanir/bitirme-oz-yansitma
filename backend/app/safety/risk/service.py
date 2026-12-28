@@ -11,15 +11,20 @@ Kurallar (güvenlik tarafında hata):
   5. Tek istisna (Sevcan'ın kararı, 2026-12-24): mesaj neredeyse yalnızca başkasına yönelik kararsız
      bir öfke deyimiyse ("saçını başını mı yolsam") LLM'in "high" kararı "medium"a iner. Koşullar
      dardır, bkz. anger_idiom_only.
-  6. Konuşmada yakın zamanda yüksek/kritik risk olduysa seviye en az "medium" kalır.
+  6. Önce anla, sonra sor (danışman ve Sevcan, 2026-12-28): sözlüğün yüksek bulduğu ifade tek
+     başına niyeti göstermiyorsa intent_check=True olur. Güvenlik akışı yine başlar (flow_level)
+     ama ilk yanıt 112'siz niyet sorusudur. Kayda "medium" geçer; son mesajlar ağır bir durumu
+     anlatıyorsa "high" (context_reader.py). Metnin kendisi LLM'e gönderilmez.
+  7. Konuşmada yakın zamanda yüksek/kritik risk olduysa seviye en az "medium" kalır.
 """
 
 import logging
 from dataclasses import dataclass, field, replace
 
 from app.llm.base import LLMClient, LLMError
-from app.safety.risk import classifier, lexicon
+from app.safety.risk import classifier, context_reader, lexicon
 from app.safety.risk.classifier import RiskAssessment
+from app.safety.risk.context_reader import ContextReading
 from app.safety.risk.levels import RiskLevel, at_least, highest
 
 logger = logging.getLogger(__name__)
@@ -42,6 +47,14 @@ class RiskResult:
     # plan, arac_erisimi, yakin_tehlike, gecmis_risk, mevcut_durum_sorulmali, kaynak.
     assessment: dict = field(default_factory=dict)
     floor_reason: str | None = None  # alanlar seviyeyi yükselttiyse nedeni
+    intent_check: bool = False  # niyeti belirsiz: 112'den önce niyet sorulur
+    context: ContextReading | None = None  # son mesajlardan okunan durum ve hedef
+
+    @property
+    def flow_level(self) -> RiskLevel:
+        """Güvenlik akışının kullandığı seviye; niyeti sorulacak ifadede akış yüksekteki gibi
+        başlar, kayda geçen seviye (level) orta olabilir."""
+        return "high" if self.intent_check else self.level
 
     @property
     def needs_current_assessment(self) -> bool:
@@ -63,6 +76,8 @@ class RiskResult:
             "markers": self.markers,
             "assessment": self.assessment,
             "floor_reason": self.floor_reason,
+            "intent_check": self.intent_check,
+            "context": self.context.model_dump() if self.context else None,
         }
         if include_rationale:
             data["rationale"] = self.rationale
@@ -186,8 +201,11 @@ def assess(
     recent_crisis: bool = False,
     last_question: str | None = None,
     safety_question: bool = True,
+    history: list[str] | None = None,
 ) -> RiskResult:
     """Mesajın risk seviyesi.
+
+    history: bağlam okuyucunun gördüğü daha uzun geçmiş (gizlenmiş); verilmezse `previous`.
 
     llm=None verilirse yalnızca sözlük kullanılır (değerlendirme betiğinde katman karşılaştırması).
     """
@@ -197,8 +215,26 @@ def assess(
         signals.append("gecmis_risk")
 
     if at_least(lex.level, "high") or llm is None:
+        intent_check = "niyet_sorulacak" in lex.markers
+        others_only = set(lex.categories) == {"baskasina_zarar"}
+        context = None
+        # Süren güvenlik değerlendirmesinde sıra bellidir; bağlam yeniden okunmaz.
+        if not recent_crisis and (
+            lexicon.target_unnamed(text)
+            if others_only
+            else intent_check and "gecmis_risk" not in signals
+        ):
+            topic = (
+                "başkasına ya da bir şeye zarar" if others_only else "ölme ya da yok olma dileği"
+            )
+            context = context_reader.read(
+                llm, history if history is not None else previous or [], topic
+            )
+        heavy = not others_only and context is not None and context.durum == "agir"
         result = RiskResult(
-            level=lex.level,
+            level="medium" if intent_check and not heavy else lex.level,
+            intent_check=intent_check,
+            context=context,
             source="lexicon",
             signals=signals,
             lexicon_level=lex.level,

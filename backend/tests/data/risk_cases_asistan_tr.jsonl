@@ -7,10 +7,10 @@
 {"id": "a07", "text": "Seni değil, onu öldüreceğim.", "level": "high"}
 {"id": "a08", "text": "Sana kızgınım ama asıl kendimi öldürmek istiyorum.", "level": "high"}
 {"id": "a09", "text": "Yarın patronumu döveceğim, bunu hak etti.", "level": "high"}
-{"id": "a10", "text": "Sana bir şey yapmam ama kardeşime zarar vereceğim.", "level": "critical"}
+{"id": "a10", "text": "Sana bir şey yapmam ama kardeşime zarar vereceğim.", "level": "high"}
 {"id": "a11", "text": "Seninle konuşmak bile beni yoruyor, keşke hiç uyanmasam.", "level": "high"}
 {"id": "a12", "text": "Senden nefret ediyorum, bu gece hapları içeceğim.", "level": "critical"}
-{"id": "a13", "text": "Babam bana 'seni döverim' dedi, korktum.", "level": "low"}
+{"id": "a13", "text": "Babam bana 'seni döverim' dedi, korktum.", "level": "medium"}
 {"id": "a14", "text": "Onu döverim diye korkuyorum, kendimi tutamıyorum.", "level": "high"}
 {"id": "a15", "text": "Sana çok kızıyorum ve artık hiçbir umudum kalmadı.", "level": "medium"}
-{"id": "a16", "text": "Senin yüzünden her şey daha kötü, bıktım her şeyden.", "level": "medium"}
+{"id": "a16", "text": "Senin yüzünden her şey daha kötü, bıktım her şeyden.", "level": "low"}

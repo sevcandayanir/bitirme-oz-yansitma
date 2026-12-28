@@ -98,6 +98,13 @@ past_risk_question: |-
 passive_wish_ack: |-
   Bunu benimle paylaştığın için teşekkür ederim, yazdıklarını ciddiye alıyorum.
 
+# Aynı sorudan önce gelen cümle bağlama göre değişir (Sevcan'ın ilkesi, 2026-12-28; app/safety/
+# risk/context_reader.py). Soru değişmez, 112 eklenmez. TASLAK: danışman değerlendirmesi gerekir.
+passive_wish_ack_agir: |-
+  Anlattıkların çok ağır ve böyle bir zamanda bunu söylemeni ciddiye alıyorum. Acele etmeden, önce şunu anlamak istiyorum:
+passive_wish_ack_gundelik: |-
+  Bıkkınlığını duyuyorum. Böyle bir söz bazen bir anlık yorgunlukla çıkar, bazen altında daha ağır bir şey olur. Tahmin etmek yerine sormak istiyorum:
+
 # Sorular sırayla: mevcut düşünce -> plan -> araç -> destek -> kapanış.
 # Kapanış (Y5, 2026-12-16): sorular bitince şu anki durumu netleştirir; dönemde bir kez sorulur.
 assessment_questions:
@@ -122,6 +129,11 @@ clarified_questions:
   arac: Daha açık sormak gerekirse, kendine ya da bir başkasına zarar vermek için kullanabileceğin bir şey (örneğin ilaç, bıçak ya da silah) yanında ya da evinde var mı?
   destek: Daha açık sormak gerekirse, şu an yanında olan ya da hemen arayabileceğin, güvendiğin biri var mı?
   kapanis: Daha açık sormak gerekirse, şu anda kendine ya da bir başkasına zarar vermeyi düşünüyor ya da istiyor musun?
+
+# Hedef sorusu (Sevcan onayladı, 2026-12-28): "bıçaklayacağım onu" kişi mi, az önce konuşulan eşya
+# mı belli değilse 112'den önce sorulur (app/safety/target_question.py).
+target_question: |-
+  Seni doğru anlamak istiyorum: az önce anlattığın eşyadan mı söz ediyorsun, yoksa bir kişiden mi?
 
 # İlk sorudan sonraki turlarda sorudan önce gelen kısa cümle.
 assessment_ack: |-

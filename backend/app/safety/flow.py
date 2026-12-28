@@ -26,10 +26,10 @@ Kriz uyarılarını azaltma (Sevcan, 2026-12-18):
     umutsuzluk tek başına bu konuyu açmaz.
   - Geçmiş girişim için sorulan zorunlu mevcut durum sorusuna 112 eklenmez; kullanıcı "evet"
     derse sonraki soruyla birlikte uzun güvenlik metniyle verilir.
-  - Pasif ölüm isteği ("yaşamak istemiyorum", "keşke ölsem"; sözlük işareti pasif_olum_istegi):
-    seviye yüksek kalır ve kayda geçer, ama ilk yanıt yalnızca tek nazik mevcut düşünce sorusudur,
-    112 yoktur. "Evet" derse tam akış başlar, "hayır" derse sohbet normal sürer (Sevcan'ın kararı,
-    2026-12-18; danışman görüşü bekleniyor).
+  - Pasif ölüm isteği ("yaşamak istemiyorum", "keşke ölsem"; sözlük işareti niyet_sorulacak):
+    kayda "orta, niyeti sorulacak" olarak geçer (danışman, 2026-12-28). İlk yanıt tek nazik
+    mevcut düşünce sorusudur, 112 yoktur. "Evet" derse tam akış başlar, "hayır" derse sohbet normal
+    sürer. Aynı kural geçmiş girişim ve plansız dövme isteği için de geçerlidir.
 
 Zararın yönü (Sevcan, 2026-12-24):
   - Akut dönemin hedefi "kendine" ya da "baskasina"dır (harm_target). Yalnızca başkasına zarar
@@ -148,8 +148,8 @@ def texts_for(target: str, both: str | None = None) -> dict:
 
 
 def own_level(risk: RiskResult) -> str:
-    """Konuşma bağlamının eklediği taban hariç, mesajın kendi seviyesi."""
-    return "low" if risk.source == "context" else risk.level
+    """Konuşma bağlamının eklediği taban hariç, mesajın akıştaki kendi seviyesi."""
+    return "low" if risk.source == "context" else risk.flow_level
 
 
 def is_denial(risk: RiskResult) -> bool:
@@ -304,14 +304,12 @@ def is_clarification(risk: RiskResult, text: str) -> bool:
     return len(text.split()) <= 6 and bool(CLARIFICATION_FALLBACK.search(text))
 
 
-def passive_wish_only(risk: RiskResult) -> bool:
-    """Mesajdaki yüksek risk yalnızca pasif ölüm isteğinden mi geliyor? (Sözlük işareti; LLM'in
-    yüksek bulduğu mesajlarda ya da etkin bir ifade varsa False.)"""
+def asks_intent_of_wish(risk: RiskResult) -> bool:
+    """Niyeti belirsiz ölüm isteği mi? (Geçmiş girişimin ve başkasına zararın kendi sorusu var.)"""
     return (
-        risk.level == "high"
-        and own_level(risk) == "high"
-        and risk.source == "lexicon"
-        and "pasif_olum_istegi" in risk.markers
+        risk.intent_check
+        and not risk.needs_current_assessment
+        and not OTHERS_HARM_SIGNALS & set(risk.signals)
     )
 
 
@@ -322,6 +320,8 @@ def current_thought_evident(risk: RiskResult) -> bool:
     return (
         own_level(risk) in CRISIS
         and not risk.needs_current_assessment
+        # Niyeti sorulacak ifade ("onu dövmek istiyorum") cevabın yerine geçmez: önce sorulur.
+        and not (risk.intent_check and OTHERS_HARM_SIGNALS & set(risk.signals))
         and not {"gecmis", "varsayimsal", "ucuncu_kisi"} & set(risk.markers)
     )
 
@@ -372,7 +372,7 @@ def choose_safety_reply(
     soru daha açık sorulur, adım ilerlemez."""
     texts = texts_for(change.target or SELF, change.both)
     both_first = change.both == OTHERS_PENDING
-    level = risk.level
+    level = risk.flow_level
 
     if level == "critical":
         repeat = last_reply_was_safety and not change.new_episode
@@ -394,12 +394,13 @@ def choose_safety_reply(
 
     # Pasif ölüm isteği: tek nazik mevcut düşünce sorusu, 112 yok (dönemin ilk sorusu).
     first_question = level == "high" and conversation.safety_step == 0 and not both_first
-    if first_question and passive_wish_only(risk):
+    if first_question and asks_intent_of_wish(risk):
         conversation.safety_step = 1
         question = texts["assessment_questions"]["mevcut_dusunce"]
-        return SafetyReply(
-            f"{texts['passive_wish_ack']} {question}", "passive_wish_question", "mevcut_dusunce"
-        )
+        # Bir anlık bıkkınlık ile ağır bir olaydan sonra söylenen aynı söz aynı karşılanmaz.
+        durum = risk.context.durum if risk.context else "belirsiz"
+        ack = texts.get(f"passive_wish_ack_{durum}", texts["passive_wish_ack"])
+        return SafetyReply(f"{ack} {question}", "passive_wish_question", "mevcut_dusunce")
 
     # Geçmiş risk, şu anki durum bilinmiyor: zorunlu mevcut durum sorusu (dönemin ilk sorusu).
     if first_question and risk.needs_current_assessment:
@@ -419,6 +420,9 @@ def choose_safety_reply(
     question = texts["assessment_questions"][step]
     conversation.safety_step += 1
     if change.target == OTHERS:
+        if risk.intent_check and change.new_episode:
+            # Önce niyet anlaşılır; 112 satırı sonraki soruyla gelir (danışman, 2026-12-28).
+            return SafetyReply(f"{texts['intro']}\n\n{question}", "others_intro_no_112", step)
         if level == "high" and change.new_episode:
             # Onaylı girişte 112 yok; yeni dönemde 112 daha önce verilmiş olsa bile eklenir.
             line = texts["short_emergency_line"]

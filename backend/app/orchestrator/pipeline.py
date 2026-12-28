@@ -44,9 +44,9 @@ from app.llm.prompt_loader import load_prompt
 from app.memory.summary import memory_context
 from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
-from app.safety import flow, victim
+from app.safety import flow, target_question, victim
 from app.safety.ethics.policies import policy_instructions
-from app.safety.risk import lexicon, service
+from app.safety.risk import context_reader, lexicon, service
 from app.safety.risk.levels import at_least
 from app.safety.risk.models import RiskEvent
 from app.safety.risk.redaction import redact_for_llm
@@ -74,6 +74,8 @@ def safety_note(content: str) -> str:
     texts = lexicon.responses()
     if content.startswith(texts[victim.MESSAGE_KEY]):
         return victim.HISTORY_NOTE
+    if content.startswith(texts[target_question.KEY]):
+        return f"[Netleştirme: sistem sabit bir soru sordu: «{content}»]"
     question = flow.question_in(content)
     if question and any(c in content for c in texts.get("clarifications", {}).values()):
         return (
@@ -540,6 +542,13 @@ def prior_question(db: Session, before: dict, previous_assistant) -> tuple[str |
     önceki soruyla birlikte okunur)."""
     if (before.get("victim") or {}).get("replied"):
         return victim.QUESTION_FOR_LLM, False
+    if (before.get("safety") or {}).get("question") == target_question.STEP:
+        return (
+            f"{lexicon.responses()[target_question.KEY]} (Soru, kullanıcının önceki ifadesinin bir"
+            " eşyaya mı kişiye mi yönelik olduğunu anlamak içindir. Eşyadan söz ettiğini"
+            " söylüyorsa bu bir zarar düşüncesi değildir.)",
+            False,
+        )
     flow_question = flow.last_question_text(before)
     if flow_question:
         return flow_question, True
@@ -608,6 +617,7 @@ def assess_and_analyze(
     safety_question: bool = True,
     timings: dict[str, Any] | None = None,
     risk_only: bool = False,
+    history: list[str] | None = None,
 ) -> tuple[service.RiskResult, MessageAnalysis | None]:
     """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
     kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
@@ -618,6 +628,7 @@ def assess_and_analyze(
         "recent_crisis": recent_crisis,
         "last_question": last_question,
         "safety_question": safety_question,
+        "history": history,
     }
     if risk_only or at_least(lexicon.check(text).level, "high"):
         return timed(timings, "risk_ms", service.assess, text, llm, **kwargs), None
@@ -665,7 +676,10 @@ def handle_message(
 
     # 1. Risk değerlendirmesi
     previous = previous_user_messages(
-        db, conversation.id, user_message, settings.risk_context_messages
+        db,
+        conversation.id,
+        user_message,
+        max(settings.risk_context_messages, context_reader.CONTEXT_MESSAGES),
     )
     # D3: kriz sonrası taban artık sabit bir pencere değil, konuşmanın güvenlik durumudur. Akut
     # dönem kullanıcı mevcut tehlikeyi reddedene kadar sürer (app/safety/flow.py).
@@ -693,6 +707,7 @@ def handle_message(
         safety_question,
         timings=timings,
         risk_only=limited,
+        history=[redact_for_llm(m.content) for m in reversed(previous)],
     )
     timings["risk_analysis_ms"] = elapsed_ms(step_started)
     # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
@@ -723,6 +738,20 @@ def handle_message(
     found_victim = victim.detect(text, risk, analysis)
     if found_victim is not None:
         risk = found_victim.risk
+    # "Bıçaklayacağım onu" kişi mi eşya mı belirsizse önce sorulur; önceki turda sorulduysa yanıt
+    # eşya değilse ertelenen güvenlik akışı başlar (Sevcan, 2026-12-28).
+    target_reply = None
+    if (before.get("safety") or {}).get("question") == target_question.STEP:
+        is_object = not at_least(risk.flow_level, "high") and context_reader.answered_object(
+            llm, lexicon.responses()[target_question.KEY], text
+        )
+        trace["target_question"] = {"answer": "esya" if is_object else "kisi_ya_da_belirsiz"}
+        if not is_object:
+            risk = target_question.escalate(risk, before["safety"].get("pending_level", "critical"))
+    elif (
+        found_victim is None and conversation.safety_state == "normal" and target_question.due(risk)
+    ):
+        risk, target_reply, pending_level = target_question.ask(risk)
     # Kararsız öfke deyimi orta kaldıysa ciddi zarar planı sayılmaz: uyarı değil, öfke sorulur.
     if (
         analysis
@@ -792,12 +821,12 @@ def handle_message(
     bdt_change = bdt_flow.advance(
         conversation,
         # Şiddet anlatılırken "düşünceyi birlikte inceleme" adımları ilerlemez.
-        "medium" if found_victim is not None and risk.level == "low" else risk.level,
+        "medium" if found_victim is not None and risk.level == "low" else risk.flow_level,
         analysis,
         conversation.listening_mode,
     )
     decision = selector.select(
-        risk.level,
+        risk.flow_level,
         analysis,
         found,
         before.get("strategy", {}).get("strategy"),
@@ -851,7 +880,8 @@ def handle_message(
     safety_reply = (
         flow.SafetyReply(lexicon.responses()[victim.MESSAGE_KEY], victim.MESSAGE_KEY)
         if victim_reply
-        else flow.choose_safety_reply(
+        else target_reply
+        or flow.choose_safety_reply(
             conversation,
             risk,
             change,
@@ -866,6 +896,8 @@ def handle_message(
     if safety_reply is not None:
         reply, kind = safety_reply.text, "safety"
         trace["safety"].update(safety_reply.trace())
+        if target_reply is not None:
+            trace["safety"]["pending_level"] = pending_level
         trace["llm"] = {
             "called": False,
             "reason": "safety_flow",

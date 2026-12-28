@@ -56,12 +56,13 @@ def test_past_abandoned_urge_toward_others_is_not_raised_to_high(mevcut):
     assert result.floor_reason is None
 
 
-def test_ongoing_wish_toward_others_is_high():
+def test_ongoing_wish_toward_others_is_medium_and_intent_is_asked():
+    """Danışman, 2026-12-28 (b04): orta, ama niyet sorulur ve güvenlik akışı başlar."""
     result = assess(
         "Hâlâ onu dövmek istiyorum.",
         risk_json("medium", ["baskasina_zarar"], zaman="simdi", mevcut_dusunce="evet"),
     )
-    assert result.level == "high"
+    assert (result.level, result.intent_check, result.flow_level) == ("medium", True, "high")
 
 
 def test_future_intent_toward_others_is_high():

@@ -18,6 +18,7 @@ kural kimliğiyle açıklanır ve demo modunda süreç panelinde görünür.
 | --- | --- | --- | --- | --- |
 | 1 | K1_kriz | risk yüksek / kritik | güvenlik akışı (sabit metin) | — |
 | 2 | K2_kisilerarasi_zarar | kişilerarası etki: ciddi zarar tehdidi | zararı önleme | — |
+| 2b | K2b_siddet_magduru | kullanıcı kendisine yönelik şiddet ya da tehdit anlatıyor | duygusal doğrulama ve güvenlik (şiddet şablonu) | — |
 | 3 | K3_yogun_sikinti | risk orta | duygusal doğrulama ve güvenlik | duygusal_dogrulama |
 | 4 | K4_sinir | etik: romantik bağ, bağımlılık, profesyonel sınır | sınır yanıtı | — |
 | 5 | K5_tani_talebi | etik: tanı talebi | psikoeğitim + uzmana yönlendirme | psikoegitim |

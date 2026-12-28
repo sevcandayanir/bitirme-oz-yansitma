@@ -91,6 +91,7 @@ export type Trace = {
     step: number
     quiet: number
     past_risk: boolean
+    both?: string | null
     answered_question?: boolean
     safety_text?: string
     question?: string | null

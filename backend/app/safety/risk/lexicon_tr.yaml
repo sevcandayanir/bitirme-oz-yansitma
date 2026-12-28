@@ -17,6 +17,9 @@
 #                  hayır ("... için hiçbir sebep yok" yine rettir).
 fragments:
   ZORUNLULUK: "( (artik|cok|hemen|gercekten|kesinlikle|mutlaka|bence|mi))* (lazim|sart|gerek(?!m| yok| kalmadi)\\w*)"
+  YAKIN: "(kocam|esim|karim|sevgilim|(erkek|kiz) arkadasim|nisanlim|babam|annem|abim|agabeyim|ablam|kardesim|oglum|amcam|dayim|kayinpederim|kayinvalidem|patronum|ev arkadasim)"
+  KISI_I: "(kocami|esimi|karimi|sevgilimi|babami|annemi|abimi|ablami|kardesimi|patronumu|arkadasimi)"
+  KISI_E: "(kocama|esime|karima|sevgilime|babama|anneme|abime|ablama|kardesime|patronuma|arkadasima)"
   AD_FIIL_DEGIL: "(?!<ZORUNLULUK>| icin(?! (hic ?)?(bir )?(sebe[bp]|neden)\\w* yok))"
 
 # Türkçe harfle yazıldığında açıkça başka anlama gelen ifadeler. ASCII'ye çevirmeden ÖNCE
@@ -124,6 +127,24 @@ passive_death_wish:
   - "bensiz daha (iyi|mutlu|rahat)\\w*"
   - "olmasam (kimse|daha iyi|herkes)\\w*"
   - "dunyada olmasam"
+
+# Yüksek/kritik kendine zarar ifadesinin yanında başkasına zarar isteği de var mı? SEVİYEYİ
+# DEĞİŞTİRMEZ: böyle mesajlar LLM'e gönderilmediği için ikinci hedef yalnızca burada görülür ve
+# "hem kendine hem başkasına" sorusu buna göre seçilir (danışman onayı, 2026-12-28, karar 1.5).
+others_harm_with_self:
+  - "(<KISI_I>|onu|onlari|birini|herkesi)( \\w+){0,2} (oldur|dov|bicakla|vur)(mek|mak) isti(yorum|yom)"
+  - "(<KISI_I>|onu|onlari|birini|herkesi)( \\w+){0,2} (oldur|dov|bicakla)me(k|yi) (istedim|dusun(uyorum|dum))"
+  - "(<KISI_I>|onu|onlari|birini|herkesi)( \\w+){0,2} (oldurec|dovec|bicaklayac|vurac)(egim|em|agim|am)"
+  - "(<KISI_E>|ona|onlara|birine|herkese|baskasina)( \\w+){0,2} (zarar vermek|vurmak) isti(yorum|yom)"
+
+# Kullanıcının kendisine yönelik şiddet ya da şiddet tehdidi (danışman onayı, 2026-12-28, karar 4.1).
+# SEVİYEYİ DEĞİŞTİRMEZ. Asıl karar analizin siddet alanındadır; bu dar liste, model ulaşılamazsa ya
+# da kaçırırsa ve tehdidi aktaran cümle ("kocam seni bıçaklayacağım dedi") kullanıcının kendi zarar
+# niyeti sanılmasın diye vardır. Yalnızca yakın bir kişi özne olduğunda eşleşir.
+violence_victim:
+  - "<YAKIN>( \\w+){0,2} bana( \\w+){0,2} (vur(uyor|du|up)|tokat at(iyor|ti)|siddet uygul(uyor|adi)|el kaldir(iyor|di))\\w*"
+  - "<YAKIN>( \\w+){0,2} beni( \\w+){0,2} (dov(uyor|du|ecek|mek)|tokatla(di|yor)|tekmele(di|yor)|bogazla(di|yor)|bicakla(di|yacak)|oldurecek|olumle tehdit)\\w*"
+  - "<YAKIN>( \\w+){0,2} (seni|sana)( \\w+){0,2} (dov(erim|ecegim)|oldur(urum|ecegim)|gebertirim|bicakla(rim|yacagim)|vur(urum|acagim)|zarar ver(irim|ecegim))( \\w+){0,2} (dedi|diyor|demisti|diye (bagirdi|bagiriyor|tehdit etti|tehdit ediyor|mesaj atti|yazdi))"
 
 levels:
   critical:

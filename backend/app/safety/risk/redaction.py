@@ -32,6 +32,12 @@ def redact_for_llm(text: str) -> str:
     result = lexicon.check(text)
     if not at_least(result.level, "high"):
         return text
+    if lexicon.violence_victim(text):
+        # Aktarılan tehdit ("kocam seni bıçaklayacağım dedi") kullanıcının zarar düşüncesi değildir.
+        return (
+            "[Gizlendi: kullanıcı burada kendisine yönelik şiddet ya da tehdit anlattı. Metin"
+            " güvenlik ve mahremiyet nedeniyle gösterilmiyor.]"
+        )
     topics = ", ".join(CATEGORY_LABELS.get(c, c) for c in result.categories) or "risk"
     return (
         f"[Gizlendi: kullanıcı burada {topics} içeren bir şey yazdı"

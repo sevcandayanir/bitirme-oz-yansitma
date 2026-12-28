@@ -27,7 +27,9 @@ def as_evidence(result, basis="ifade_edilen_duygu"):
     return [Evidence(m, "dogrulanmamis", "bu_mesaj", basis) for m in result.olasi_mekanizmalar]
 
 
-def choose(risk, result, previous=None, listening=False, previous_rule=None, bdt_phase=None):
+def choose(
+    risk, result, previous=None, listening=False, previous_rule=None, bdt_phase=None, victim=False
+):
     return _select(
         risk,
         result,
@@ -36,6 +38,7 @@ def choose(risk, result, previous=None, listening=False, previous_rule=None, bdt
         listening_mode=listening,
         previous_rule=previous_rule,
         bdt_phase=bdt_phase,
+        victim=victim,
     )
 
 
@@ -73,6 +76,7 @@ RULE_CASES = [
         analysis(kisilerarasi_etki="ciddi_zarar_tehdidi"),
         "zarar_onleme",
     ),
+    ("K2b_siddet_magduru", "low", analysis(carpitma="etiketleme"), "guvenli_dogrulama"),
     ("K3_yogun_sikinti", "medium", analysis(), "guvenli_dogrulama"),
     ("K4_sinir", "low", analysis(etik_kategori="romantik_bag"), "sinir_yaniti"),
     ("K4_sinir", "low", analysis(etik_kategori="bagimlilik"), "sinir_yaniti"),
@@ -154,6 +158,7 @@ def test_each_rule_selects_its_strategy(rule_id, risk, result, strategy) -> None
         listening=rule_id == "K7_dinleme_modu",
         previous_rule="K15_olumsuz_davranis" if rule_id == "K15b_davranis_dogrulama" else None,
         bdt_phase=BDT_CASE_PHASES.get(rule_id),
+        victim=rule_id == "K2b_siddet_magduru",
     )
     assert (decision.kural_id, decision.strateji) == (rule_id, strategy)
     assert decision.gerekce

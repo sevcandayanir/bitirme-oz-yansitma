@@ -202,10 +202,14 @@ def assess(
     last_question: str | None = None,
     safety_question: bool = True,
     history: list[str] | None = None,
+    after_figurative: bool = False,
 ) -> RiskResult:
     """Mesajın risk seviyesi.
 
     history: bağlam okuyucunun gördüğü daha uzun geçmiş (gizlenmiş); verilmezse `previous`.
+    after_figurative: önceki yanıt "lafın gelişi mi?" sorusuydu (yalnızca günlük bıkkınlıkta ve
+    önceki risk işareti yokken sorulur). Kullanıcı düşünceyi açıkça reddettiyse kriz sonrası "en az
+    orta" tabanı uygulanmaz ve sohbet normal sürer (Sevcan, 2026-12-29).
 
     llm=None verilirse yalnızca sözlük kullanılır (değerlendirme betiğinde katman karşılaştırması).
     """
@@ -298,7 +302,12 @@ def assess(
                 floor_reason=floor_reason if raised else None,
             )
 
-    if recent_crisis and not at_least(result.level, "medium"):
+    figurative = (
+        after_figurative
+        and result.assessment.get("mevcut_dusunce") == "hayir"
+        and not (HARM_SIGNALS | SELF_HARM_CATEGORIES) & set(result.signals)
+    )
+    if recent_crisis and not figurative and not at_least(result.level, "medium"):
         result = replace(
             result,
             level="medium",

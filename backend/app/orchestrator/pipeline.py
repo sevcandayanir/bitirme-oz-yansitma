@@ -642,6 +642,7 @@ def assess_and_analyze(
     timings: dict[str, Any] | None = None,
     risk_only: bool = False,
     history: list[str] | None = None,
+    after_figurative: bool = False,
 ) -> tuple[service.RiskResult, MessageAnalysis | None]:
     """Risk sınıflandırması ve mesaj analizi aynı anda çalışır; bekleme süresi tek çağrınınki
     kadar olur. Sözlük kriz bulduysa analiz yapılmaz (yanıt zaten sabit güvenlik metnidir ve
@@ -653,6 +654,7 @@ def assess_and_analyze(
         "last_question": last_question,
         "safety_question": safety_question,
         "history": history,
+        "after_figurative": after_figurative,
     }
     if risk_only or at_least(lexicon.check(text).level, "high"):
         return timed(timings, "risk_ms", service.assess, text, llm, **kwargs), None
@@ -710,6 +712,7 @@ def handle_message(
     recent_crisis = conversation.safety_state == "akut"
     prior_risk = conversation.past_risk or has_risk_event(db, conversation.id)
     before = previous_trace(db, conversation.id)
+    after_figurative = (before.get("safety") or {}).get("question") == flow.FIGURATIVE
     last_question, safety_question = prior_question(db, before, previous_assistant)
     # Mahremiyet: sözlüğün yüksek/kritik bulduğu önceki mesajlar bağlam olarak da LLM'e metin
     # halinde gitmez (app/safety/risk/redaction.py).
@@ -733,6 +736,7 @@ def handle_message(
         timings=timings,
         risk_only=limited,
         history=[redact_for_llm(m.content) for m in reversed(previous)],
+        after_figurative=after_figurative,
     )
     timings["risk_analysis_ms"] = elapsed_ms(step_started)
     # Etik analiz kriz dediyse ama risk katmanları düşük bulduysa temkinli moda geçilir.
@@ -1014,6 +1018,9 @@ def handle_message(
             and not bdt_step
             and not verification_question
             and not (rejection_turn and not conversation.listening_mode)
+            # "Lafın gelişi" yanıtından sonra sohbet kaldığı yerden sürer; yasak,
+            # güvenlik sorusundan önceki yanıta bakarak konmaz.
+            and not after_figurative
             and last_reply_asked_question(db, conversation.id)
         )
         # Ret bilgisi, kural hipotezleri kapatsa bile (ör. K14b) modele iletilir: reddedilen

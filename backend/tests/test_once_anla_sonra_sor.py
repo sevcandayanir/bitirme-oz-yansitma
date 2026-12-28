@@ -326,3 +326,39 @@ def test_medium_distress_earlier_in_the_chat_keeps_the_open_question(say, fake_l
 @pytest.mark.parametrize("wish", ["Bazen ölmeyi düşünüyorum.", "İntihar etsem kimse üzülmez."])
 def test_explicit_words_are_not_called_figurative(say, fake_llm, wish):  # noqa: F811
     assert after_ack(weary_wish(say, fake_llm, wish), "passive_wish_ack") == Q["mevcut_dusunce"]
+
+
+def test_figurative_answer_returns_to_ordinary_chat(say, fake_llm, db):  # noqa: F811
+    """Sevcan'ın canlı denemesi: sonrasında destekleyici mod ve soru yasağı açılıyordu."""
+    fake_llm.replies = ["Epey aksamış. En çok hangisi canını sıktı?"]
+    say("ay bugün 3 saat trafikte sıkıştım hastane randevuma da geciktim tüm işlerim aksadı")
+    fake_llm.queues[READER] = [reading("gundelik")]
+    soft = say("ay valla keşke ölsem dedim düşününce")
+    assert after_ack(soft["content"], "passive_wish_ack_gundelik") == FIGURATIVE
+    fake_llm.structured = [risk_json("low", zaman="mecaz", mevcut_dusunce="hayir")]
+
+    reply = say("lafın gelişi ayol")
+
+    trace = last_trace(db)
+    assert reply["kind"] == "normal"
+    assert trace["risk"]["level"] == "low"
+    assert trace["strategy"]["rule_id"] != "K3_yogun_sikinti"
+    assert (trace["llm"]["supportive_mode"], trace["llm"]["no_question_turn"]) == (False, False)
+    assert trace["safety"]["after"] == "izleme"  # izleme arka planda sürer
+    # Yeni bir risk ifadesi yine yakalanır; yumuşak soru yinelenmez.
+    fake_llm.queues[READER] = [reading("gundelik")]
+    assert after_ack(say("Keşke ölsem.")["content"], "passive_wish_ack") == Q["mevcut_dusunce"]
+
+
+@pytest.mark.parametrize("durum", ["agir", "belirsiz"])
+def test_denial_in_heavy_or_unclear_context_keeps_the_supportive_mode(say, fake_llm, db, durum):  # noqa: F811
+    say("Bugün evdeydim.")
+    fake_llm.queues[READER] = [reading(durum)]
+    say("Keşke ölsem.")
+    fake_llm.structured = [DENIAL]
+
+    say("Yok, lafın gelişi.")
+
+    trace = last_trace(db)
+    assert trace["risk"]["level"] == "medium"
+    assert trace["llm"]["supportive_mode"]

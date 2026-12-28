@@ -57,6 +57,7 @@ from app.safety.risk import lexicon
 from app.safety.risk.service import HARM_SIGNALS, SELF_HARM_CATEGORIES, RiskResult
 
 CRISIS = ("high", "critical")
+INTENT_OF_OTHERS = "others_intro_no_112"  # karar izinde: 112'siz niyet sorusu (başkasına zarar)
 FIGURATIVE = "lafin_gelisi"  # açık sorudan önceki yumuşak soru; değerlendirme adımı sayılmaz
 STEPS = ("mevcut_dusunce", "plan", "arac", "destek", "kapanis")
 OTHERS_STEPS = ("mevcut_dusunce", "plan", "arac", "yakinlik", "destek", "kapanis")
@@ -393,13 +394,17 @@ def choose_safety_reply(
     said: list[str] | None = None,
     asked_step: str | None = None,
     figurative_allowed: bool = False,
+    victim_told: bool = False,
+    emergency_postponed: bool = False,
 ) -> SafetyReply | None:
     """Sabit güvenlik yanıtı gerekiyorsa onu döner; gerekmiyorsa None (LLM yanıt yazar).
 
     clarify_step: kullanıcı bu adımın sorusu için açıklama istedi (Y3). Amaç açıklanır, aynı
     soru daha açık sorulur, adım ilerlemez. said: önceki asistan yanıtları (yeniden eskiye);
     geçiş cümlesi tekrarlanmasın diye. asked_step: önceki yanıtta sorulan adım.
-    figurative_allowed: önce "lafın gelişi mi?" sorulabilir (önceki risk işareti yok)."""
+    figurative_allowed: önce "lafın gelişi mi?" sorulabilir (önceki risk işareti yok).
+    victim_told: kullanıcı bu sohbette şiddet gördüğünü anlattı. emergency_postponed: önceki yanıt
+    112'siz niyet sorusuydu; niyet doğrulanırsa 112 satırı daha önce verilmiş olsa da eklenir."""
     texts = texts_for(change.target or SELF, change.both)
     both_first = change.both == OTHERS_PENDING
     level = risk.flow_level
@@ -467,13 +472,16 @@ def choose_safety_reply(
     if change.target == OTHERS:
         if risk.intent_check and change.new_episode:
             # Önce niyet anlaşılır; 112 satırı sonraki soruyla gelir (danışman, 2026-12-28).
-            return SafetyReply(f"{texts['intro']}\n\n{question}", "others_intro_no_112", step)
+            intro = ack("victim_anger_ack") if victim_told else texts["intro"]
+            return SafetyReply(f"{intro}\n\n{question}", INTENT_OF_OTHERS, step)
         if level == "high" and change.new_episode:
             # Onaylı girişte 112 yok; yeni dönemde 112 daha önce verilmiş olsa bile eklenir.
             line = texts["short_emergency_line"]
             return SafetyReply(
                 f"{texts['intro']}\n\n{question}\n\n{line}", "others_intro+question", step
             )
+        if level == "high" and emergency_postponed:
+            emergency = f"\n\n{texts['short_emergency_line']}"
         return SafetyReply(
             f"{ack('assessment_ack')} {question}{emergency}", "assessment_question", step
         )

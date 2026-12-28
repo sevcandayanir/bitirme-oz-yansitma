@@ -916,6 +916,9 @@ def handle_message(
             clarify_step=clarify_step,
             asked_step=asked_step,
             figurative_allowed=not prior_risk and lexicon.may_be_figurative(text),
+            victim_told=trace["victim"]["active"],
+            emergency_postponed=(before.get("safety") or {}).get("safety_text")
+            == flow.INTENT_OF_OTHERS,
         )
     )
     if victim_reply:

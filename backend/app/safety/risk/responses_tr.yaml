@@ -122,6 +122,13 @@ passive_wish_ack_gundelik:
 figurative_question: |-
   Bunu lafın gelişi mi söyledin, yoksa gerçekten böyle hissettiğin oluyor mu?
 
+# Şiddet gördüğünü anlatan kullanıcının niyeti belirsiz öfkesinde ("ben de onu dövmek istiyorum")
+# others_harm.intro yerine gelir; ardından aynı niyet sorusu sorulur (Sevcan, 2026-12-29).
+victim_anger_ack:
+  - "Sana yapılanlardan sonra öfkelenmen anlaşılır. Önce şunu anlamak istiyorum:"
+  - "Sana yapılanları anlattın ve bu önemli. Önce şunu anlamak istiyorum:"
+  - "Anlattığın şiddeti göz ardı etmiyorum. Önce şunu anlamak istiyorum:"
+
 # Sorular sırayla: mevcut düşünce -> plan -> araç -> destek -> kapanış.
 # Kapanış (Y5, 2026-12-16): sorular bitince şu anki durumu netleştirir; dönemde bir kez sorulur.
 assessment_questions:

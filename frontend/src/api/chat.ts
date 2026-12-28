@@ -120,6 +120,13 @@ export type Trace = {
     answered?: string | null
     active: { mechanism: string; status: string; origin: string; basis?: string | null }[]
   }
+  validation?: {
+    checked: boolean
+    reason?: string
+    attempts?: number
+    result?: string
+    findings?: { attempt: number; code: string }[]
+  }
   rag?: {
     used: boolean
     reason?: string | null

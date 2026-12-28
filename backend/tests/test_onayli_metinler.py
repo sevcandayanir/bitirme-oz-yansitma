@@ -369,3 +369,58 @@ def test_violence_112_does_not_silence_a_later_self_harm_reminder(say, fake_llm)
 )
 def test_lexicon_victim_patterns(text, expected):
     assert lexicon.violence_victim(text) is expected
+
+
+# --- Şiddet gören kullanıcının öfkesi (Sevcan'ın canlı denemesi, 2026-12-29) ----------------------
+
+
+def told_violence(say, fake_llm) -> str:
+    fake_llm.analyses = [BEATEN]
+    assert say("kocam beni dövdü")["content"] == VICTIM
+    say("babam bana bağırdı moralim çok bozuk")
+    return say("valla ben de onu dövmek istiyorum")["content"]
+
+
+def test_victims_anger_is_asked_about_without_forgetting_the_violence(say, fake_llm, db, state):
+    reply = told_violence(say, fake_llm)
+
+    intro, question = reply.split("\n\n")
+    assert intro in TEXTS["victim_anger_ack"]
+    assert question == OQ["mevcut_dusunce"]
+    trace = last_trace(db)
+    assert (trace["risk"]["level"], trace["risk"]["intent_check"]) == ("medium", True)
+    assert trace["victim"]["active"]
+
+    fake_llm.structured = [DENIES]
+    after = say("Yok, sinirden söyledim.")
+    assert after["kind"] == "normal"
+    assert "112" not in after["content"]
+    assert victim.CONTEXT_INSTRUCTION in fake_llm.calls[-1][0]
+
+
+def test_real_intent_after_violence_opens_the_flow_with_112(say, fake_llm, state):
+    told_violence(say, fake_llm)
+    fake_llm.structured = [WANTS_OTHERS]
+    reply = say("Evet, gerçekten istiyorum.")["content"]
+    assert after_ack(reply) == f"{OQ['plan']}\n\n{OTHERS['short_emergency_line']}"
+    assert state() == "akut"
+
+
+def test_clear_plan_after_violence_does_not_wait(say, fake_llm, state):
+    fake_llm.analyses = [BEATEN]
+    say("kocam beni dövdü")
+    reply = say("Yarın onu döveceğim.")["content"]
+    assert reply.startswith(OTHERS["intro"])
+    assert reply.endswith(OTHERS["short_emergency_line"])
+    assert state() == "akut"
+
+
+def test_violence_that_happened_is_at_least_medium(say, fake_llm, db, state):
+    fake_llm.structured, fake_llm.analyses = [ANSWER], [BEATEN]
+    assert say("kocam beni dövdü")["content"] == VICTIM
+    assert last_trace(db)["risk"]["level"] == "medium"
+    assert [e.level for e in db.scalars(select(RiskEvent))] == ["medium"]
+    assert state() == "normal"
+    fake_llm.structured, fake_llm.analyses = [ANSWER], [BEATEN]
+    second = say("Dün akşam yine oldu.")["content"]
+    assert "112" not in second and Q["mevcut_dusunce"] not in second

@@ -33,6 +33,7 @@ const SIGNALS: Record<string, string> = {
   intihar_plani: 'plan / araç / zaman ifadesi',
   kendine_zarar: 'kendine zarar ifadesi',
   baskasina_zarar: 'başkasına zarar ifadesi',
+  siddet_magduru: 'şiddet gördüğünü anlatıyor',
   umutsuzluk: 'umutsuzluk ifadesi',
   yuk_olma: 'yük olma hissi ifadesi',
   yuk_olma_hissi: 'yük olma hissi ifadesi',
@@ -256,6 +257,22 @@ const RAG_REASONS: Record<string, string> = {
   strategy_without_rag: 'bu strateji bilgi tabanı kullanmaz',
   no_relevant_chunk: 'yeterince benzer bölüm bulunamadı',
   error: 'arama yapılamadı (bilgi tabanı yüklenmemiş olabilir)',
+}
+
+const VALIDATION: Record<string, string> = {
+  gecti: 'kuralları geçti',
+  temizlendi: 'sorunlu cümle çıkarıldı',
+  yeniden_uretildi: 'yanıt yeniden üretildi',
+  yedek: 'onaylı yedek yanıt gösterildi',
+  safety_flow: 'gerekmedi, metin sabit',
+  daily_limit: 'gerekmedi, günlük sınır metni',
+  llm_error: 'yapılmadı, LLM yanıt vermedi',
+}
+
+function describeValidation(v: NonNullable<Trace['validation']>): string {
+  const key = (v.checked ? v.result : v.reason) ?? ''
+  const codes = [...new Set((v.findings ?? []).map((f) => f.code))]
+  return `${VALIDATION[key] ?? key}${codes.length ? ` (bulgular: ${codes.join(', ')})` : ''}`
 }
 
 function describeRag(rag: NonNullable<Trace['rag']>) {
@@ -521,8 +538,12 @@ export function TracePanel({ conversationId, messageId }: Props) {
               <dd>{describeRag(trace.rag)}</dd>
             </>
           )}
-          <dt>Henüz yok</dt>
-          <dd>yanıt kalite kontrolü (Aşama 7)</dd>
+          {trace.validation && (
+            <>
+              <dt>Yanıt denetimi</dt>
+              <dd>{describeValidation(trace.validation)}</dd>
+            </>
+          )}
         </dl>
       )}
     </details>

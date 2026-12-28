@@ -44,7 +44,13 @@ from app.llm.prompt_loader import load_prompt
 from app.memory.summary import memory_context
 from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
-from app.orchestrator.reply_stages import SHORT, short_system, simplify, text_stage, usable_notes
+from app.orchestrator.reply_stages import (
+    EXAMPLES,
+    simplify,
+    text_stage,
+    usable_notes,
+    with_examples,
+)
 from app.safety import flow, victim
 from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import lexicon, service
@@ -647,7 +653,6 @@ def handle_message(
     limited: bool = False,
     closing_soon: bool = False,
     reply_stage: int | None = None,
-    reply_llm: LLMClient | None = None,
 ) -> Exchange:
     """Kullanıcı mesajını işler ve asistan yanıtını kaydeder.
 
@@ -655,8 +660,8 @@ def handle_message(
     aynen çalışır, ama LLM hiç yanıt yazmaz: kriz ifadesi sohbeti yeniden açmanın yolu olamaz
     (Sevcan, 2026-12-23).
     closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir.
-    reply_stage: yanıt talimatının sadeleştirme aşaması (karşılaştırma için); verilmezse ayardan.
-    reply_llm: yalnızca yanıtı yazan model (karşılaştırma için); risk ve analiz llm ile yapılır."""
+    reply_stage: yanıt talimatının sadeleştirme aşaması (karşılaştırma için); verilmezse
+    ayardan."""
     settings = get_settings()
     stage = settings.reply_stage if reply_stage is None else reply_stage
     turn_started = time.perf_counter()
@@ -997,29 +1002,23 @@ def handle_message(
         if closing_soon and risk.level == "low" and conversation.safety_state == "normal":
             system = f"{system}\n\n{CLOSING_SOON_INSTRUCTION}"
         system = simplify(system, text_stage(stage))
-        short = (
-            stage == SHORT
+        examples = (
+            stage == EXAMPLES
             and risk.level == "low"
             and conversation.safety_state == "normal"
             # Şiddet anlatılan mesajda onaylı şablon (K2b) kullanılır.
             and found_victim is None
         )
-        if short:
-            system = short_system(
-                profile_text,
-                memory_text,
-                victim.CONTEXT_INSTRUCTION if trace["victim"]["active"] else None,
-                CLOSING_SOON_INSTRUCTION if closing_soon else None,
-            )
-            # Kısa talimatta izin, doğrulama ve bakış açısı sorusu istenmez; sorulmuş sayılmaz.
-            conversation.bdt_asked = bdt_step = verification_question = perspective = False
-            target = None
-            trace["bdt"]["used"] = False
-            trace["rag"] = {"used": False, "reason": "short_prompt"}
+        if examples:
+            system = with_examples(system)
+            if decision.sablon == "bdt_onay":
+                # İzin sorusu istenmez; sorulmuş sayılmaz.
+                conversation.bdt_asked = bdt_step = False
+                trace["bdt"]["used"] = False
         try:
             # 6b. Üretim ve yanıt denetimi (Aşama 7): kurallar, bir kez yeniden üretim, yedek yanıt.
             validated = generate_validated(
-                reply_llm or llm,
+                llm,
                 system,
                 history,
                 ValidationContext(
@@ -1027,7 +1026,8 @@ def handle_message(
                     # Dinleme modunun talimatı da "soru sorma" der.
                     # 2. aşamada art arda soru yasak değil, istenmeyen bir şeydir.
                     questions_allowed=(stage >= 2 or not no_question)
-                    and decision.sablon != "dinleme_modu",
+                    and (decision.sablon != "dinleme_modu" or examples),
+                    max_questions=2 if examples else 1,
                     bdt_step=bdt_step,
                     no_emergency=no_emergency,
                 ),
@@ -1051,9 +1051,9 @@ def handle_message(
                 reply = f"{reply}\n\n{support_reminder()}"
             trace["llm"] = {
                 "called": True,
-                "provider": (reply_llm or llm).provider,
+                "provider": llm.provider,
                 "model": result.model,
-                "short_prompt": short,
+                "example_replies": examples,
                 "reply_stage": stage,
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),

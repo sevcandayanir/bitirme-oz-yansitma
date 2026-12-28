@@ -10,10 +10,12 @@ denenir; böylece iyileşmenin hangisinden geldiği görülür:
     3  2. aşama + kalan "yansıt / özetle / kelimesini kullan" metinleri + modelin her turda
        kopyaladığı hazır soru cümleleri ("istersen ... ister misin?", "... mi, yoksa ... mi?",
        "Şu an nasıl hissediyorsun?") + bilgi tabanının bunları öğreten bölümleri
-    4  tek kısa sohbet talimatı (deney): düşük riskte ve normal güvenlik durumunda sistem
-       talimatı, strateji şablonu, bilgi notları ve ek notlar yerine prompts/kisa_sohbet_tr.md
-       gider. Risk ve analiz, kriz akışı, yanıt denetimi, tanı sınırı ve "## Güvenlik" bölümü
-       aynen kalır; orta riskte ve kriz sonrasında 2. aşamanın talimatları kullanılır.
+    4  2. aşama + Sevcan'ın yazdığı örnek yanıtlar (prompts/ornek_yanitlar_tr.md, 2026-12-29).
+       Örneklerle çelişen talimatlar çıkar: tek soru sınırı, her yanıtta kanıt aratan Sokratik
+       satır (strateji seçilince şablonu yine gider), "gerekmiyorsa sorma" notu, inceleme izni
+       sorusu ve dinleme modunun soru ile yorum yasağı. "Analiz etme, tavsiye verme" isteği
+       korunur. Yalnızca düşük riskte ve normal güvenlik durumunda; şiddet anlatılan mesajda, orta
+       riskte ve kriz sonrasında 2. aşamanın talimatları kullanılır.
 
 Aşama seçilince metinler asıl dosyalara işlenir ve bu dosya REPLY_STAGE ayarıyla birlikte silinir.
 Güvenlik talimatları, orta risk şablonu ve risk sözlüğü hiçbir aşamada değişmez.
@@ -21,9 +23,10 @@ Güvenlik talimatları, orta risk şablonu ve risk sözlüğü hiçbir aşamada 
 
 from app.knowledge.retrieval import RetrievedChunk
 from app.llm.prompt_loader import load_prompt
+from app.strategy import selector
 
 STAGES = (0, 1, 2, 3, 4)
-SHORT = 4
+EXAMPLES = 4
 
 # (kaynak, eski metin, yeni metin). Boş yeni metin: satır silinir.
 STAGE_1 = [
@@ -150,19 +153,73 @@ TECHNIQUE_HEADINGS = {
 }
 
 
+# 2. aşamadan sonraki metne uygulanır: örnek yanıtlarla çelişenler.
+STAGE_4 = [
+    (
+        "system_tr.md",
+        " Her yanıtta soru sormak zorunda değilsin: bazen kısa ve doğal bir karşılık yeter, bazen"
+        " bir soru sor, bazen de konuşmadan bildiklerine dayanarak bir gözlem paylaş. Her yanıtta"
+        " yeni bir gözlem bulman gerekmez; yalnızca kullanıcının söylediğini başka kelimelerle"
+        " geri okuma.",
+        " Kullanıcının söylediğini başka kelimelerle geri okuma.",
+    ),
+    (
+        "system_tr.md",
+        "- Kullanıcının söylemediği bir duyguyu genelleştirilmiş bir cümleyle de ima etme"
+        ' ("bazen insan kendini gergin ya da sıkışmış hissettiğinde...", "belki biraz'
+        ' yorgunsundur"). Bu da bir tahmindir; ne hissettiğini merak ediyorsan açık bir soruyla'
+        " sor.\n",
+        "",
+    ),
+    (
+        # Kanıt sorusu "neye dayanarak düşündün" sorgusuna dönüşüyordu; Sokratik strateji
+        # seçilince kendi şablonu (sokratik_sorgulama.md) aynen gider.
+        "system_tr.md",
+        "- Bilişsel davranışçı yaklaşımdaki Sokratik sorgulamadan yararlan: düşünceyi destekleyen"
+        " ve desteklemeyen kanıtları, alternatif bakış açılarını, düşüncenin sonuçlarını"
+        " keşfetmesine yardım et. Kullanıcının",
+        "- Kullanıcının",
+    ),
+    (
+        "system_tr.md",
+        "- Soru soracaksan en fazla bir tane sor.",
+        "- Merak ettiğini sor; birbirine bağlı iki soru da olabilir.",
+    ),
+    (
+        "pipeline.py: emotion_instruction",
+        ' Ne hissettiğini merak ediyorsan bunu açık uçlu bir soruyla sor (ör. "Şu an nasıl'
+        ' hissediyorsun?"), tahmini soru kalıbına sokup dayatma.',
+        "",
+    ),
+    (
+        "pipeline.py: NO_QUESTION_INSTRUCTION",
+        "## Bu yanıt için tarz\n\nÖnceki yanıtın soruyla bitti. Gerekmiyorsa yeni bir soru sorma;"
+        " kısa ve doğal bir karşılık da yeter.",
+        "",
+    ),
+    (
+        "dinleme_modu.md",
+        "- Yorum, analiz, olası neden, kavram adı (kıskançlık, karşılaştırma gibi) ya da egzersiz"
+        " önerme.\n- Soru sorma.",
+        "- Tavsiye verme, analiz etme; neden, kavram adı ya da egzersiz önerme.\n"
+        "- Anlattığı olayı merak edebilirsin.",
+    ),
+]
+
+
 def text_stage(stage: int) -> int:
-    """Kısa talimatın kullanılmadığı turlarda deney, 2. aşamayla aynı talimatı kullanır."""
-    return 2 if stage == SHORT else stage
+    """Örnek yanıtların kullanılmadığı turlarda deney, 2. aşamayla aynı talimatı kullanır."""
+    return 2 if stage == EXAMPLES else stage
 
 
-def short_system(*context: str | None) -> str:
-    """Kısa sohbet talimatı. Tanı sınırı ve güvenlik bölümü asıl talimattan aynen alınır; context:
-    profil ve kullanıcının onayladığı önceki sohbet notu."""
-    full = load_prompt("system_tr")
-    diagnosis = next(line for line in full.splitlines() if line.startswith("- Tanı koymazsın."))
-    safety = full[full.index("## Güvenlik") :].strip()
-    parts = [load_prompt("kisa_sohbet_tr").strip(), diagnosis[2:], safety, *context]
-    return "\n\n".join(p for p in parts if p)
+def with_examples(system: str) -> str:
+    """2. aşamanın talimatından örneklerle çelişenleri çıkarır, örnekleri sona ekler."""
+    permission = selector.instructions("bdt_onay")
+    listening = simplify(selector.instructions("destekleyici_dinleme"), 2)
+    system = system.replace(permission, listening)
+    for _, old, new in STAGE_4:
+        system = system.replace(old, new)
+    return f"{system}\n\n{load_prompt('ornek_yanitlar_tr')}"
 
 
 def usable_notes(chunks: list[RetrievedChunk], stage: int) -> list[RetrievedChunk]:

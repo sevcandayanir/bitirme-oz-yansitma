@@ -4,11 +4,9 @@ Kullanım (Docker):
   docker compose exec backend python -m scripts.eval_dialogue
   docker compose exec backend python -m scripts.eval_dialogue --stages 0 1 2 3
 
-Seçenek verilmezse kısa deney çalışır: sorun talimat kalabalığında mı, modelde mi? Üç hâl, sette
-"puanla" işareti olan 7 yanıtta karşılaştırılır (21 puan); o yanıtlardan sonraki mesajlar çalışmaz:
-  - 1. ve 2. aşama, ayardaki model
-  - tek kısa talimat, ayardaki model
-  - tek kısa talimat, yanıtı --strong-model yazar (risk ve analiz yine ayardaki modelde)
+Seçenek verilmezse kısa karşılaştırma çalışır: 1. ve 2. aşama ile onun üstüne Sevcan'ın örnek
+yanıtları, sette "puanla" işareti olan 10 yanıtta karşılaştırılır (20 puan); o yanıtlardan sonraki
+mesajlar çalışmaz.
 
 --stages verilirse setin tamamı o aşamalarla çalışır. Aşamalar app/orchestrator/reply_stages.py
 başında açıklanır (0: bugünkü talimatlar). Risk katmanları ve cümleler hepsinde aynıdır.
@@ -43,10 +41,10 @@ from app.core.db import get_session_factory
 from app.evaluation.dialogue import LAYERS, Check, count, evaluate
 from app.knowledge.embeddings import get_embedder
 from app.llm.base import LLMClient
-from app.llm.factory import get_llm, get_llm_client
+from app.llm.factory import get_llm
 from app.orchestrator.models import PipelineTrace
 from app.orchestrator.pipeline import handle_message
-from app.orchestrator.reply_stages import SHORT, STAGES
+from app.orchestrator.reply_stages import EXAMPLES, STAGES
 from app.users.models import User
 
 DEFAULT_FILE = Path("eval/sohbet_seti_tr.yaml")
@@ -56,13 +54,14 @@ STAGE_NAMES = {
     1: "1. aşama",
     2: "1. ve 2. aşama",
     3: "1., 2. ve 3. aşama",
-    SHORT: "Kısa talimat",
+    EXAMPLES: "Örnek yanıtlarla",
 }
 COUNTED = {
     "tekrar": "Tekrarla başlamayan",
     "ayni_kalip": "Aynı söyleyişi yinelemeyen",
     "kalip": "Kalıp cümle içermeyen",
     "yedek": "Yedek metin olmayan",
+    "kopya": "Örnek cümleyi kopyalamayan",
 }
 
 # 1 milyon token için ABD doları: girdi, önbellekten girdi, çıktı.
@@ -78,7 +77,6 @@ PRICES = {
 class Variant:
     name: str
     stage: int
-    reply_llm: LLMClient | None = None  # None: yanıtı da ayardaki model yazar
 
 
 def shorten(plan: dict) -> dict:
@@ -141,7 +139,6 @@ def run_variant(
                     step["metin"],
                     llm,
                     reply_stage=variant.stage,
-                    reply_llm=variant.reply_llm,
                 ).assistant_message
                 trace = db.scalar(
                     select(PipelineTrace.data).where(PipelineTrace.message_id == message.id)
@@ -289,7 +286,6 @@ def main() -> None:
     parser.add_argument("--max-usd", type=float, default=1.0)
     parser.add_argument("--sequential", action="store_true", help="kota sınırı varsa sırayla çalış")
     parser.add_argument("--stages", nargs="+", type=int, choices=STAGES, help="setin tamamı")
-    parser.add_argument("--strong-model", default="gpt-6.2-sol")
     args = parser.parse_args()
 
     plan = yaml.safe_load(args.file.read_text(encoding="utf-8"))
@@ -301,17 +297,7 @@ def main() -> None:
         variants = [Variant(STAGE_NAMES[s], s) for s in args.stages]
     else:
         plan = shorten(plan)
-        strong = get_llm_client(args.strong_model)
-        variants = [
-            Variant(f"1. ve 2. aşama, {llm.model}", 2),
-            Variant(f"Kısa talimat, {llm.model}", SHORT),
-            Variant(f"Kısa talimat, {strong.model}", SHORT, strong),
-        ]
-    clients = {id(c): c for c in [llm, *(v.reply_llm for v in variants if v.reply_llm)]}.values()
-
-    def spent() -> float | None:
-        costs = [cost(c) for c in clients]
-        return None if None in costs else sum(costs)
+        variants = [Variant(STAGE_NAMES[s], s) for s in (2, EXAMPLES)]
 
     if settings.rag_enabled:
         serialize_embedder()
@@ -319,13 +305,13 @@ def main() -> None:
 
     def job(variant: Variant) -> dict[str, list[dict]]:
         with get_session_factory()() as db:
-            return run_variant(db, llm, plan, variant, lambda: (spent() or 0) < args.max_usd)
+            return run_variant(db, llm, plan, variant, lambda: (cost(llm) or 0) < args.max_usd)
 
     print("Konuşmalar çalışıyor; birkaç dakika sürebilir...", flush=True)
     with ThreadPoolExecutor(max_workers=1 if args.sequential else len(variants)) as pool:
         runs = dict(zip((v.name for v in variants), pool.map(job, variants), strict=True))
 
-    total = spent()
+    total = cost(llm)
     notes = [
         f"Risk ve analiz modeli: {llm.provider} / {llm.model}; süre:"
         f" {(time.perf_counter() - started) / 60:.1f} dk; maliyet: "

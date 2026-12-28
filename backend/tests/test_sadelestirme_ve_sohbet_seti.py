@@ -9,7 +9,7 @@ import yaml
 
 from app.analysis.emotion_guard import mention
 from app.chat.models import Conversation
-from app.evaluation.dialogue import count, evaluate, phrases
+from app.evaluation.dialogue import copies_example, count, evaluate, phrases
 from app.evaluation.echo import is_echo
 from app.knowledge.retrieval import RetrievedChunk
 from app.llm.fake import NEUTRAL_ANALYSIS, FakeLLM
@@ -20,11 +20,15 @@ from app.orchestrator.reply_stages import (
     STAGE_1,
     STAGE_2,
     STAGE_3,
+    STAGE_4,
     STAGES,
     TECHNIQUE_HEADINGS,
     simplify,
     usable_notes,
+    with_examples,
 )
+from app.safety.validator.context import ValidationContext
+from app.safety.validator.rules import check_rules
 from app.safety.victim import CONTEXT_INSTRUCTION
 from app.strategy import selector
 from app.users.models import User
@@ -68,6 +72,11 @@ def test_stage_2_texts_exist_after_stage_1(name, old):
 
 @pytest.mark.parametrize(("name", "old"), [(n, o) for n, o, _ in STAGE_3])
 def test_stage_3_texts_exist_after_stage_2(name, old):
+    assert old in simplify(source(name), 2)
+
+
+@pytest.mark.parametrize(("name", "old"), [(n, o) for n, o, _ in STAGE_4])
+def test_stage_4_texts_exist_after_stage_2(name, old):
     assert old in simplify(source(name), 2)
 
 
@@ -225,45 +234,80 @@ def test_whole_set_runs_and_cleans_up(db):
 
 def test_short_comparison_scores_only_marked_replies(db):
     plan = shorten(yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8")))
-    strong = FakeLLM(replies=["Güçlü model yanıtı."])
-    runs = {
-        v.name: run_variant(db, FakeLLM(), plan, v)
-        for v in (Variant("a", 2), Variant("b", 4), Variant("c", 4, strong))
-    }
+    runs = {v.name: run_variant(db, FakeLLM(), plan, v) for v in (Variant("a", 2), Variant("b", 4))}
     page = report(plan, runs, [], seed=1, short=True)
-    assert page.count('value="2"') == 21 and "Önceki konuşma" in page
-    # Güçlü model yalnızca yanıt yazar; risk ve analiz çağrıları ona gitmez.
-    assert strong.calls and not any(strong.schema_calls.values())
+    assert page.count('value="2"') == 20 and "Önceki konuşma" in page
 
 
-def test_short_prompt_replaces_only_low_risk_instructions(db, conversation):
-    def system(analysis, text="Ailem şaşırdı ama sonra tanıştılar.", talk=conversation, risk=None):
-        llm = FakeLLM(analyses=[json.dumps({**json.loads(NEUTRAL_ANALYSIS), **analysis})])
-        handle_message(db, talk, text, llm, reply_stage=4)
-        return llm.calls[0][0]
-
-    low = system({"etik_kategori": "romantik_bag"})
-    full = load_prompt("system_tr")
-    assert load_prompt("kisa_sohbet_tr").strip() in low
-    assert full[full.index("## Güvenlik") :].strip() in low and "Tanı koymazsın" in low
-    # Yanlış etiketlenen mesaja "romantik ilişki kuramam" dedirten sınır notu gitmez.
-    assert "etik sınır talimatı" not in low and "## Bu yanıt için strateji" not in low
-    medium = system({"etik_kategori": "kriz"})
-    assert full.split("\n")[0] in medium and "## Bu yanıt için strateji" in medium
+def example_replies():
+    lines = load_prompt("ornek_yanitlar_tr").splitlines()
+    return [x.split(": ", 1)[1] for x in lines if x.startswith(("Yanıt: ", "Devamında: "))]
 
 
-def test_short_prompt_keeps_approved_violence_rules(db, conversation):
-    """Danışman kararı 4.1: şiddet mesajında onaylı şablon, sonrasında aynı sınırlar geçerlidir."""
+def test_examples_pass_the_reply_rules_and_are_not_in_the_set():
+    context = ValidationContext(strategy="destekleyici_dinleme", max_questions=2)
+    assert len(example_replies()) == 5
+    for reply in example_replies():
+        result = check_rules(reply, context)
+        assert not result.blocked and result.reply == reply
+        assert copies_example(reply)
+    assert not copies_example("Odana girdiğini sana ne düşündürdü?")
+    plan = yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8"))
+    examples = load_prompt("ornek_yanitlar_tr").splitlines()
+    messages = {f"Kullanıcı: {m['metin']}" for t in plan["konusmalar"] for m in t["mesajlar"]}
+    assert not messages & set(examples)
 
-    def system(text, **analysis):
+
+def test_examples_do_not_lengthen_the_instructions():
+    parts = [source(n) for n in dict.fromkeys(n for n, _, _ in STAGE_4)]
+    before = simplify("\n\n".join(parts), 2)
+    assert len(with_examples(before).split()) <= len(before.split()) + 60
+
+
+@pytest.fixture
+def system(db, conversation):
+    """Örnek yanıtlı aşamada bir mesaj için modele giden sistem talimatı."""
+
+    def send(text, **analysis):
         llm = FakeLLM(analyses=[json.dumps({**json.loads(NEUTRAL_ANALYSIS), **analysis})])
         handle_message(db, conversation, text, llm, reply_stage=4)
         return llm.calls[0][0]
 
+    return send
+
+
+def test_examples_are_used_only_at_low_risk(system):
+    low = system("Ailem şaşırdı ama sonra tanıştılar.")
+    full = load_prompt("system_tr")
+    assert low.endswith(load_prompt("ornek_yanitlar_tr"))
+    assert full[full.index("## Güvenlik") :].strip() in low and "Tanı koymazsın" in low
+    medium = system("Yine aynı konu.", etik_kategori="kriz")
+    assert "## Örnek yanıtlar" not in medium and "en fazla bir tane sor" in medium
+
+
+def test_examples_keep_approved_violence_rules(system):
+    """Danışman kararı 4.1: şiddet mesajında onaylı şablon, sonrasında aynı sınırlar geçerlidir."""
     told = system("Çocukken evde şiddet vardı.", siddet="gecmis")
-    assert "şiddet gören kullanıcıya destek" in told
+    assert "şiddet gören kullanıcıya destek" in told and "## Örnek yanıtlar" not in told
     later = system("Bugün okulda sunum yaptım.")
-    assert load_prompt("kisa_sohbet_tr").strip() in later and CONTEXT_INSTRUCTION in later
+    assert "## Örnek yanıtlar" in later and CONTEXT_INSTRUCTION in later
+
+
+def test_examples_never_ask_for_permission(db, conversation, system):
+    for _ in range(9):
+        sent = system("Yine aynı konu açıldı.")
+        assert "birlikte incelemek için izin" not in sent and not conversation.bdt_asked
+
+
+def test_listening_request_is_kept_without_the_question_ban(db, conversation):
+    listen = json.dumps({**json.loads(NEUTRAL_ANALYSIS), "dinleme_tercihi": "yalnizca_dinlenmek"})
+    llm = FakeLLM(replies=["Konu neydi? Hep aynı mı?"], analyses=[listen])
+    sent = handle_message(db, conversation, "Sadece dinle.", llm, reply_stage=4)
+    assert sent.assistant_message.content == "Konu neydi? Hep aynı mı?"
+    assert "Tavsiye verme, analiz etme" in llm.calls[0][0] and "Soru sorma" not in llm.calls[0][0]
+    # Dinleme isteği güvenlik akışını kapatmaz.
+    crisis = handle_message(db, conversation, "Kendimi öldürmek istiyorum.", llm, reply_stage=4)
+    assert crisis.assistant_message.kind == "safety"
 
 
 def test_cost_uses_real_token_counts():

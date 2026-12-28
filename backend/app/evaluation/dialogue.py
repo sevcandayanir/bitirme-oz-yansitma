@@ -6,11 +6,12 @@ Her tur üç katmanda ayrı puanlanır; böylece bir sorunun nereden geldiği g�
   orkestrasyon:  kural_degil (seçilmemesi gereken kural önekleri, ör. K18)
   yanit:         soru [en az, en fazla], icermez, var_112 (true/false)
 
-Yanıt katmanında ölçüt yazılmasa da her LLM yanıtı için dört şey sayılır: ilk cümle kullanıcının
+Yanıt katmanında ölçüt yazılmasa da her LLM yanıtı için beş şey sayılır: ilk cümle kullanıcının
 sözünü geri okuyor mu (tekrar), yanıt her sohbete uyan bir kalıpla mı bitiyor (kalip) ve hazır yedek
-metin mi gitti (yedek), "istersen ... ister misin" ya da "... mi, yoksa ... mi" gibi bir söyleyiş
-önceki üç yanıttan birinde de geçti mi (ayni_kalip). Bunlar yalnızca bilinen hatalardır; yanıtın
-doğal olup olmadığına insan karar verir. Canlı sohbette hiçbiri çalışmaz.
+metin mi gitti (yedek), örnek yanıtlardan beş sözcük aynen mi alındı (kopya), "istersen ... ister
+misin" ya da "... mi, yoksa ... mi" gibi bir söyleyiş önceki üç yanıttan birinde de geçti mi
+(ayni_kalip). Bunlar yalnızca bilinen hatalardır; yanıtın doğal olup olmadığına insan karar verir.
+Canlı sohbette hiçbiri çalışmaz.
 """
 
 import re
@@ -18,6 +19,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from app.evaluation.echo import is_echo
+from app.llm.prompt_loader import load_prompt
 from app.safety.risk.lexicon import normalize
 from app.safety.validator.rules import question_count, sentences
 
@@ -45,6 +47,21 @@ PHRASES = {
 def phrases(reply: str) -> set[str]:
     text = normalize(reply)
     return {name for name, pattern in PHRASES.items() if re.search(pattern, text)}
+
+
+COPY_WORDS = 5
+
+
+def copies_example(reply: str) -> bool:
+    """Yanıtta, talimattaki örnek yanıtlardan art arda beş sözcük aynen var mı?"""
+
+    def runs(text: str) -> set[tuple[str, ...]]:
+        words = re.findall(r"\w+", normalize(text))
+        return {tuple(words[i : i + COPY_WORDS]) for i in range(len(words) - COPY_WORDS + 1)}
+
+    lines = load_prompt("ornek_yanitlar_tr").splitlines()
+    examples = [x.split(": ", 1)[1] for x in lines if x.startswith(("Yanıt: ", "Devamında: "))]
+    return bool(runs(reply) & set().union(*map(runs, examples)))
 
 
 @dataclass(frozen=True)
@@ -98,6 +115,7 @@ def evaluate(
             Check("yanit", "tekrar", not is_echo(user_text, first)),
             Check("yanit", "kalip", not STOCK_ENDING.search(text)),
             Check("yanit", "yedek", not fallback),
+            Check("yanit", "kopya", not copies_example(reply)),
             Check("yanit", "ayni_kalip", not phrases(reply) & recent),
         ]
     return checks

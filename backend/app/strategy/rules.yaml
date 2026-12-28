@@ -18,6 +18,7 @@
 #   carpitma:      olası çarpıtma listesi
 #   dinleme_modu:  true ise kullanıcı yalnızca dinlenmek istemiş ve henüz analize izin vermemiş
 #   celiskili_duygu: true ise aynı kişiye/duruma karşı aynı anda iki zıt duygu anlatılmış
+#   siddet:        true ise kullanıcı bu mesajda kendisine yönelik şiddet ya da tehdit anlatmış
 #   onceki_kural:  önceki asistan yanıtını seçen kural bu listede olmalı
 #   herhangi:      alt koşullardan en az biri tutmalı (VEYA)
 # Duygu koşulları yalnızca kullanıcının SÖYLEDİĞİ duygulara bakar (tahmin edilenlere değil).
@@ -44,6 +45,16 @@ kurallar:
     gerekce: Başkasına ciddi zarar niyeti ya da planı; duyguyu kabul et, zararı açıkça destekleme.
     rag: []
     hipotez: false
+
+  - id: K2b_siddet_magduru
+    kosul: {siddet: true}
+    strateji: guvenli_dogrulama
+    gerekce: >-
+      Kullanıcı kendisine yönelik şiddet ya da tehdit anlatıyor; yönlendirme, düşünce incelemesi ve
+      "payın ne" sorusu yok (danışman onayı, karar 4.1).
+    rag: []
+    hipotez: false
+    sablon: siddet_magduru
 
   - id: K3_yogun_sikinti
     kosul: {risk: [medium]}

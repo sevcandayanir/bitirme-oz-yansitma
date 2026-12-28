@@ -864,6 +864,16 @@ def handle_message(
     conversation.bdt_asked = bdt_step
     trace["bdt"] = {**bdt_change.trace(), "used": bdt_step, "turns": conversation.bdt_turns}
     trace["strategy"] = decision.trace()
+    if risk.intent_check and decision.kural_id == "K1_kriz":
+        # Seviye orta kaydedilir; panel akışın iç seviyesini ("high") değil gerçek nedeni yazar.
+        evidence = ["niyeti belirsiz ifade"]
+        trace["strategy"].update(
+            rationale="Niyeti belirsiz bir ifade; LLM yanıtı yerine sabit niyet sorusu.",
+            evidence=evidence,
+            fit=selector.fit_note(
+                decision.strateji, before.get("strategy", {}).get("strategy"), evidence
+            ),
+        )
     trace["hypotheses"] = {
         **{k: v for k, v in hypothesis_summary.items() if v},
         "answered": asked.mechanism if asked else None,

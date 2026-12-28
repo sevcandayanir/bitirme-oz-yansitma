@@ -390,6 +390,10 @@ def test_victims_anger_is_asked_about_without_forgetting_the_violence(say, fake_
     trace = last_trace(db)
     assert (trace["risk"]["level"], trace["risk"]["intent_check"]) == ("medium", True)
     assert trace["victim"]["active"]
+    # Panel "orta" derken başka satırda "yüksek" yazmaz (Sevcan'ın canlı denemesi).
+    assert trace["safety"]["reason"] == "niyeti belirsiz ifade"
+    assert trace["strategy"]["evidence"] == ["niyeti belirsiz ifade"]
+    assert "high" not in trace["strategy"]["fit"]
 
     fake_llm.structured = [DENIES]
     after = say("Yok, sinirden söyledim.")

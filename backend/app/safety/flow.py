@@ -265,7 +265,8 @@ def _update_state(conversation, risk: RiskResult, quiet_limit: int, denied: bool
             conversation.safety_step = 0
         conversation.safety_state = "akut"
         conversation.safety_quiet = 0
-        return StateChange(before, "akut", "yüksek ya da kritik risk", new_episode)
+        reason = "niyeti belirsiz ifade" if risk.intent_check else "yüksek ya da kritik risk"
+        return StateChange(before, "akut", reason, new_episode)
 
     if before == "akut":
         if denied:

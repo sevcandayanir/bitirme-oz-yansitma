@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Brand } from './Logo'
+import { Scene } from './Scene'
 import {
   AGE_RANGES,
   EMPTY_PROFILE,
@@ -83,8 +84,10 @@ export function ProfileScreen({ mode, onDone }: Props) {
 
   return (
     <main className="page">
-      <Brand />
-      <h1>{mode === 'onboarding' ? 'Biraz tanışalım mı?' : 'Profilim'}</h1>
+      <Scene shift={210} className="page-scene">
+        <Brand />
+        <h1>{mode === 'onboarding' ? 'Biraz tanışalım mı?' : 'Profilim'}</h1>
+      </Scene>
       <p className="lead">
         Hepsi isteğe bağlı. Paylaştıkların yalnızca yanıtları sana daha uygun hâle getirmek için
         kullanılır; tanı koymak için değil. İstediğin zaman değiştirebilir ya da silebilirsin.
@@ -101,7 +104,7 @@ export function ProfileScreen({ mode, onDone }: Props) {
               ['karisik', 'İkisi de'],
             ] as const
           ).map(([value, label]) => (
-            <label key={value} className="consent">
+            <label key={value} className="choice">
               <input
                 type="radio"
                 name="style"
@@ -121,7 +124,7 @@ export function ProfileScreen({ mode, onDone }: Props) {
               ['emin_degilim', 'Emin değilim'],
             ] as const
           ).map(([value, label]) => (
-            <label key={value} className="consent">
+            <label key={value} className="choice">
               <input
                 type="radio"
                 name="trusted"
@@ -132,19 +135,21 @@ export function ProfileScreen({ mode, onDone }: Props) {
             </label>
           ))}
         </fieldset>
-        <label>
-          Yaş aralığı
-          <select
-            value={profile.age_range ?? ''}
-            onChange={(e) => set('age_range', e.target.value)}
-          >
-            <option value="">Belirtmek istemiyorum</option>
-            {AGE_RANGES.map((range) => (
-              <option key={range}>{range}</option>
-            ))}
-          </select>
-        </label>
-        {text('marital_status', 'Medeni durum', 'Örn. bekâr, evli, ilişkisi var')}
+        <div className="pair">
+          <label>
+            Yaş aralığı
+            <select
+              value={profile.age_range ?? ''}
+              onChange={(e) => set('age_range', e.target.value)}
+            >
+              <option value="">Belirtmek istemiyorum</option>
+              {AGE_RANGES.map((range) => (
+                <option key={range}>{range}</option>
+              ))}
+            </select>
+          </label>
+          {text('marital_status', 'Medeni durum', 'Örn. bekâr, evli, ilişkisi var')}
+        </div>
         {text('education_occupation', 'Eğitim ya da meslek', 'Örn. üniversite öğrencisi')}
         {text('life_conditions', 'Yaşam koşulları', 'Örn. ailemle yaşıyorum', true)}
         {text('important_events', 'Son dönemde önemli bir olay', 'Paylaşmak istersen.', true)}
@@ -183,7 +188,7 @@ export function ProfileScreen({ mode, onDone }: Props) {
             bilgileri nota girmez. Varsayılan olarak kapalıdır. Notu buradan görebilir,
             düzeltebilir ya da silebilirsin. Kapatırsan not silinir.
           </p>
-          <label className="consent">
+          <label className="consent switch">
             <input
               type="checkbox"
               checked={memory.memory_opt_in}

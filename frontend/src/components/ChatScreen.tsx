@@ -102,13 +102,17 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, pendingHere])
 
+  const inSafetyFlow = messages.findLast((m) => m.role === 'assistant')?.kind === 'safety'
+  const placeholder =
+    usage?.state === 'doldu' && !inSafetyFlow ? 'Bugünlük sohbet hakkın doldu.' : 'Mesajını yaz…'
+
   // Yazı alanı içindeki metinle (ya da ipucuyla) birlikte büyür; üst sınırı CSS'teki max-height koyar.
   useEffect(() => {
     const input = inputRef.current
     if (!input) return
     input.style.height = 'auto'
     input.style.height = `${input.scrollHeight}px`
-  }, [draft, usage?.state])
+  }, [draft, placeholder])
 
   // Dar ekranda sohbet listesi üstte açılır; Escape ile kapanır.
   useEffect(() => {
@@ -196,8 +200,6 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
       handleError(err)
     }
   }
-
-  const inSafetyFlow = messages.findLast((m) => m.role === 'assistant')?.kind === 'safety'
 
   const label = (c: Conversation) =>
     c.title ??
@@ -353,11 +355,7 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) submit(e)
             }}
-            placeholder={
-              usage?.state === 'doldu' && !inSafetyFlow
-                ? 'Bugünlük sohbet hakkın doldu.'
-                : 'Mesajını yaz…'
-            }
+            placeholder={placeholder}
             maxLength={4000}
             rows={1}
             aria-label="Mesaj"

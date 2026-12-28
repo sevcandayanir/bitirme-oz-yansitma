@@ -126,7 +126,7 @@ da kritik riskten sonraki 3 mesaj da en az "orta" kalır.
 | --- | --- |
 | düşük | Normal sohbet |
 | orta | Destekleyici yanıt talimatı + yanıtın sonuna destek hatırlatması |
-| orta, niyeti sorulacak | Pasif ölüm isteği, geçmiş girişim, plansız dövme isteği: LLM yazmaz; ilk yanıt 112'siz tek niyet sorusu. "Evet" tam güvenlik akışını başlatır |
+| orta, niyeti sorulacak | Pasif ölüm isteği, geçmiş girişim, plansız dövme isteği: LLM yazmaz; ilk yanıt 112'siz tek niyet sorusu (günlük bıkkınlıkta önce "lafın gelişi mi?"). "Evet" tam güvenlik akışını başlatır |
 | yüksek, kritik | LLM yanıt yazmaz; onaylı güvenlik metni (112, güvenilen biri, uzman) |
 
 Orta ve üzeri her değerlendirme `risk_events` tablosuna yazılır (mesaj metni olmadan).

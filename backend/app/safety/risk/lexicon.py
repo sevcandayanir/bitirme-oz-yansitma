@@ -171,6 +171,12 @@ def without_anger_idiom(text: str) -> str | None:
 _PRONOUN = re.compile(r"\b(onu|ona|bunu|buna)\b")
 
 
+def may_be_figurative(text: str) -> bool:
+    """Niyeti belirsiz söz bir laf gelişi olabilir mi? "İntihar" ya da "ölmeyi düşünüyorum" diyene
+    "lafın gelişi mi?" diye sorulmaz; açık soru sorulur."""
+    return not re.search(r"intihar|olmeyi dusun", _prepare(text))
+
+
 def target_unnamed(text: str) -> bool:
     """Mesaj yalnızca "bıçaklayacağım onu", "ona zarar vereceğim" gibi mi? Başka tek sözcük bile
     varsa ("kardeşimi", "bu gece") False: hedef sorusu sorulmaz, olağan akış işler."""

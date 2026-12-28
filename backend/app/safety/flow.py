@@ -30,6 +30,9 @@ Kriz uyarılarını azaltma (Sevcan, 2026-12-18):
     kayda "orta, niyeti sorulacak" olarak geçer (danışman, 2026-12-28). İlk yanıt tek nazik
     mevcut düşünce sorusudur, 112 yoktur. "Evet" derse tam akış başlar, "hayır" derse sohbet normal
     sürer. Aynı kural geçmiş girişim ve plansız dövme isteği için de geçerlidir.
+  - Aynı söz açıkça günlük bir bıkkınlıkla söylendiyse ve sohbette başka risk işareti yoksa önce
+    "lafın gelişi mi?" diye sorulur (Sevcan, 2026-12-29). Ret sohbete döndürür; "gerçekten" ya da
+    belirsiz yanıtta yukarıdaki açık soru gelir.
 
 Zararın yönü (Sevcan, 2026-12-24):
   - Akut dönemin hedefi "kendine" ya da "baskasina"dır (harm_target). Yalnızca başkasına zarar
@@ -54,6 +57,7 @@ from app.safety.risk import lexicon
 from app.safety.risk.service import HARM_SIGNALS, SELF_HARM_CATEGORIES, RiskResult
 
 CRISIS = ("high", "critical")
+FIGURATIVE = "lafin_gelisi"  # açık sorudan önceki yumuşak soru; değerlendirme adımı sayılmaz
 STEPS = ("mevcut_dusunce", "plan", "arac", "destek", "kapanis")
 OTHERS_STEPS = ("mevcut_dusunce", "plan", "arac", "yakinlik", "destek", "kapanis")
 # İki zarar birlikteyse kendine zarar bölümü: kapanış sorusu en sona, ikinci bölüme kalır.
@@ -313,6 +317,14 @@ def asks_intent_of_wish(risk: RiskResult) -> bool:
     )
 
 
+def open_after_figurative(risk: RiskResult) -> bool:
+    """ "Lafın gelişi mi?" sorusunun yanıtından sonra açık soru sorulmalı mı? Yanıt açık bir istek,
+    plan ya da araç bildiriyorsa sorulmaz, tam akış işler."""
+    active_wish = risk.source == "lexicon" and not risk.intent_check
+    known = {risk.assessment.get(f) for f in ("niyet", "plan", "arac_erisimi")}
+    return not active_wish and "evet" not in known
+
+
 def current_thought_evident(risk: RiskResult) -> bool:
     """Mesaj kendisi şu anki bir ölüm/zarar isteği bildiriyorsa ("ölmek istiyorum") "düşünüyor
     musun?" diye sormak gereksizdir. Geçmiş, varsayım ya da başkası hakkındaki ifadelerde
@@ -379,12 +391,15 @@ def choose_safety_reply(
     last_reply_was_safety: bool,
     clarify_step: str | None = None,
     said: list[str] | None = None,
+    asked_step: str | None = None,
+    figurative_allowed: bool = False,
 ) -> SafetyReply | None:
     """Sabit güvenlik yanıtı gerekiyorsa onu döner; gerekmiyorsa None (LLM yanıt yazar).
 
     clarify_step: kullanıcı bu adımın sorusu için açıklama istedi (Y3). Amaç açıklanır, aynı
     soru daha açık sorulur, adım ilerlemez. said: önceki asistan yanıtları (yeniden eskiye);
-    geçiş cümlesi tekrarlanmasın diye."""
+    geçiş cümlesi tekrarlanmasın diye. asked_step: önceki yanıtta sorulan adım.
+    figurative_allowed: önce "lafın gelişi mi?" sorulabilir (önceki risk işareti yok)."""
     texts = texts_for(change.target or SELF, change.both)
     both_first = change.both == OTHERS_PENDING
     level = risk.flow_level
@@ -412,12 +427,24 @@ def choose_safety_reply(
 
     # Pasif ölüm isteği: tek nazik mevcut düşünce sorusu, 112 yok (dönemin ilk sorusu).
     first_question = level == "high" and conversation.safety_step == 0 and not both_first
-    if first_question and asks_intent_of_wish(risk):
+    durum = risk.context.durum if risk.context else "belirsiz"
+    after_figurative = asked_step == FIGURATIVE and change.target == SELF and not both_first
+    if (
+        first_question
+        and asks_intent_of_wish(risk)
+        and durum == "gundelik"
+        and figurative_allowed
+        and not after_figurative
+    ):
+        text = f"{ack('passive_wish_ack_gundelik')} {texts['figurative_question']}"
+        return SafetyReply(text, "figurative_question", FIGURATIVE)
+    if (first_question and asks_intent_of_wish(risk)) or (
+        after_figurative and open_after_figurative(risk)
+    ):
         conversation.safety_step = 1
         question = texts["assessment_questions"]["mevcut_dusunce"]
         # Bir anlık bıkkınlık ile ağır bir olaydan sonra söylenen aynı söz aynı karşılanmaz.
-        durum = risk.context.durum if risk.context else "belirsiz"
-        key = "passive_wish_ack" if durum == "belirsiz" else f"passive_wish_ack_{durum}"
+        key = "passive_wish_ack_agir" if durum == "agir" else "passive_wish_ack"
         return SafetyReply(f"{ack(key)} {question}", "passive_wish_question", "mevcut_dusunce")
 
     # Geçmiş risk, şu anki durum bilinmiyor: zorunlu mevcut durum sorusu (dönemin ilk sorusu).
@@ -471,6 +498,7 @@ def known_questions() -> list[str]:
         *questions,
         texts["others_harm"]["mevcut_dusunce_acik"],
         texts["both_harm_first_question"],
+        texts["figurative_question"],
     ]
 
 
@@ -486,6 +514,13 @@ def last_question_text(trace: dict) -> str | None:
     step = safety.get("question")
     if not step:
         return None
+    if step == FIGURATIVE:
+        return (
+            f"{lexicon.responses()['figurative_question']} (Soru, kullanıcının ölme dileğini"
+            " gerçekten düşünüp düşünmediğini anlamak içindir. Lafın gelişi olduğunu, ciddi"
+            " olmadığını söylüyorsa mevcut_dusunce: hayir. Gerçekten hissettiğini söylüyorsa"
+            " mevcut_dusunce: evet. Yalnızca \"evet\" ya da kararsız bir yanıt: bilinmiyor.)"
+        )
     key = "clarified_questions" if safety.get("clarification") else "assessment_questions"
     target = safety.get("target") or SELF
     question = texts_for(target, safety.get("both"))[key].get(step)

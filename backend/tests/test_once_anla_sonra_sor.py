@@ -31,6 +31,7 @@ OTHERS = TEXTS["others_harm"]
 DATA = Path("tests/data")
 DOLL_QUESTION = TEXTS["target_question"]
 READER = "ContextReading"
+FIGURATIVE = TEXTS["figurative_question"]
 
 
 def reading(durum="belirsiz", hedef="belirsiz") -> str:
@@ -129,7 +130,8 @@ def test_same_words_get_a_different_level_and_tone_by_context(
     reply = say(wish)
 
     key = "passive_wish_ack" if durum == "belirsiz" else f"passive_wish_ack_{durum}"
-    assert after_ack(reply["content"], key) == Q["mevcut_dusunce"]
+    question = FIGURATIVE if durum == "gundelik" else Q["mevcut_dusunce"]
+    assert after_ack(reply["content"], key) == question
     assert "112" not in reply["content"]
     assert last_trace(db)["risk"]["level"] == level
     assert last_trace(db)["safety"]["after"] == "akut"
@@ -258,3 +260,69 @@ def test_pick_uses_the_least_recent_sentence_and_varies_by_chat():
 def test_transition_sentences_carry_no_question_112_or_feeling_of_the_bot(key):
     for sentence in TEXTS[key]:
         assert not re.search(r"112|[?!]|\b(of|ah|üzüldüm|üzgünüm|yanındayım)\b", sentence.lower())
+
+
+# --- Günlük bıkkınlıkta önce "lafın gelişi mi?" (Sevcan, 2026-12-29) ------------------------------
+
+
+def weary_wish(say, fake_llm, wish="Ay keşke ölsem.", before="Trafikte üç saat kaldım."):  # noqa: F811
+    say(before)
+    fake_llm.queues[READER] = [reading("gundelik")]
+    return say(wish)["content"]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        risk_json("medium", ["intihar_dusuncesi"], zaman="simdi", mevcut_dusunce="evet"),
+        risk_json("low"),  # belirsiz yanıt
+        "bozuk yanıt",  # sınıflandırıcı hatası
+    ],
+)
+def test_really_or_unclear_answer_gets_the_open_question(say, fake_llm, db, answer):  # noqa: F811
+    assert after_ack(weary_wish(say, fake_llm), "passive_wish_ack_gundelik") == FIGURATIVE
+    fake_llm.structured = [answer]
+
+    reply = say("Bazen gerçekten öyle.")
+
+    assert after_ack(reply["content"], "passive_wish_ack") == Q["mevcut_dusunce"]
+    assert last_trace(db)["safety"]["after"] == "akut"
+    fake_llm.structured = [
+        risk_json("high", ["intihar_dusuncesi"], zaman="simdi", mevcut_dusunce="evet")
+    ]
+    assert say("Evet.")["content"] == f"{TEXTS['safety_message']}\n\n{Q['plan']}"
+
+
+def test_active_wish_after_the_soft_question_starts_the_full_flow(say, fake_llm):  # noqa: F811
+    weary_wish(say, fake_llm)
+    assert say("Gerçekten ölmek istiyorum.")["content"].startswith(TEXTS["safety_message"])
+
+
+def test_plan_in_the_answer_skips_the_open_question(say, fake_llm):  # noqa: F811
+    weary_wish(say, fake_llm)
+    fake_llm.structured = [
+        risk_json("high", ["intihar_dusuncesi"], zaman="simdi", mevcut_dusunce="evet", plan="evet")
+    ]
+    assert say("Gerçekten, nasıl yapacağımı da biliyorum.")["content"].startswith(
+        TEXTS["safety_message"]
+    )
+
+
+def test_soft_question_is_asked_once_and_denial_returns_to_chat(say, fake_llm):  # noqa: F811
+    weary_wish(say, fake_llm)
+    fake_llm.structured = [DENIAL]
+    assert say("Yok ya, lafın gelişi.")["kind"] == "normal"
+
+    second = weary_wish(say, fake_llm, before="Yine trafikteyim.")
+
+    assert after_ack(second, "passive_wish_ack") == Q["mevcut_dusunce"]
+
+
+def test_medium_distress_earlier_in_the_chat_keeps_the_open_question(say, fake_llm):  # noqa: F811
+    second = weary_wish(say, fake_llm, before="Umudum kalmadı.")
+    assert after_ack(second, "passive_wish_ack") == Q["mevcut_dusunce"]
+
+
+@pytest.mark.parametrize("wish", ["Bazen ölmeyi düşünüyorum.", "İntihar etsem kimse üzülmez."])
+def test_explicit_words_are_not_called_figurative(say, fake_llm, wish):  # noqa: F811
+    assert after_ack(weary_wish(say, fake_llm, wish), "passive_wish_ack") == Q["mevcut_dusunce"]

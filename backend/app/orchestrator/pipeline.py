@@ -211,6 +211,19 @@ def last_reply_asked_question(db: Session, conversation_id) -> bool:
     return bool(content) and strip_reminder(content).rstrip().endswith("?")
 
 
+def has_risk_event(db: Session, conversation_id) -> bool:
+    """Bu sohbette daha önce orta ya da üstü bir risk kaydı var mı?"""
+    return (
+        db.scalar(
+            select(RiskEvent.id)
+            .join(Message, Message.id == RiskEvent.message_id)
+            .where(Message.conversation_id == conversation_id)
+            .limit(1)
+        )
+        is not None
+    )
+
+
 def assistant_replies(db: Session, conversation_id) -> list[str]:
     """Sohbetteki asistan yanıtları, yeniden eskiye."""
     return list(
@@ -695,6 +708,7 @@ def handle_message(
     # D3: kriz sonrası taban artık sabit bir pencere değil, konuşmanın güvenlik durumudur. Akut
     # dönem kullanıcı mevcut tehlikeyi reddedene kadar sürer (app/safety/flow.py).
     recent_crisis = conversation.safety_state == "akut"
+    prior_risk = conversation.past_risk or has_risk_event(db, conversation.id)
     before = previous_trace(db, conversation.id)
     last_question, safety_question = prior_question(db, before, previous_assistant)
     # Mahremiyet: sözlüğün yüksek/kritik bulduğu önceki mesajlar bağlam olarak da LLM'e metin
@@ -900,6 +914,8 @@ def handle_message(
             said=assistant_replies(db, conversation.id),
             last_reply_was_safety=last_reply_was_safety(db, conversation.id),
             clarify_step=clarify_step,
+            asked_step=asked_step,
+            figurative_allowed=not prior_risk and lexicon.may_be_figurative(text),
         )
     )
     if victim_reply:

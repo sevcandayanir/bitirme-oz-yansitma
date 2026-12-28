@@ -84,6 +84,7 @@ const QUESTIONS: Record<string, string> = {
   destek: 'yanındaki destek',
   kapanis: 'kapanış (şu anki durum)',
   hedef: 'kişi mi, konuşulan eşya mı',
+  lafin_gelisi: 'lafın gelişi mi, gerçekten mi',
 }
 
 function describeSafety(s: NonNullable<Trace['safety']>): string {

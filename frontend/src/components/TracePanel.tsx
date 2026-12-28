@@ -78,6 +78,7 @@ const QUESTIONS: Record<string, string> = {
   mevcut_dusunce: 'şu anki düşünce',
   plan: 'plan',
   arac: 'araç',
+  yakinlik: 'karşılaşma ihtimali',
   destek: 'yanındaki destek',
   kapanis: 'kapanış (şu anki durum)',
 }
@@ -89,6 +90,7 @@ function describeSafety(s: NonNullable<Trace['safety']>): string {
       : `${SAFETY_STATES[s.before] ?? s.before} → ${SAFETY_STATES[s.after] ?? s.after}`
   const parts = [`${state} (${s.reason})`]
   if (s.question) parts.push(`sorulan: ${QUESTIONS[s.question] ?? s.question}`)
+  if (s.both) parts.push('hem kendine hem başkasına zarar: ikisi ayrı ayrı soruluyor')
   if (s.answered_question) parts.push('mesaj önceki güvenlik sorusuna cevap olarak okundu')
   if (s.past_risk) parts.push('konuşmada geçmiş risk var (unutulmaz)')
   return parts.join('; ')
@@ -275,6 +277,8 @@ function describeReply(llm: NonNullable<Trace['llm']>): string {
       safety_followup_message: 'Sabit güvenlik metni (kısa takip sürümü)',
       safety_message: 'Sabit güvenlik metni',
       'safety_message+question': 'Sabit güvenlik metni ve ilk değerlendirme sorusu',
+      'others_intro+question': 'Başkasına zarar giriş metni ve ilk değerlendirme sorusu',
+      violence_victim_message: 'Şiddet gören kullanıcıya sabit ilk yanıt ve destek hatları',
       past_risk_question: 'Geçmiş risk için zorunlu mevcut durum sorusu (sabit metin)',
       assessment_question: 'Sıradaki değerlendirme sorusu (sabit metin)',
       clarification: 'Kullanıcı soruyu sordu: amacı açıklandı, aynı soru daha açık tekrarlandı (sabit metin, adım ilerlemedi)',

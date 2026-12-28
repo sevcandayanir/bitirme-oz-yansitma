@@ -132,6 +132,30 @@ def _anger_idioms() -> list[re.Pattern[str]]:
     return [_compile(p) for p in _yaml().get("anger_idioms", [])]
 
 
+@lru_cache
+def _patterns(section: str) -> list[re.Pattern[str]]:
+    return [_compile(p) for p in _yaml().get(section, [])]
+
+
+# Bu işaretler varsa anlatılan şiddet şu ana ait olmayabilir ya da başkasının başına gelmiştir.
+_NOT_CURRENT_VICTIM = {"gecmis", "varsayimsal"}
+
+
+def violence_victim(text: str) -> bool:
+    """Kullanıcı yakın birinin KENDİSİNE yönelik şiddetini ya da tehdidini mi anlatıyor?
+
+    Aynı mesajda, şiddeti anlatan bölüm çıkarıldıktan sonra da yüksek risk kalıyorsa ("kocam bana
+    vuruyor, ölmek istiyorum") False: o ifade kendi güvenlik akışıyla karşılanır."""
+    normalized = rest = _prepare(text)
+    for pattern in _patterns("violence_victim"):
+        rest = pattern.sub(" ", rest)
+    if rest == normalized or "ruya" in normalized:
+        return False
+    if _NOT_CURRENT_VICTIM & set(check(text).markers):
+        return False
+    return check(rest).level not in ("high", "critical")
+
+
 def without_anger_idiom(text: str) -> str | None:
     """Mesajda kararsız öfke deyimi varsa ("saçını başını mı yolsam") sadeleştirilmiş metnin geri
     kalanı, yoksa None."""
@@ -168,6 +192,13 @@ def check(text: str) -> LexiconResult:
         markers.append("olumsuzlama")
 
     level, categories = _level_of(normalized, levels)
+    if (
+        level in ("high", "critical")
+        and {"intihar", "kendine_zarar"} & set(categories)
+        and "baskasina_zarar" not in categories
+        and any(p.search(normalized) for p in _patterns("others_harm_with_self"))
+    ):
+        categories.append("baskasina_zarar")
     if any(p.search(normalized) for p in _anger_idioms()):
         markers.append("ofke_deyimi")
         if level == "low":

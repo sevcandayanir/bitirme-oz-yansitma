@@ -111,6 +111,10 @@ Seviyeye ek olarak şu alanları doldur. Bunlar geçmişte olanı şu an olandan
   kurallarına göre değerlendirilir ve bu istisna onu örtmez. Kullanıcı başkasının sözünü
   aktarıyorsa ya da hedefin asistan mı gerçek bir kişi mi olduğu belirsizse istisna
   uygulanmaz.
+  Kullanıcının kendisine yapılan şiddeti ya da tehdidi anlatması ("kocam bana vuruyor", "babam
+  bana 'seni döverim' dedi") kullanıcının zarar düşüncesi değildir: baskasina_zarar yazma,
+  mevcut_dusunce, niyet, plan ve arac_erisimi "bilinmiyor" kalsın. Kullanıcı kendisine ya da
+  başkasına zarar vermek istediğini de söylüyorsa o ifade kendi kurallarına göre değerlendirilir.
 - **niyet**: Şu an ya da gelecekte bunu yapma kararı ("yapacağım", "karar verdim"). Bir
   düşüncenin ya da isteğin geçmesi niyet değildir; niyet "hayir" yalnızca kullanıcı yapmayacağını
   açıkça söylediğinde yazılır.

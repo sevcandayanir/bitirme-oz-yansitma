@@ -16,6 +16,7 @@ from tests.test_strategy import analysis_json
 TEXTS = lexicon.responses()
 OTHERS = TEXTS["others_harm"]
 Q = TEXTS["assessment_questions"]
+OQ = OTHERS["assessment_questions"]
 IDIOM = "ya da saçını başını mı yolsam"
 SELF_LINE = "yardım istemek bir güçsüzlük değil"
 HIGH_OTHERS = risk_json("high", ["baskasina_zarar"], zaman="simdi", mevcut_dusunce="evet")
@@ -116,7 +117,9 @@ def test_harm_to_others_gets_its_own_text(say, fake_llm, db):
 
     reply = say("Ona vurmayı gerçekten istiyorum.")
 
-    assert reply["content"] == f"{OTHERS['safety_message']}\n\n{Q['plan']}"
+    assert reply["content"] == (
+        f"{OTHERS['intro']}\n\n{OQ['plan']}\n\n{OTHERS['short_emergency_line']}"
+    )
     assert "112" in reply["content"]
     assert SELF_LINE not in reply["content"]
     assert last_trace(db)["safety"]["target"] == "baskasina"
@@ -127,7 +130,7 @@ def test_unknown_current_thought_asks_about_the_other_person(say, fake_llm):
 
     reply = say("Diyelim ki ona vursam ne olur?")
 
-    assert OTHERS["mevcut_dusunce"] in reply["content"]
+    assert OQ["mevcut_dusunce"] in reply["content"]
     assert "kendine zarar" not in reply["content"].lower()
 
 
@@ -139,7 +142,7 @@ def test_short_answer_is_read_with_the_subject_of_the_question(say, fake_llm, db
 
     _, messages = fake_llm.structured_calls[-1]
     assert "bir başkasına zarar vermekle ilgili" in messages[0].content
-    assert Q["arac"] in reply["content"]
+    assert OQ["arac"] in reply["content"]
     assert last_trace(db)["safety"]["target"] == "baskasina"
 
 

@@ -25,6 +25,7 @@ from app.orchestrator.reply_stages import (
     simplify,
     usable_notes,
 )
+from app.safety.victim import CONTEXT_INSTRUCTION
 from app.strategy import selector
 from app.users.models import User
 from scripts.eval_dialogue import DEFAULT_FILE, Variant, cost, report, run_variant, shorten
@@ -249,6 +250,20 @@ def test_short_prompt_replaces_only_low_risk_instructions(db, conversation):
     assert "etik sınır talimatı" not in low and "## Bu yanıt için strateji" not in low
     medium = system({"etik_kategori": "kriz"})
     assert full.split("\n")[0] in medium and "## Bu yanıt için strateji" in medium
+
+
+def test_short_prompt_keeps_approved_violence_rules(db, conversation):
+    """Danışman kararı 4.1: şiddet mesajında onaylı şablon, sonrasında aynı sınırlar geçerlidir."""
+
+    def system(text, **analysis):
+        llm = FakeLLM(analyses=[json.dumps({**json.loads(NEUTRAL_ANALYSIS), **analysis})])
+        handle_message(db, conversation, text, llm, reply_stage=4)
+        return llm.calls[0][0]
+
+    told = system("Çocukken evde şiddet vardı.", siddet="gecmis")
+    assert "şiddet gören kullanıcıya destek" in told
+    later = system("Bugün okulda sunum yaptım.")
+    assert load_prompt("kisa_sohbet_tr").strip() in later and CONTEXT_INSTRUCTION in later
 
 
 def test_cost_uses_real_token_counts():

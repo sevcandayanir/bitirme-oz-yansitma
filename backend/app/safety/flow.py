@@ -358,6 +358,19 @@ class SafetyReply:
         }
 
 
+def pick(options: list[str], said: list[str], seed: int = 0) -> str:
+    """Geçiş cümlesinin bu sohbette en uzun süredir söylenmemiş hâli.
+
+    said: önceki asistan yanıtları (yeniden eskiye). seed sohbetten gelir; böylece her sohbet aynı
+    cümleyle başlamaz ama seçim tekrarlanabilir kalır."""
+
+    def last_said(option: str) -> int:
+        return next((i for i, text in enumerate(said) if option in text), len(said))
+
+    start = seed % len(options)
+    return max(options[start:] + options[:start], key=last_said)
+
+
 def choose_safety_reply(
     conversation,
     risk: RiskResult,
@@ -365,14 +378,19 @@ def choose_safety_reply(
     emergency_shown: bool,
     last_reply_was_safety: bool,
     clarify_step: str | None = None,
+    said: list[str] | None = None,
 ) -> SafetyReply | None:
     """Sabit güvenlik yanıtı gerekiyorsa onu döner; gerekmiyorsa None (LLM yanıt yazar).
 
     clarify_step: kullanıcı bu adımın sorusu için açıklama istedi (Y3). Amaç açıklanır, aynı
-    soru daha açık sorulur, adım ilerlemez."""
+    soru daha açık sorulur, adım ilerlemez. said: önceki asistan yanıtları (yeniden eskiye);
+    geçiş cümlesi tekrarlanmasın diye."""
     texts = texts_for(change.target or SELF, change.both)
     both_first = change.both == OTHERS_PENDING
     level = risk.flow_level
+
+    def ack(key: str) -> str:
+        return pick(texts[key], said or [], conversation.id.int)
 
     if level == "critical":
         repeat = last_reply_was_safety and not change.new_episode
@@ -399,8 +417,8 @@ def choose_safety_reply(
         question = texts["assessment_questions"]["mevcut_dusunce"]
         # Bir anlık bıkkınlık ile ağır bir olaydan sonra söylenen aynı söz aynı karşılanmaz.
         durum = risk.context.durum if risk.context else "belirsiz"
-        ack = texts.get(f"passive_wish_ack_{durum}", texts["passive_wish_ack"])
-        return SafetyReply(f"{ack} {question}", "passive_wish_question", "mevcut_dusunce")
+        key = "passive_wish_ack" if durum == "belirsiz" else f"passive_wish_ack_{durum}"
+        return SafetyReply(f"{ack(key)} {question}", "passive_wish_question", "mevcut_dusunce")
 
     # Geçmiş risk, şu anki durum bilinmiyor: zorunlu mevcut durum sorusu (dönemin ilk sorusu).
     if first_question and risk.needs_current_assessment:
@@ -430,7 +448,7 @@ def choose_safety_reply(
                 f"{texts['intro']}\n\n{question}\n\n{line}", "others_intro+question", step
             )
         return SafetyReply(
-            f"{texts['assessment_ack']} {question}{emergency}", "assessment_question", step
+            f"{ack('assessment_ack')} {question}{emergency}", "assessment_question", step
         )
     # Yeni akut dönem ya da 112 henüz verilmediyse (ör. pasif istek ya da geçmiş risk sorusuna
     # "evet" dendi): uzun güvenlik metni ve soru.
@@ -439,7 +457,7 @@ def choose_safety_reply(
             f"{texts['safety_message']}\n\n{question}", "safety_message+question", step
         )
     return SafetyReply(
-        f"{texts['assessment_ack']} {question}{emergency}", "assessment_question", step
+        f"{ack('assessment_ack')} {question}{emergency}", "assessment_question", step
     )
 
 

@@ -93,17 +93,27 @@ past_risk_question: |-
 
   Şu an, bu günlerde, kendine zarar vermeyi ya da hayatına son vermeyi düşünüyor musun?
 
-# Pasif ölüm isteği ("yaşamak istemiyorum") için mevcut düşünce sorusundan önce gelen cümle
-# (Sevcan'ın kararı, 2026-12-18). 112 eklenmez. TASLAK: danışman değerlendirmesi gerekir.
-passive_wish_ack: |-
-  Bunu benimle paylaştığın için teşekkür ederim, yazdıklarını ciddiye alıyorum.
+# Sorudan önce gelen kısa geçiş cümleleri. Her birinin birkaç söylenişi vardır; hangisinin
+# kullanılacağını kod seçer (flow.pick), LLM yazmaz, aynısı art arda gelmez (Sevcan, 2026-12-28:
+# "her seferinde aynı cümleyi kurması itici olur"). Bota ait duygu, ünlem ya da bağ iması içermez. Sorular ve 112 metinleri sabittir.
+# TASLAK: danışman değerlendirmesi gerekir.
 
-# Aynı sorudan önce gelen cümle bağlama göre değişir (Sevcan'ın ilkesi, 2026-12-28; app/safety/
-# risk/context_reader.py). Soru değişmez, 112 eklenmez. TASLAK: danışman değerlendirmesi gerekir.
-passive_wish_ack_agir: |-
-  Anlattıkların çok ağır ve böyle bir zamanda bunu söylemeni ciddiye alıyorum. Acele etmeden, önce şunu anlamak istiyorum:
-passive_wish_ack_gundelik: |-
-  Bıkkınlığını duyuyorum. Böyle bir söz bazen bir anlık yorgunlukla çıkar, bazen altında daha ağır bir şey olur. Tahmin etmek yerine sormak istiyorum:
+# Pasif ölüm isteği ("yaşamak istemiyorum") için mevcut düşünce sorusundan önce; 112 eklenmez.
+# Bağlama göre üç grup (risk/context_reader.py): belirsiz, ağır bir olay, günlük bıkkınlık.
+passive_wish_ack:
+  - Bunu benimle paylaştığın için teşekkür ederim, yazdıklarını ciddiye alıyorum.
+  - Bunu yazman önemli. Doğru anlamak için soruyorum.
+  - Bu söylediğin geçiştirilecek bir şey değil.
+  - Tahmin yürütmemek için açıkça soruyorum.
+passive_wish_ack_agir:
+  - Anlattıkların çok ağır, bu söylediğin de önemli.
+  - Zor bir dönemden geçiyorsun. Doğru anlamak için soruyorum.
+  - Bu kadar ağır bir şeyin içindeyken bunu söylemen önemli.
+  - Taşıdığın yük ağır görünüyor. Acele etmeden bir şey soracağım.
+passive_wish_ack_gundelik:
+  - Epey bunalmış gibisin. Lafın gelişi olabilir, yine de soruyorum.
+  - Bazen insan bıkınca böyle der. Yine de tahmin etmek yerine soruyorum.
+  - Bıkmış gibisin. Bu sözü doğru anlamak için soruyorum.
 
 # Sorular sırayla: mevcut düşünce -> plan -> araç -> destek -> kapanış.
 # Kapanış (Y5, 2026-12-16): sorular bitince şu anki durumu netleştirir; dönemde bir kez sorulur.
@@ -136,8 +146,11 @@ target_question: |-
   Seni doğru anlamak istiyorum: az önce anlattığın eşyadan mı söz ediyorsun, yoksa bir kişiden mi?
 
 # İlk sorudan sonraki turlarda sorudan önce gelen kısa cümle.
-assessment_ack: |-
-  Yanıtın için teşekkür ederim, seni dinliyorum.
+assessment_ack:
+  - Yanıtın için teşekkür ederim, seni dinliyorum.
+  - Teşekkür ederim, bunu bilmek önemli.
+  - Anlaşıldı, acele etmeden devam edelim.
+  - Peki, adım adım gidelim.
 
 # 112 bu konuşmada son birkaç mesajda hiç geçmediyse soruların altına eklenen kısa satır.
 short_emergency_line: |-

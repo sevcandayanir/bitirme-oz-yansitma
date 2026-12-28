@@ -211,6 +211,17 @@ def last_reply_asked_question(db: Session, conversation_id) -> bool:
     return bool(content) and strip_reminder(content).rstrip().endswith("?")
 
 
+def assistant_replies(db: Session, conversation_id) -> list[str]:
+    """Sohbetteki asistan yanıtları, yeniden eskiye."""
+    return list(
+        db.scalars(
+            select(Message.content)
+            .where(Message.conversation_id == conversation_id, Message.role == "assistant")
+            .order_by(Message.created_at.desc())
+        )
+    )
+
+
 def emergency_shown(db: Session, conversation_id, self_harm: bool = False) -> bool:
     """Bu konuşmada 112 daha önce verildi mi? (Sevcan, 2026-12-18: 112 konuşmada bir kez;
     yeniden yalnızca risk açıkça artınca, yani kritik seviyede ya da yeni bir akut dönemin
@@ -886,6 +897,7 @@ def handle_message(
             risk,
             change,
             emergency_shown=emergency_before,
+            said=assistant_replies(db, conversation.id),
             last_reply_was_safety=last_reply_was_safety(db, conversation.id),
             clarify_step=clarify_step,
         )

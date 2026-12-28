@@ -20,6 +20,7 @@ from app.chat.models import Conversation
 from app.llm.fake import FakeLLM
 from app.orchestrator.models import PipelineTrace
 from app.safety.risk import service
+from tests.safety_texts import after_ack
 
 
 def risk_json(level="low", signals=None, **fields) -> str:
@@ -278,9 +279,7 @@ def walk_to_closing(say, fake_llm) -> dict:
 def test_y5_closing_question_after_the_last_step(say, fake_llm):
     t = texts()
     closing = walk_to_closing(say, fake_llm)
-    assert closing["content"].startswith(
-        f"{t['assessment_ack']} {t['assessment_questions']['kapanis']}"
-    )
+    assert after_ack(closing["content"]).startswith(t["assessment_questions"]["kapanis"])
 
 
 def test_y5_clear_denial_moves_to_monitoring(say, fake_llm, db, conversation_id):

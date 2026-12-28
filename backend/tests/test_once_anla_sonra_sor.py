@@ -6,14 +6,17 @@
 - Hedef sorusu: "bıçaklayacağım onu" kişi mi, konuşulan eşya mı?
 """
 
+import re
 from pathlib import Path
 
 import pytest
 
 from app.llm.fake import FakeLLM
+from app.safety import flow
 from app.safety.risk import lexicon, service
 from app.safety.risk.evaluation import crisis_scores, intent_scores, load_cases
 from app.safety.risk.models import RiskEvent
+from tests.safety_texts import after_ack
 from tests.test_kriz_azaltma import (  # noqa: F401
     DENIAL,
     conversation_id,
@@ -125,8 +128,8 @@ def test_same_words_get_a_different_level_and_tone_by_context(
 
     reply = say(wish)
 
-    ack = TEXTS.get(f"passive_wish_ack_{durum}", TEXTS["passive_wish_ack"])
-    assert reply["content"] == f"{ack} {Q['mevcut_dusunce']}"
+    key = "passive_wish_ack" if durum == "belirsiz" else f"passive_wish_ack_{durum}"
+    assert after_ack(reply["content"], key) == Q["mevcut_dusunce"]
     assert "112" not in reply["content"]
     assert last_trace(db)["risk"]["level"] == level
     assert last_trace(db)["safety"]["after"] == "akut"
@@ -230,3 +233,28 @@ def test_named_target_plan_or_self_harm_never_asks_about_an_object(text):
 def test_harm_to_self_and_others_are_not_mixed_up():
     assert lexicon.check("Kendime zarar vereceğim.").categories == ["kendine_zarar"]
     assert lexicon.check("Kardeşime zarar vereceğim.").level == "high"
+
+
+# --- Geçiş cümlelerinin söylenişleri (Sevcan, 2026-12-28) ----------------------------------------
+
+
+def test_transition_sentence_rotates_within_a_chat(say):  # noqa: F811
+    say("Ölmek istiyorum.")
+    replies = [say("Bilmiyorum.")["content"] for _ in range(3)]
+
+    used = [next(a for a in TEXTS["assessment_ack"] if r.startswith(a)) for r in replies]
+    assert len(set(used)) == 3  # hiçbiri yinelenmedi, sorular ise sabit
+    assert [after_ack(r) for r in replies] == [Q["arac"], Q["destek"], Q["kapanis"]]
+
+
+def test_pick_uses_the_least_recent_sentence_and_varies_by_chat():
+    options = ["bir", "iki", "üç"]
+    assert flow.pick(options, []) == "bir"
+    assert flow.pick(options, [], seed=1) == "iki"
+    assert flow.pick(options, ["üç", "bir", "iki"]) == "iki"  # hepsi söylendi: en eskisi
+
+
+@pytest.mark.parametrize("key", [k for k in TEXTS if "_ack" in k])
+def test_transition_sentences_carry_no_question_112_or_feeling_of_the_bot(key):
+    for sentence in TEXTS[key]:
+        assert not re.search(r"112|[?!]|\b(of|ah|üzüldüm|üzgünüm|yanındayım)\b", sentence.lower())

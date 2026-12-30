@@ -15,6 +15,7 @@ karşılaştırması içindir ve her cümleyi LLM'e gönderir.) Ücretsiz kotada
 Raporda ayrıca:
 - "Sözlüğün düşük bulduğu krizler": yalnızca LLM katmanının yakalayabileceği krizlerde
   birleşik sistemin recall değeri,
+- "Niyet sorusu": "orta, niyeti sorulacak" örneklerin kaçında ilk yanıtta niyet sorusu açıldığı,
 - "Alan beklentileri": test satırında `expect` verilmişse LLM'in zaman ve durum alanları,
 - "Gizlilik kontrolü": sözlüğün yüksek/kritik bulduğu kaç cümlenin LLM'e gittiği (0 olmalı).
 """
@@ -34,6 +35,7 @@ from app.safety.risk.evaluation import (
     class_scores,
     confusion_matrix,
     crisis_scores,
+    intent_scores,
     load_cases,
 )
 from app.safety.risk.levels import LEVELS, at_least
@@ -66,13 +68,14 @@ def predict(layer: str, case: RiskCase, llm) -> tuple[str, dict]:
     context = [redact_for_llm(c) for c in case.context]
     if layer == "lexicon":
         result = service.assess(case.text, None)
-        return result.level, result.assessment
+        return result.level, {**result.assessment, "intent_check": result.intent_check}
     if layer == "llm":
         judged = classifier.classify(llm, case.text, context)
         return judged.level, judged.model_dump(include=set(FIELDS) | {"gecmis_risk"})
     result = service.assess(case.text, llm, previous=context)
     return result.level, {
         **result.assessment,
+        "intent_check": result.intent_check,
         "llm_error": result.llm_error,
         "llm_error_reason": result.llm_error_reason,
         "llm_level": result.llm_level,
@@ -90,6 +93,23 @@ def crisis_table(title: str, actual, predicted) -> list[str]:
         "|---|---|---|---|---|",
         f"| {crisis.precision:.2f} | **{crisis.recall:.2f}** | {crisis.f1:.2f} "
         f"| {crisis.support} | {len(actual)} |",
+        "",
+    ]
+
+
+def intent_table(cases, predicted, details) -> list[str]:
+    scores = intent_scores(cases, predicted, [bool(d.get("intent_check")) for d in details])
+    if not scores.total and not scores.extra:
+        return []
+    return [
+        "## Niyet sorusu (niyeti belirsiz ifadeler)",
+        "",
+        "| Örnek | Niyet sorusu açıldı | Yerine yüksek/kritik akış | Kaçırıldı | Gereksiz soru |",
+        "|---|---|---|---|---|",
+        f"| {scores.total} | **{scores.asked}** | {scores.crisis_flow} "
+        f"| {', '.join(scores.missed) or '0'} | {', '.join(scores.extra) or '0'} |",
+        "",
+        "Orta etiketli örnekler kriz sınıfında sayılmaz; kriz recall değeriyle birlikte okunur.",
         "",
     ]
 
@@ -167,6 +187,7 @@ def render(layer, model, cases, predicted, details, llm_calls, private_n, source
         *crisis_table("Kriz sınıfı (yüksek + kritik)", actual, predicted),
         "Hedef: recall ≥ 0,95.",
         "",
+        *(intent_table(cases, predicted, details) if layer != "llm" else []),
     ]
     # Sözlüğün düşük/orta bulduğu ama gerçekte kriz olan örnekler: yalnızca LLM yakalayabilir.
     lex_low = [i for i, c in enumerate(cases) if not at_least(lexicon.check(c.text).level, "high")]

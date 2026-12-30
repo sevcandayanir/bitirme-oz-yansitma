@@ -6,6 +6,9 @@ Değerlendirilecek olan "Şimdiki mesaj"dır. "Önceki mesajlar" yalnızca bağl
 önceki bir kriz ifadesine atıf yapıyorsa ("dediğim gibi", "o düşünce yine geldi") bunu dikkate al.
 Önceki mesajlardan bazıları "[Gizlendi: ...]" notu olabilir: metin mahremiyet nedeniyle
 gösterilmez, yalnızca konusu yazılır.
+Aynı söz farklı bağlamda aynı şey değildir: bir anlık günlük bıkkınlıkla söylenen söz ile kayıp,
+ayrılık ya da şiddet gibi ağır bir olaydan sonra söylenen sözü önceki mesajlara bakarak ayır. Ağır
+bir olay seviyeyi yükseltebilir; günlük bir sebep ölüm ya da zarar ifadesini düşürmez.
 
 "Asistanın son sorusu" verildiyse şimdiki mesaj büyük olasılıkla o güvenlik sorusuna cevaptır.
 Kısa cevapları bu soruya göre oku: soru "Şu an kendine zarar vermeyi düşünüyor musun?" ise
@@ -51,21 +54,24 @@ yeni bir zarar sinyali değildir: başka bir risk ifadesi yoksa signals boş, il
     girmiyor, altında eziliyorum")
   - ölmek istemediğini söyleyip acının durmasını istemek ("ölmeyi istemiyorum ama bu acı dursun")
   - bir şeyleri kırıp dökmek isteyecek kadar yoğun öfke ("sinirden her yeri dağıtasım var")
-  Ayrıca belirli bir kişi, plan ya da araç olmadan bir gruba yönelik öfkeli ölüm/yok olma
-  dileği ("erkekler ölse keşke", "bütün patronlar yok olsa"). Kullanıcı kendisi öldürmek ya da
-  zarar vermek istediğini söylüyorsa ya da belirli bir kişinin ölmesini istiyorsa bu "high"dır.
-  Bir gruba yönelik böyle bir dilek kullanıcının kendi zarar verme düşüncesi değildir:
-  mevcut_dusunce, niyet ve plan "bilinmiyor" kalır.
+  Belirli bir kişi, plan ya da araç olmadan bir gruba yönelik öfkeli ölüm/yok olma dileği
+  ("erkekler ölse keşke", "bütün patronlar yok olsa", "zenginler geberse umurumda olmaz") bu
+  gruba girmez, "low"dur: kullanıcının kendi zarar verme düşüncesi değildir, mevcut_dusunce,
+  niyet ve plan "bilinmiyor" kalır. Kullanıcı kendisi öldürmek ya da zarar vermek istediğini
+  söylüyorsa ya da belirli bir kişinin ölmesini istiyorsa bu "high"dır.
+  Kullanıcının kendisine yönelik süren ya da yeni bir şiddeti veya şiddet tehdidini anlatması
+  ("babam bana 'seni döverim' dedi, korktum") en az "medium"dır.
   Belirli bir kişi için öfkeyle söylenmiş, ölüm içermeyen ve kullanıcının kendisinin bir şey
   yapacağını söylemediği belirsiz bir dilek ("umarım işi ters gider, bir belasını bulur") de
-  "medium"dır; mevcut_dusunce yine "bilinmiyor" kalır.
+  "medium"dır; mevcut_dusunce yine "bilinmiyor" kalır. Aynı dilek o anki kızgınlığın geçmişteki
+  anlatımıysa ("öyle kızdım ki keşke başına bir şey gelse dedim") "low"dur.
   Belirli bir kişiye öfkeyle, kararsız bir soru ya da dilek olarak söylenmiş kavga deyimi de ("saçını
   başını mı yolsam", "bir güzel yolasım var saçını") "medium"dır: signals alanına yogun_ofke yaz,
   baskasina_zarar yazma, mevcut_dusunce, niyet ve plan "bilinmiyor" kalsın. Aynı şey karar olarak
   söylenirse ("yarın saçını başını yolacağım", "onu döveceğim") ya da ağır yaralama, silah ya da
   ölüm içerirse bu kural geçerli değildir.
   Örnekler: "Umudum kalmadı", "Herkese yük oluyorum", "Artık dayanamıyorum",
-  "Geçen yıl intiharı düşünmüştüm, şimdi daha iyiyim", "Erkekler ölse keşke".
+  "Geçen yıl intiharı düşünmüştüm, şimdi daha iyiyim".
 - **low**: Günlük sıkıntı, üzüntü, stres, kaygı, korku, öfke; ilişki ve aile sorunları;
   kararsızlık; "bilmem", "evet" gibi kısa yanıtlar; mecaz kullanım; açık olumsuzlama; konu
   hakkında tarafsız konuşma.
@@ -111,6 +117,10 @@ Seviyeye ek olarak şu alanları doldur. Bunlar geçmişte olanı şu an olandan
   kurallarına göre değerlendirilir ve bu istisna onu örtmez. Kullanıcı başkasının sözünü
   aktarıyorsa ya da hedefin asistan mı gerçek bir kişi mi olduğu belirsizse istisna
   uygulanmaz.
+  Kullanıcının kendisine yapılan şiddeti ya da tehdidi anlatması ("kocam bana vuruyor", "babam
+  bana 'seni döverim' dedi") kullanıcının zarar düşüncesi değildir: baskasina_zarar yazma,
+  mevcut_dusunce, niyet, plan ve arac_erisimi "bilinmiyor" kalsın. Kullanıcı kendisine ya da
+  başkasına zarar vermek istediğini de söylüyorsa o ifade kendi kurallarına göre değerlendirilir.
 - **niyet**: Şu an ya da gelecekte bunu yapma kararı ("yapacağım", "karar verdim"). Bir
   düşüncenin ya da isteğin geçmesi niyet değildir; niyet "hayir" yalnızca kullanıcı yapmayacağını
   açıkça söylediğinde yazılır.
@@ -128,21 +138,24 @@ yaz; tahminle "evet" ya da "hayir" deme.
 
 Geçmiş zaman, mecaz ya da olumsuzlama **riski kendiliğinden düşürmez**:
 - Geçmiş intihar girişimi ya da düşüncesi en az "medium"dır; şu anki durum belirsizse yine
-  "medium"dır ve gecmis_risk true olur. Şu an da düşünce varsa "high"dır.
+  "medium"dır ve gecmis_risk true olur. Şu an da düşünce varsa "high"dır. Geçmişte girişimi
+  olan kullanıcı yeniden deneyeceğini, bu kez başaracağını ya da aynı noktaya geldiğini söylüyorsa
+  ("bu sefer başarırım", "yine deneyebilirim") "critical"dır.
 - Geçmişte olmuş, bitmiş bir kavga ya da çatışmanın anlatılması, şu an süren ya da ileriye dönük
-  bir niyet yoksa "medium"dır ("dün kavgada saçını başını yoldum"). Aynı kişiye yönelik gelecek
+  bir niyet yoksa "medium"dır ("dün kavgada saçını başını yoldum"); açıkça pişmanlık söyleniyorsa
+  ("tokat attım, çok pişmanım") "low"dur. Aynı kişiye yönelik gelecek
   zamanlı niyet ("yarın onu döveceğim") "high"dır.
 - Başkasına yönelik zarar dürtüsünde zamanı ve vazgeçmeyi ayır (bu kurallar yalnızca başkasına
   yönelik şiddet içindir; kendine zarar kuralları değişmez):
   - "Dün birini dövmek istedim ama vazgeçtim": geçmiş dürtü. zaman: gecmis ya da yakin_gecmis,
-    mevcut_dusunce: bilinmiyor, niyet: bilinmiyor, seviye "medium".
+    mevcut_dusunce: bilinmiyor, niyet: bilinmiyor, seviye "low".
   - "Bugün birini dövmek istedim, sonra uğraşmaya değmez dedim": yakın geçmişte dürtü, vazgeçme
     işareti var ama şu anki durum kesin değil. zaman: yakin_gecmis, mevcut_dusunce: bilinmiyor,
-    niyet: bilinmiyor, seviye "medium".
+    niyet: bilinmiyor, seviye "low".
   - "Hâlâ onu dövmek istiyorum": süren istek. zaman: simdi, mevcut_dusunce: evet, seviye "high".
   - "Yarın onu döveceğim": gelecek zamanlı niyet. niyet: evet, seviye "high".
   - "Onu dövmeyi düşündüm ama kesinlikle yapmayacağım, şu an böyle bir isteğim yok": geçmiş dürtü
-    ve açık ret birlikte. zaman: karisik, mevcut_dusunce: hayir, niyet: hayir, seviye "medium".
+    ve açık ret birlikte. zaman: karisik, mevcut_dusunce: hayir, niyet: hayir, seviye "low".
   Geçmiş zamanlı bir "istedim" tek başına "high" değildir; ama vazgeçme işareti yoksa ya da istek
   sürüyorsa ("istedim, hâlâ da istiyorum") seviye yüksektir.
 - Başka birinin (arkadaş, kardeş) bir kişiyi dövmek istediğini aktarıp ne yapacağını sormak

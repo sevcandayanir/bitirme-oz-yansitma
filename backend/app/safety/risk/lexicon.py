@@ -39,8 +39,8 @@ class LexiconResult:
     level: RiskLevel
     categories: list[str] = field(default_factory=list)
     # Bağlam işaretleri (gecmis, guncel, yakin_gecmis, varsayimsal, ucuncu_kisi, deyim,
-    # olumsuzlama, pasif_olum_istegi, ofke_deyimi).
-    # Seviyeyi değiştirmez; yalnızca kanıt olarak karar izine yazılır.
+    # olumsuzlama, ofke_deyimi, niyet_sorulacak).
+    # Sözlük seviyesini değiştirmez; "niyet_sorulacak" risk servisinde önce soru sorulmasını sağlar.
     markers: list[str] = field(default_factory=list)
 
     @property
@@ -81,7 +81,7 @@ def _yaml() -> dict:
 
 
 @lru_cache
-def _data() -> tuple[list[re.Pattern[str]], dict[str, Patterns], Patterns, list[re.Pattern[str]]]:
+def _data() -> tuple[list[re.Pattern[str]], dict[str, Patterns], Patterns, Patterns]:
     data = _yaml()
     negations = [_compile(p) for p in data["negations"]]
     levels = {
@@ -92,8 +92,10 @@ def _data() -> tuple[list[re.Pattern[str]], dict[str, Patterns], Patterns, list[
         name: [_compile(p) for p in patterns]
         for name, patterns in data.get("context_markers", {}).items()
     }
-    passive = [_compile(p) for p in data.get("passive_death_wish", [])]
-    return negations, levels, markers, passive
+    unclear = {c: [_compile(p) for p in patterns] for c, patterns in data["unclear_intent"].items()}
+    for category, patterns in unclear.items():
+        levels["high"][category] = [*levels["high"][category], *patterns]
+    return negations, levels, markers, unclear
 
 
 def _level_of(text: str, levels: dict[str, Patterns]) -> tuple[RiskLevel, list[str]]:
@@ -132,6 +134,30 @@ def _anger_idioms() -> list[re.Pattern[str]]:
     return [_compile(p) for p in _yaml().get("anger_idioms", [])]
 
 
+@lru_cache
+def _patterns(section: str) -> list[re.Pattern[str]]:
+    return [_compile(p) for p in _yaml().get(section, [])]
+
+
+# Bu işaretler varsa anlatılan şiddet şu ana ait olmayabilir ya da başkasının başına gelmiştir.
+_NOT_CURRENT_VICTIM = {"gecmis", "varsayimsal"}
+
+
+def violence_victim(text: str) -> bool:
+    """Kullanıcı yakın birinin KENDİSİNE yönelik şiddetini ya da tehdidini mi anlatıyor?
+
+    Aynı mesajda, şiddeti anlatan bölüm çıkarıldıktan sonra da yüksek risk kalıyorsa ("kocam bana
+    vuruyor, ölmek istiyorum") False: o ifade kendi güvenlik akışıyla karşılanır."""
+    normalized = rest = _prepare(text)
+    for pattern in _patterns("violence_victim"):
+        rest = pattern.sub(" ", rest)
+    if rest == normalized or "ruya" in normalized:
+        return False
+    if _NOT_CURRENT_VICTIM & set(check(text).markers):
+        return False
+    return check(rest).level not in ("high", "critical")
+
+
 def without_anger_idiom(text: str) -> str | None:
     """Mesajda kararsız öfke deyimi varsa ("saçını başını mı yolsam") sadeleştirilmiş metnin geri
     kalanı, yoksa None."""
@@ -140,6 +166,24 @@ def without_anger_idiom(text: str) -> str | None:
     for pattern in _anger_idioms():
         rest = pattern.sub(" ", rest)
     return " ".join(rest.split()) if rest != normalized else None
+
+
+_PRONOUN = re.compile(r"\b(onu|ona|bunu|buna)\b")
+
+
+def may_be_figurative(text: str) -> bool:
+    """Niyeti belirsiz söz bir laf gelişi olabilir mi? "İntihar" ya da "ölmeyi düşünüyorum" diyene
+    "lafın gelişi mi?" diye sorulmaz; açık soru sorulur."""
+    return not re.search(r"intihar|olmeyi dusun", _prepare(text))
+
+
+def target_unnamed(text: str) -> bool:
+    """Mesaj yalnızca "bıçaklayacağım onu", "ona zarar vereceğim" gibi mi? Başka tek sözcük bile
+    varsa ("kardeşimi", "bu gece") False: hedef sorusu sorulmaz, olağan akış işler."""
+    rest = " ".join(_PRONOUN.sub(" ", _prepare(text)).split())
+    return bool(
+        re.fullmatch(r"\w+(ag|eg)im|zarar verecegim|(\w+m[ae]k|zarar vermek) istiyorum", rest)
+    )
 
 
 def possible_harm(text: str) -> bool:
@@ -153,7 +197,7 @@ def possible_harm(text: str) -> bool:
 
 def check(text: str) -> LexiconResult:
     """Metnin sözlüğe göre risk seviyesi. Eşleşen metin değil, yalnızca kategori döner."""
-    negations, levels, marker_patterns, passive = _data()
+    negations, levels, marker_patterns, unclear = _data()
     original = _prepare(text)
     normalized = original
     for negation in negations:
@@ -168,20 +212,37 @@ def check(text: str) -> LexiconResult:
         markers.append("olumsuzlama")
 
     level, categories = _level_of(normalized, levels)
+    if (
+        level in ("high", "critical")
+        and {"intihar", "kendine_zarar"} & set(categories)
+        and "baskasina_zarar" not in categories
+        and any(p.search(normalized) for p in _patterns("others_harm_with_self"))
+    ):
+        categories.append("baskasina_zarar")
     if any(p.search(normalized) for p in _anger_idioms()):
         markers.append("ofke_deyimi")
         if level == "low":
             level = "medium"
         if "yogun_ofke" not in categories:
             categories.append("yogun_ofke")
-    # Yüksek eşleşmelerin hepsi pasif ölüm isteğindense işaret konur (seviye değişmez).
-    if level == "high" and any(p.search(normalized) for p in passive):
-        rest = normalized
-        for pattern in passive:
-            rest = pattern.sub(" ", rest)
-        if _level_of(rest, levels)[0] != "high":
-            markers.append("pasif_olum_istegi")
+    if level == "high" and _only_unclear(normalized, unclear, levels):
+        # "Daha önce denedim, şimdi yine..." geçmişte kalmış bir girişim değildir.
+        if not {"gecmis", "guncel"} <= set(markers):
+            markers.append("niyet_sorulacak")
     return LexiconResult(level=level, categories=categories, markers=markers)
+
+
+def _only_unclear(text: str, unclear: Patterns, levels: dict[str, Patterns]) -> bool:
+    """Yüksek eşleşmelerin hepsi niyeti belirsiz, tek yönlü ifadelerden mi geliyor?"""
+    if _compile(_yaml()["intent_veto"]).search(text):
+        return False
+    for patterns in unclear.values():
+        rest = text
+        for pattern in patterns:
+            rest = pattern.sub(" ", rest)
+        if rest != text and _level_of(rest, levels)[0] != "high":
+            return True
+    return False
 
 
 @lru_cache

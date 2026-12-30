@@ -61,8 +61,10 @@ class Facts:
         listening_mode: bool = False,
         previous_rule: str | None = None,
         bdt_phase: str | None = None,
+        victim: bool = False,
     ) -> None:
         self.risk_level = risk_level
+        self.victim = victim
         self.bdt_phase = bdt_phase
         self.analysis = analysis
         self.evidence = {e.mechanism: e for e in evidence if e.basis is not None}
@@ -89,6 +91,8 @@ class Condition(BaseModel, extra="forbid"):
     onceki_kural: list[str] | None = None
     # BDT esinli yansıtma adımı bu listede olmalı (app/strategy/bdt_flow.py).
     bdt_asama: list[str] | None = None
+    # Kullanıcı kendisine yönelik şiddet anlatıyor (app/safety/victim.py).
+    siddet: bool | None = None
     # Alt koşullardan EN AZ BİRİ tutmalı (ör. "duygu kıskançlık YA DA mekanizma sosyal
     # karşılaştırma"). Diğer alanlarla VE ile birleşir.
     herhangi: "Condition | None" = None
@@ -113,6 +117,8 @@ class Condition(BaseModel, extra="forbid"):
                     [f"önceki kural: {facts.previous_rule}"],
                 )
             )
+        if self.siddet is not None:
+            results.append((facts.victim == self.siddet, ["kullanıcı şiddet anlatıyor"]))
         if self.bdt_asama is not None:
             results.append((facts.bdt_phase in self.bdt_asama, [f"BDT adımı: {facts.bdt_phase}"]))
         if self.analiz_yok is not None:
@@ -239,9 +245,12 @@ def select(
     listening_mode: bool = False,
     previous_rule: str | None = None,
     bdt_phase: str | None = None,
+    victim: bool = False,
 ) -> StrategyDecision:
     """Koşulu tutan ilk kuralın stratejisini döndürür (son kural her zaman tutar)."""
-    facts = Facts(risk_level, analysis, evidence or [], listening_mode, previous_rule, bdt_phase)
+    facts = Facts(
+        risk_level, analysis, evidence or [], listening_mode, previous_rule, bdt_phase, victim
+    )
     for rule in load_rules():
         matched, found = rule.kosul.evaluate(facts)
         if matched:

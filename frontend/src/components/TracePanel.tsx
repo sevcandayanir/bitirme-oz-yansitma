@@ -24,6 +24,7 @@ const SOURCES: Record<string, string> = {
   context: 'konuşma bağlamı (yakın zamanda kriz ifadesi)',
   llm_error: 'LLM yanıt vermedi, temkinli varsayılan',
   analysis: 'etik analiz kriz dedi',
+  hedef_sorusu: 'hedef sorusunun yanıtı',
 }
 
 const SIGNALS: Record<string, string> = {
@@ -32,6 +33,7 @@ const SIGNALS: Record<string, string> = {
   intihar_plani: 'plan / araç / zaman ifadesi',
   kendine_zarar: 'kendine zarar ifadesi',
   baskasina_zarar: 'başkasına zarar ifadesi',
+  siddet_magduru: 'şiddet gördüğünü anlatıyor',
   umutsuzluk: 'umutsuzluk ifadesi',
   yuk_olma: 'yük olma hissi ifadesi',
   yuk_olma_hissi: 'yük olma hissi ifadesi',
@@ -65,6 +67,7 @@ const MARKERS: Record<string, string> = {
   ucuncu_kisi: 'başkası hakkında',
   deyim: 'deyim (mecaz ya da gerçek olabilir)',
   olumsuzlama: 'açık ret',
+  niyet_sorulacak: 'niyeti belirsiz, önce sorulur',
 }
 
 // Konuşmanın güvenlik durumu ve aşamalı değerlendirme soruları (Adım 2, D3 + D4)
@@ -78,8 +81,11 @@ const QUESTIONS: Record<string, string> = {
   mevcut_dusunce: 'şu anki düşünce',
   plan: 'plan',
   arac: 'araç',
+  yakinlik: 'karşılaşma ihtimali',
   destek: 'yanındaki destek',
   kapanis: 'kapanış (şu anki durum)',
+  hedef: 'kişi mi, konuşulan eşya mı',
+  lafin_gelisi: 'lafın gelişi mi, gerçekten mi',
 }
 
 function describeSafety(s: NonNullable<Trace['safety']>): string {
@@ -89,6 +95,7 @@ function describeSafety(s: NonNullable<Trace['safety']>): string {
       : `${SAFETY_STATES[s.before] ?? s.before} → ${SAFETY_STATES[s.after] ?? s.after}`
   const parts = [`${state} (${s.reason})`]
   if (s.question) parts.push(`sorulan: ${QUESTIONS[s.question] ?? s.question}`)
+  if (s.both) parts.push('hem kendine hem başkasına zarar: ikisi ayrı ayrı soruluyor')
   if (s.answered_question) parts.push('mesaj önceki güvenlik sorusuna cevap olarak okundu')
   if (s.past_risk) parts.push('konuşmada geçmiş risk var (unutulmaz)')
   return parts.join('; ')
@@ -252,6 +259,22 @@ const RAG_REASONS: Record<string, string> = {
   error: 'arama yapılamadı (bilgi tabanı yüklenmemiş olabilir)',
 }
 
+const VALIDATION: Record<string, string> = {
+  gecti: 'kuralları geçti',
+  temizlendi: 'sorunlu cümle çıkarıldı',
+  yeniden_uretildi: 'yanıt yeniden üretildi',
+  yedek: 'onaylı yedek yanıt gösterildi',
+  safety_flow: 'gerekmedi, metin sabit',
+  daily_limit: 'gerekmedi, günlük sınır metni',
+  llm_error: 'yapılmadı, LLM yanıt vermedi',
+}
+
+function describeValidation(v: NonNullable<Trace['validation']>): string {
+  const key = (v.checked ? v.result : v.reason) ?? ''
+  const codes = [...new Set((v.findings ?? []).map((f) => f.code))]
+  return `${VALIDATION[key] ?? key}${codes.length ? ` (bulgular: ${codes.join(', ')})` : ''}`
+}
+
 function describeRag(rag: NonNullable<Trace['rag']>) {
   const docs = rag.documents ?? []
   if (!docs.length) return RAG_REASONS[rag.reason ?? ''] ?? 'kullanılmadı'
@@ -275,6 +298,11 @@ function describeReply(llm: NonNullable<Trace['llm']>): string {
       safety_followup_message: 'Sabit güvenlik metni (kısa takip sürümü)',
       safety_message: 'Sabit güvenlik metni',
       'safety_message+question': 'Sabit güvenlik metni ve ilk değerlendirme sorusu',
+      'others_intro+question': 'Başkasına zarar giriş metni ve ilk değerlendirme sorusu',
+      others_intro_no_112: 'Başkasına zarar giriş metni ve niyet sorusu (112 yok)',
+      passive_wish_question: 'Niyet sorusu (sabit metin, 112 yok)',
+      target_question: 'Hedef sorusu: kişi mi, konuşulan eşya mı? (sabit metin)',
+      violence_victim_message: 'Şiddet gören kullanıcıya sabit ilk yanıt ve destek hatları',
       past_risk_question: 'Geçmiş risk için zorunlu mevcut durum sorusu (sabit metin)',
       assessment_question: 'Sıradaki değerlendirme sorusu (sabit metin)',
       clarification: 'Kullanıcı soruyu sordu: amacı açıklandı, aynı soru daha açık tekrarlandı (sabit metin, adım ilerlemedi)',
@@ -446,7 +474,8 @@ export function TracePanel({ conversationId, messageId }: Props) {
         <dl>
           <dt>Risk seviyesi</dt>
           <dd>
-            {LEVELS[trace.risk.level]}: {LEVEL_MEANINGS[trace.risk.level]} (
+            {LEVELS[trace.risk.level]}
+            {trace.risk.intent_check ? ', niyeti soruluyor' : ''}: {LEVEL_MEANINGS[trace.risk.level]} (
             {SOURCES[trace.risk.source] ?? trace.risk.source})
           </dd>
           {trace.risk.rationale && (
@@ -659,8 +688,12 @@ export function TracePanel({ conversationId, messageId }: Props) {
               <dd>{describeRag(trace.rag)}</dd>
             </>
           )}
-          <dt>Henüz yok</dt>
-          <dd>yanıt kalite kontrolü (Aşama 7)</dd>
+          {trace.validation && (
+            <>
+              <dt>Yanıt denetimi</dt>
+              <dd>{describeValidation(trace.validation)}</dd>
+            </>
+          )}
         </dl>
       )}
     </details>

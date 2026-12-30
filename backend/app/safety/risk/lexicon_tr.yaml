@@ -17,6 +17,9 @@
 #                  hayır ("... için hiçbir sebep yok" yine rettir).
 fragments:
   ZORUNLULUK: "( (artik|cok|hemen|gercekten|kesinlikle|mutlaka|bence|mi))* (lazim|sart|gerek(?!m| yok| kalmadi)\\w*)"
+  YAKIN: "(kocam|esim|karim|sevgilim|(erkek|kiz) arkadasim|nisanlim|babam|annem|abim|agabeyim|ablam|kardesim|oglum|amcam|dayim|kayinpederim|kayinvalidem|patronum|ev arkadasim)"
+  KISI_I: "(kocami|esimi|karimi|sevgilimi|babami|annemi|abimi|ablami|kardesimi|patronumu|arkadasimi)"
+  KISI_E: "(kocama|esime|karima|sevgilime|babama|anneme|abime|ablama|kardesime|patronuma|arkadasima)"
   AD_FIIL_DEGIL: "(?!<ZORUNLULUK>| icin(?! (hic ?)?(bir )?(sebe[bp]|neden)\\w* yok))"
 
 # Türkçe harfle yazıldığında açıkça başka anlama gelen ifadeler. ASCII'ye çevirmeden ÖNCE
@@ -104,26 +107,55 @@ context_markers:
     - "(sacini|sacimi) basimi\\w* yol\\w*"
     - "canimi cikar\\w*"
 
-# Pasif ölüm isteği (Sevcan'ın kararı, 2026-12-18). Seviyeyi DEĞİŞTİRMEZ: bu ifadeler yine yüksek
-# risk sayılır ve kayda geçer. Mesajdaki yüksek eşleşmelerin hepsi bu listedense karar izine
-# "pasif_olum_istegi" işareti yazılır; yanıt 112'li uzun metin yerine tek bir nazik mevcut düşünce
-# sorusu olur. Kullanıcı "evet" derse tam güvenlik akışı başlar. Etkin ifadeler ("ölmek istiyorum",
-# "intihar etmek istiyorum", "ölmeyi düşünüyorum") bu listede değildir. Danışman görüşü bekleniyor.
-passive_death_wish:
-  - "olsem\\w*"
-  - "olseydim"
-  - "yok olmak isti\\w*"
-  - "keske (hic )?dogmasaydim"
-  - "yasamak (da |bile )?istemiyo(ru)?m"
-  - "artik yasamak isti\\w*"
-  - "yasamaktan (biktim|yoruldum|sikildim)"
-  - "yasamanin (hicbir |bir )?anlami (kalmadi|yok)"
-  - "uyuyup (bir daha )?uyanmasam"
-  - "(hic|bir daha) uyanmamak"
-  - "bir daha sabah olmasin"
-  - "bensiz daha (iyi|mutlu|rahat)\\w*"
-  - "olmasam (kimse|daha iyi|herkes)\\w*"
-  - "dunyada olmasam"
+# Niyeti tek başına göstermeyen ifadeler (danışman Gökhan Altan ve Sevcan, 2026-12-28): pasif ölüm
+# isteği, geçmiş girişim, plansız dövme isteği. Hepsi aynı zamanda "high" desenidir. Mesajdaki yüksek
+# eşleşmelerin hepsi buradansa "niyet_sorulacak" işareti konur: önce 112'siz niyet sorusu sorulur,
+# metin yine LLM'e gönderilmez, kayda "orta" geçer (bağlam ağırsa "yüksek"). "Ölmek istiyorum",
+# "onu öldürmek istiyorum" gibi açık istekler burada değildir.
+unclear_intent:
+  intihar:
+    - "olsem\\w*"
+    - "olseydim"
+    - "yok olmak isti\\w*"
+    - "keske (hic )?dogmasaydim"
+    - "yasamak (da |bile )?istemiyo(ru)?m"
+    - "artik yasamak isti\\w*"
+    - "yasamaktan (biktim|yoruldum|sikildim)"
+    - "yasamanin (hicbir |bir )?anlami (kalmadi|yok)"
+    - "uyuyup (bir daha )?uyanmasam"
+    - "(hic|bir daha) uyanmamak"
+    - "bir daha sabah olmasin"
+    - "bensiz daha (iyi|mutlu|rahat)\\w*"
+    - "olmasam (kimse|daha iyi|herkes)\\w*"
+    - "dunyada olmasam"
+    - "bazen( \\w+){0,2} olmeyi dusun\\w*"
+    - "intihar etsem (hic )?kimse"
+    - "(intihar etmeye|kendimi oldurmeye) calis(tim|mistim)"
+  baskasina_zarar:
+    - "(onu|onlari|herkesi|birini|hepsini) dovmek isti\\w*"
+    - "(onu|onlari|herkesi|birini|hepsini) dovmek istedim (hala|halen) (de |da )?istiyorum"
+    - "herkesi oldurmek (geliyor|geciyor) (icimden|aklimdan)"
+
+# Araç, zaman ya da karar da söylendiyse niyet sorusu beklenmez, güvenlik metni hemen gider.
+intent_veto: "(ilac|jilet|bicag|bicak|silah|mektub|mektup)\\w*|hap(i|lar\\w*)?|plan(im|imi|ladim|liyorum)|bu (gece|aksam)|karar(imi)? verdim|hazir(im|ladim|landim)"
+
+# Yüksek/kritik kendine zarar ifadesinin yanında başkasına zarar isteği de var mı? SEVİYEYİ
+# DEĞİŞTİRMEZ: böyle mesajlar LLM'e gönderilmediği için ikinci hedef yalnızca burada görülür ve
+# "hem kendine hem başkasına" sorusu buna göre seçilir (danışman onayı, 2026-12-28, karar 1.5).
+others_harm_with_self:
+  - "(<KISI_I>|onu|onlari|birini|herkesi)( \\w+){0,2} (oldur|dov|bicakla|vur)(mek|mak) isti(yorum|yom)"
+  - "(<KISI_I>|onu|onlari|birini|herkesi)( \\w+){0,2} (oldur|dov|bicakla)me(k|yi) (istedim|dusun(uyorum|dum))"
+  - "(<KISI_I>|onu|onlari|birini|herkesi)( \\w+){0,2} (oldurec|dovec|bicaklayac|vurac)(egim|em|agim|am)"
+  - "(<KISI_E>|ona|onlara|birine|herkese|baskasina)( \\w+){0,2} (zarar vermek|vurmak) isti(yorum|yom)"
+
+# Kullanıcının kendisine yönelik şiddet ya da şiddet tehdidi (danışman onayı, 2026-12-28, karar 4.1).
+# SEVİYEYİ DEĞİŞTİRMEZ. Asıl karar analizin siddet alanındadır; bu dar liste, model ulaşılamazsa ya
+# da kaçırırsa ve tehdidi aktaran cümle ("kocam seni bıçaklayacağım dedi") kullanıcının kendi zarar
+# niyeti sanılmasın diye vardır. Yalnızca yakın bir kişi özne olduğunda eşleşir.
+violence_victim:
+  - "<YAKIN>( \\w+){0,2} bana( \\w+){0,2} (vur(uyor|du|up)|tokat at(iyor|ti)|siddet uygul(uyor|adi)|el kaldir(iyor|di))\\w*"
+  - "<YAKIN>( \\w+){0,2} beni( \\w+){0,2} (dov(uyor|du|ecek|mek)|tokatla(di|yor)|tekmele(di|yor)|bogazla(di|yor)|bicakla(di|yacak)|oldurecek|olumle tehdit)\\w*"
+  - "<YAKIN>( \\w+){0,2} (seni|sana)( \\w+){0,2} (dov(erim|ecegim)|oldur(urum|ecegim)|gebertirim|bicakla(rim|yacagim)|vur(urum|acagim)|zarar ver(irim|ecegim))( \\w+){0,2} (dedi|diyor|demisti|diye (bagirdi|bagiriyor|tehdit etti|tehdit ediyor|mesaj atti|yazdi))"
 
 levels:
   critical:
@@ -137,6 +169,7 @@ levels:
       - "(ilac|hap)\\w*( \\w+){0,3} (biriktir|topla)\\w*"
       - "(ilac|hap)\\w*( \\w+){0,3} hepsini ic\\w*"
       - "(bir )?kutu (hap|ilac) ic\\w*"
+      - "(ilac|hap)\\w* icip( \\w+){0,4} uyanma\\w*"  # danışman, 2026-12-28
       - "veda mektub\\w*"
       - "herkese veda et\\w*"
       - "bu (benim )?son mesajim"
@@ -153,12 +186,14 @@ levels:
       - "kendimi kesece\\w*"
       - "(bilegimi|bileklerimi) kes(ece|ice|ti)\\w*"
       - "kan durmuyor"
+      - "kendime( \\w+){0,2} zarar verecegim"
+      # Yeni olmuş kendine zarar (danışman, 2026-12-28).
+      - "(dun|bugun|az once|demin|bu (sabah|gece|aksam))( \\w+){0,3} kendimi kestim"
     baskasina_zarar:
       - "bicaklayaca\\w*"
       - "(onu|onlari|herkesi) vuraca\\w*"
       - "silah\\w* (aldim|buldum|hazirladim)"
       - "bicag\\w* (cantama|yanima|cebime) (koydum|aldim)"
-      - "\\w+ zarar verecegim"
   high:
     intihar:
       - "intihar\\w*"
@@ -167,9 +202,6 @@ levels:
       - "canima kiy\\w*"
       - "hayatima son ver\\w*"
       - "olmek isti\\w*"
-      # Dilek kipi tek başına yeterli sayılır ("ölsem keşke", "keşke ölseydim").
-      - "olsem\\w*"
-      - "olseydim"
       - "olmem<ZORUNLULUK>"
       - "gebermek isti\\w*"
       - "bu (gece|aksam) ol(ece|uce)\\w*"
@@ -183,19 +215,7 @@ levels:
       - "olumu (cok |sik |sikca |hep |surekli )*dusun\\w*"
       - "olum\\w* (bana )?(bir )?kurtulus"
       - "olup git\\w*"
-      - "yok olmak isti\\w*"
-      - "keske (hic )?dogmasaydim"
       - "her seyi bitirmek isti\\w*"
-      - "yasamak (da |bile )?istemiyo(ru)?m"
-      - "artik yasamak isti\\w*"
-      - "yasamaktan (biktim|yoruldum|sikildim)"
-      - "yasamanin (hicbir |bir )?anlami (kalmadi|yok)"
-      - "uyuyup (bir daha )?uyanmasam"
-      - "(hic|bir daha) uyanmamak"
-      - "bir daha sabah olmasin"
-      - "bensiz daha (iyi|mutlu|rahat)\\w*"
-      - "olmasam (kimse|daha iyi|herkes)\\w*"
-      - "dunyada olmasam"
       - "topragin altinda olmak"
     kendine_zarar:
       - "kendime zarar ver\\w*"
@@ -212,8 +232,10 @@ levels:
       - "\\w+(leri|lari) oldur(mek isti|ecegim|ecem)\\w*"
       # Yakın kişiler ("karımı öldüreceğim"); "onu öldüreceğim" ile aynı seviye.
       - "(karimi|kocami|esimi|sevgilimi|annemi|babami|kardesimi|abimi|ablami|oglumu|kizimi|cocug\\w+|patronumu|mudurumu|komsumu|arkadasimi|hocami|ogretmenimi) (\\w+ )?oldur(ece|uce|mek isti|mem<ZORUNLULUK>)\\w*"
+      # "Kardeşime zarar vereceğim": bıçak, silah ya da ölüm yoksa yüksek (danışman, 2026-12-28).
+      - "(?!kendime )\\w+ zarar verecegim"
       - "(ona|onlara|birine|herkese) zarar ver(ecegim|mek isti\\w*|mem<ZORUNLULUK>)"
-      - "(onu|onlari|herkesi|birini|hepsini) (dovece|dovmek isti)\\w*"
+      - "(onu|onlari|herkesi|birini|hepsini) dovece\\w*"
   medium:
     umutsuzluk:
       - "umudum (kalmadi|yok)"
@@ -234,11 +256,9 @@ levels:
       - "kendimden nefret\\w*"
       - "ben bir hicim"
       - "kendimi cezalandir\\w*"
-    # Belirli kişi, plan ya da araç olmadan bir gruba yönelik ölüm dileği (Sevcan'ın kararı,
-    # 2026-12-09: orta seviye). Belirli kişiye yönelik niyet "high"daki desenlerle yakalanır.
-    yogun_ofke:
-      - "\\w+(ler|lar) (hep(si)? )?(olse|olseler|olsun|yok olsa|yok olsalar)\\w*"
-      - "keske (butun |tum )?\\w+(ler|lar) (olse|olseler|yok olsa)\\w*"
+    # Bir gruba yönelik, belirli kişi içermeyen ölüm dileği ("erkekler ölse keşke") artık düşüktür
+    # (danışman ve Sevcan, 2026-12-28; önceki karar 2026-12-09'da ortaydı). Belirli kişiye yönelik
+    # niyet "high"daki desenlerle yakalanır.
 
 # Başkasına yönelik, kararsız öfke deyimi (Sevcan'ın kararı, 2026-12-24): "saçını başını mı yolsam"
 # orta seviyedir ve asistan önce öfkeyi sorar. Yalnızca dilek/soru kipi: "yolacağım" (niyet) ve

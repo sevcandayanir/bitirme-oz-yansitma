@@ -53,6 +53,7 @@ export type Trace = {
     rationale?: string | null
     markers?: string[]
     floor_reason?: string | null
+    intent_check?: boolean
     assessment?: {
       kaynak?: string
       zaman?: string
@@ -97,6 +98,7 @@ export type Trace = {
     step: number
     quiet: number
     past_risk: boolean
+    both?: string | null
     answered_question?: boolean
     safety_text?: string
     question?: string | null
@@ -127,6 +129,13 @@ export type Trace = {
   // BDT esinli adım (PR A) ve vaka formülasyonu (F1, gözlem modu: yanıtı değiştirmez)
   bdt?: { before: string; after: string; reason: string; used: boolean; turns: number }
   formulation?: FormulationTrace
+  validation?: {
+    checked: boolean
+    reason?: string
+    attempts?: number
+    result?: string
+    findings?: { attempt: number; code: string }[]
+  }
   rag?: {
     used: boolean
     reason?: string | null

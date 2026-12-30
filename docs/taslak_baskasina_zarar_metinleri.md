@@ -1,11 +1,10 @@
-# TASLAK: Başkasına zarar için güvenlik metinleri (Y2)
+# Başkasına zarar için güvenlik metinleri (Y2)
 
-> Bu metinler **canlı değildir**, koda bağlanmamıştır. Danışman (Gökhan Altan) incelemesinden
-> sonra `app/safety/risk/responses_tr.yaml` içine alınması düşünülür.
+> Danışman (Gökhan Altan) 2026-12-28'de onayladı (karar 1.5). Metinler artık **canlıdır**:
+> `app/safety/risk/responses_tr.yaml` içinde `others_harm` ve `both_harm_first_question`.
 >
-> 2026-12-24'ten beri başkasına zarar ifadesinde kendine zarar metni gönderilmez. Onaya kadar
-> `responses_tr.yaml` içindeki `others_harm` sürümü kullanılır: mevcut metnin cümleleri, kendine
-> zarar için yazılmış olanlar çıkarılarak. Aşağıdaki metinler onaylanırsa onun yerine geçer.
+> Giriş metninde 112 geçmediği için yüksek riskte altına mevcut kısa 112 satırı eklenir. Kritik
+> riskte `others_harm.safety_message` kullanılmaya devam eder.
 
 ## Sabit güvenlik mesajı (başkasına zarar, yüksek)
 

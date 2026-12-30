@@ -107,6 +107,8 @@ InterpersonalImpact = Literal["yok", "olumsuz_davranis", "ciddi_zarar_tehdidi"]
 # Son yanıtta doğrulatılan hipoteze kullanıcının cevabı. Yalnızca "acik_kabul" doğrulama sayılır;
 # "bilmem", "olabilir", "belki" gibi belirsiz kabuller doğrulama değildir (Sevcan, 2026-12-09).
 VerificationAnswer = Literal["acik_kabul", "belirsiz_kabul", "ret", "yanit_yok"]
+# Kullanıcının KENDİSİNE yönelik şiddet ya da tehdit (danışman onayı, 2026-12-28, karar 4.1).
+Violence = Literal["yok", "guncel", "gecmis"]
 ListeningPreference = Literal["yok", "yalnizca_dinlenmek", "analize_izin"]
 # Formülasyon (F1): kullanıcının anlattığı davranışın gözlemsel türü. Kişilik yorumu değildir.
 BehaviorType = Literal["geri_cekilme", "kacinma", "erteleme", "guvence_arama", "diger", "yok"]
@@ -137,6 +139,7 @@ class MessageAnalysis(BaseModel):
     celiskili_duygu: bool = False
     olasi_mekanizmalar: list[Mechanism] = Field(default_factory=list, max_length=2)
     kisilerarasi_etki: InterpersonalImpact = "yok"
+    siddet: Violence = "yok"
     # Kullanıcı kendi davranışını ya da niyetini anlatıyor. Bu bir mekanizma doğrulaması DEĞİLDİR.
     davranis_beyani: bool = False
     # Son yanıtta sorulan hipoteze cevap (sorulmadıysa "yanit_yok").

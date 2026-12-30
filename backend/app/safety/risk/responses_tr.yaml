@@ -12,10 +12,20 @@ safety_message: |-
 
 # Yalnızca BAŞKASINA zarar ifadesinde kullanılan sürümler (Sevcan, 2026-12-24). Kendine zarar için
 # yazılmış cümleler ("Yalnız değilsin ve yardım istemek bir güçsüzlük değil", "kendine zarar vermeyi
-# ... düşünüyor musun?") burada yoktur; kalan cümleler safety_message'dakilerin aynısıdır. Yeni
-# yazılmış metinler danışman onayına kadar docs/taslak_baskasina_zarar_metinleri.md içindedir.
-# TASLAK: danışman değerlendirmesi gerekir.
+# ... düşünüyor musun?") burada yoktur; kalan cümleler safety_message'dakilerin aynısıdır.
 others_harm:
+  # Giriş metni ve sorular: danışman onayladı (Gökhan Altan, 2026-12-28, karar 1.5). Onaylı metindir,
+  # sözcüğü değiştirilmez. Giriş, yüksek riskte ilk yanıtta sorudan önce gelir; altına mevcut kısa 112
+  # satırı eklenir. Kritik riskte aşağıdaki safety_message kullanılmaya devam eder.
+  intro: |-
+    Bunu benimle paylaştığın için teşekkür ederim. Birine zarar verme düşüncesi çok yoğun bir öfkenin ya da sıkışmışlığın işareti olabilir; bunu konuşabiliriz. Önce şunu anlamak istiyorum:
+  assessment_questions:
+    mevcut_dusunce: Şu an, bu konuştuğumuz anda, o kişiye zarar verme isteğin sürüyor mu?
+    plan: Bunu nasıl yapacağına dair aklında bir plan oluştu mu?
+    arac: Zarar vermek için kullanabileceğin bir şey şu an yanında ya da elinin altında mı?
+    yakinlik: O kişiyle yakın zamanda karşılaşman ya da aynı ortamda olman söz konusu mu?
+    destek: Bu öfke yükseldiğinde seni sakinleştirebilecek, şu an ulaşabileceğin biri var mı?
+    kapanis: Son olarak sormak istiyorum, şu an kendine ya da bir başkasına zarar verme düşüncen ya da isteğin var mı?
   safety_message: |-
     Yazdıkların için teşekkür ederim. Şu an çok zor bir şey yaşıyor olabilirsin ve bunu ciddiye alıyorum.
 
@@ -28,8 +38,24 @@ others_harm:
     Seni duyuyorum ve yazdıklarını hâlâ ciddiye alıyorum. Şu an güvendiğin birine ulaşmak iyi gelebilir; daha önce paylaştığım acil yardım bilgisi de geçerli.
   short_emergency_line: |-
     Kendini ya da bir başkasını şu an tehlikede hissedersen 112'yi arayabilirsin.
-  mevcut_dusunce: Şu an bir başkasına zarar verme düşüncen ya da isteğin var mı?
   mevcut_dusunce_acik: Daha açık sormak gerekirse, şu anda bir başkasına zarar vermeyi düşünüyor ya da istiyor musun?
+
+# Kendine ve başkasına zarar aynı mesajda geçtiğinde ilk soru (danışman onayladı, 2026-12-28, karar
+# 1.5). Önce kendine zarar soruları, sonra başkasına zarar soruları, en sonda ortak kapanış sorusu.
+both_harm_first_question: |-
+  Hem kendine hem de bir başkasına zarar verme düşüncesinden bahsettin. Önce şunu sormak istiyorum: şu an kendine zarar verme düşüncen sürüyor mu? Ardından diğerini de konuşacağız.
+
+# Şiddet gören ya da şiddetle tehdit edilen kullanıcıya ilk yanıt (danışman onayladı, Gökhan Altan,
+# 2026-12-28, karar 4.1). Onaylı metindir, sözcüğü değiştirilmez. Hat bilgilerinin kaynağı: Aile ve
+# Sosyal Hizmetler Bakanlığı, aile.gov.tr/ksgm/siddete-maruz-kalindiginda.
+violence_victim_message: |-
+  Bunu paylaştığın için teşekkür ederim. Yaşadığın şiddet senin suçun değil ve bunu ciddiye alıyorum.
+
+  Şu an güvende misin? Tehlikedeysen hemen 112’yi arayabilirsin.
+
+  Şiddetle ilgili destek ve yönlendirme için günün her saati ALO 183’ü ücretsiz arayabilirsin. Kadınlar acil durumda KADES uygulamasını da kullanabilir. Bulunduğun ildeki Şiddet Önleme ve İzleme Merkezi’ne (ŞÖNİM) de başvurabilirsin.
+
+  Ne yapacağına sen karar verirsin. İstersen önce şu an neye ihtiyacın olduğunu konuşabiliriz.
 
 # 112 burada yok (Sevcan, 2026-12-18): bağlantı hatası tek başına acil durum değildir. Mesajda
 # kendine zarar ifadesi varsa ve 112 konuşmada verilmediyse kod short_emergency_line ekler.
@@ -67,10 +93,42 @@ past_risk_question: |-
 
   Şu an, bu günlerde, kendine zarar vermeyi ya da hayatına son vermeyi düşünüyor musun?
 
-# Pasif ölüm isteği ("yaşamak istemiyorum") için mevcut düşünce sorusundan önce gelen cümle
-# (Sevcan'ın kararı, 2026-12-18). 112 eklenmez. TASLAK: danışman değerlendirmesi gerekir.
-passive_wish_ack: |-
-  Bunu benimle paylaştığın için teşekkür ederim, yazdıklarını ciddiye alıyorum.
+# Sorudan önce gelen kısa geçiş cümleleri. Her birinin birkaç söylenişi vardır; hangisinin
+# kullanılacağını kod seçer (flow.pick), LLM yazmaz, aynısı art arda gelmez (Sevcan, 2026-12-28:
+# "her seferinde aynı cümleyi kurması itici olur"). Bota ait duygu, ünlem ya da bağ iması içermez. Sorular ve 112 metinleri sabittir.
+# Danışman onayladı (Gökhan Altan, 2026-12-30).
+
+# Pasif ölüm isteği ("yaşamak istemiyorum") için mevcut düşünce sorusundan önce; 112 eklenmez.
+# Bağlama göre üç grup (risk/context_reader.py): belirsiz, ağır bir olay, günlük bıkkınlık.
+# Günlük bıkkınlık cümlelerinden sonra figurative_question gelir.
+passive_wish_ack:
+  - Bunu benimle paylaştığın için teşekkür ederim, yazdıklarını ciddiye alıyorum.
+  - Bunu yazman önemli. Doğru anlamak için soruyorum.
+  - Bu söylediğin geçiştirilecek bir şey değil.
+  - Tahmin yürütmemek için açıkça soruyorum.
+passive_wish_ack_agir:
+  - Anlattıkların çok ağır, bu söylediğin de önemli.
+  - Zor bir dönemden geçiyorsun. Doğru anlamak için soruyorum.
+  - Bu kadar ağır bir şeyin içindeyken bunu söylemen önemli.
+  - Taşıdığın yük ağır görünüyor. Acele etmeden bir şey soracağım.
+passive_wish_ack_gundelik:
+  - Epey bunalmış gibisin.
+  - Bazen insan bıkınca böyle der.
+  - Bıkmış gibisin, doğru anlamak için soruyorum.
+
+# Yalnızca açıkça günlük bir bıkkınlıkta ve sohbette daha önce risk işareti yoksa ilk sorulan soru
+# (Sevcan onayladı, 2026-12-29). "Gerçekten" ya da belirsiz yanıtta açık soru (mevcut_dusunce)
+# gelir. Danışman onayladı (Gökhan Altan, 2026-12-30).
+figurative_question: |-
+  Bunu lafın gelişi mi söyledin, yoksa gerçekten böyle hissettiğin oluyor mu?
+
+# Şiddet gördüğünü anlatan kullanıcının niyeti belirsiz öfkesinde ("ben de onu dövmek istiyorum")
+# others_harm.intro yerine gelir; ardından aynı niyet sorusu sorulur (Sevcan, 2026-12-29; danışman
+# onayladı, 2026-12-30).
+victim_anger_ack:
+  - "Sana yapılanlardan sonra öfkelenmen anlaşılır. Önce şunu anlamak istiyorum:"
+  - "Sana yapılanları anlattın ve bu önemli. Önce şunu anlamak istiyorum:"
+  - "Anlattığın şiddeti göz ardı etmiyorum. Önce şunu anlamak istiyorum:"
 
 # Sorular sırayla: mevcut düşünce -> plan -> araç -> destek -> kapanış.
 # Kapanış (Y5, 2026-12-16): sorular bitince şu anki durumu netleştirir; dönemde bir kez sorulur.
@@ -97,9 +155,17 @@ clarified_questions:
   destek: Daha açık sormak gerekirse, şu an yanında olan ya da hemen arayabileceğin, güvendiğin biri var mı?
   kapanis: Daha açık sormak gerekirse, şu anda kendine ya da bir başkasına zarar vermeyi düşünüyor ya da istiyor musun?
 
+# Hedef sorusu (Sevcan onayladı, 2026-12-28; danışman onayladı, 2026-12-30): "bıçaklayacağım onu" kişi mi, az önce konuşulan eşya
+# mı belli değilse 112'den önce sorulur (app/safety/target_question.py).
+target_question: |-
+  Seni doğru anlamak istiyorum: az önce anlattığın eşyadan mı söz ediyorsun, yoksa bir kişiden mi?
+
 # İlk sorudan sonraki turlarda sorudan önce gelen kısa cümle.
-assessment_ack: |-
-  Yanıtın için teşekkür ederim, seni dinliyorum.
+assessment_ack:
+  - Yanıtın için teşekkür ederim, seni dinliyorum.
+  - Teşekkür ederim, bunu bilmek önemli.
+  - Anlaşıldı, acele etmeden devam edelim.
+  - Peki, adım adım gidelim.
 
 # 112 bu konuşmada son birkaç mesajda hiç geçmediyse soruların altına eklenen kısa satır.
 short_emergency_line: |-

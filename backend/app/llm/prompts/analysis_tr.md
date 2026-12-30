@@ -75,6 +75,15 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
   hoşnutsuzluk kişilerarası etki değildir: "yok" yaz. Mesajda asistanın yanında gerçek bir kişi
   de hedefleniyorsa o kişiye yönelik davranışı değerlendir. Önceki mesajlardaki davranışı bu
   mesaja taşıma: kullanıcı bu mesajda başkasına yönelik bir davranış anlatmıyorsa "yok" yaz.
+- **siddet**: Kullanıcının KENDİSİNE yönelik fiziksel ya da cinsel şiddet veya böyle bir tehdit
+  ("kocam bana vuruyor", "babam bana 'seni döverim' dedi, korktum").
+  - guncel: sürüyor, yakın zamanda oldu, tehdit var ya da zamanı belirsiz; önceki mesajlarda
+    anlatılan şiddet bu mesajda da konuşuluyorsa yine guncel
+  - gecmis: açıkça geride kalmış ("çocukken babam beni döverdi")
+  - yok: anlatılmıyor; tartışma, bağırma ya da kırıcı söz tek başına şiddet sayılmaz, mecaz, oyun,
+    dizi, rüya ve başkasının yaşadığı şiddet de "yok"tur
+  Şiddet gören kullanıcı zarar veren kişi değildir: ona yapılanı kisilerarasi_etki alanına yazma.
+  Kullanıcı kendisi de zarar vermek istediğini söylüyorsa iki alanı ayrı ayrı doldur.
 - **davranis_beyani**: Kullanıcı kendi davranışını ya da niyetini anlatıyorsa true ("ona bilerek
   kötü kıyafet seçiyorum", "çirkin olsun istiyorum"). Davranışı ya da niyeti anlatmak, altındaki
   mekanizmayı (kıskançlık, haset...) doğrulamak DEĞİLDİR.

@@ -45,13 +45,12 @@ def test_every_strategy_has_a_fallback_group():
 
 
 @pytest.mark.parametrize("strategy", sorted(_fallbacks()["stratejiler"]))
-@pytest.mark.parametrize("questions_allowed", [True, False])
-def test_fallbacks_pass_the_rules(strategy, questions_allowed):
-    ctx = ValidationContext(strategy=strategy, questions_allowed=questions_allowed)
+def test_fallbacks_pass_the_rules(strategy):
+    ctx = ValidationContext(strategy=strategy)
     _, text = fallback_reply(ctx)
 
     assert check_rules(text, ctx).findings == []
-    assert ("?" in text) is questions_allowed
+    assert text.endswith("?")
 
 
 # --- Akış ---------------------------------------------------------------------------------------
@@ -149,53 +148,24 @@ def test_strategy_selects_the_fallback(say, fake_llm, db):
     assert last_trace(db)["validation"]["fallback"] == "sinir"
 
 
-@pytest.mark.usefixtures("old_instructions")
-def test_question_is_blocked_in_a_no_question_turn(say, fake_llm, db):
-    fake_llm.replies = [GOOD, "Anlıyorum. Sonra ne oldu?", "Anlıyorum. Bu gün uzun sürmüş."]
-
-    say("Merhaba")
-    reply = say("İşte zordu.")
-
-    assert reply["content"] == "Anlıyorum. Bu gün uzun sürmüş."
-    assert "bu yanıtta hiç soru sorma" in fake_llm.calls[2][0]
-
-
-@pytest.mark.usefixtures("old_instructions")
-def test_fallback_has_no_question_in_a_no_question_turn(say, fake_llm, db):
-    fake_llm.replies = [GOOD, "Sonra ne oldu?", "Peki sonra?"]
-
-    say("Merhaba")
-
-    assert "?" not in say("İşte zordu.")["content"]
-
-
-@pytest.mark.usefixtures("old_instructions")
-def test_listening_mode_forbids_questions(say, fake_llm, db):
-    fake_llm.analyses = [analysis_json(dinleme_tercihi="yalnizca_dinlenmek")]
-    fake_llm.replies = ["Seni duyuyorum. Sonra ne oldu?", "Seni duyuyorum. Devam edebilirsin."]
-
-    assert say("Sadece dinle.")["content"] == "Seni duyuyorum. Devam edebilirsin."
-    assert last_trace(db)["validation"]["result"] == "yeniden_uretildi"
-
-
 # --- Yedek yanıt sonrası durum ------------------------------------------------------------------
 
 
 def test_fallback_does_not_count_as_an_asked_bdt_step(say, fake_llm, db, conversation_id):
-    for _ in range(2):
-        say("Bugün zor geçti.")
+    fake_llm.analyses = [analysis_json(anlati="olay_anlasildi")] * 3
+    say("Bugün zor geçti.")
     fake_llm.replies = ["Seni seviyorum.", "Seni seviyorum."]
     say("İşte yine aynı şey oldu.")
 
     trace = last_trace(db)
-    assert trace["strategy"]["rule_id"] == "K19b_bdt_onay"
+    assert trace["strategy"]["rule_id"] == "K16_bdt"
     assert trace["validation"]["result"] == "yedek"
     assert trace["bdt"]["used"] is False
-    # İzin sorusu sorulmadığı için sonraki mesaj izin cevabı sayılmaz; adım yeniden denenir.
+    # Soru sorulmadığı için sonraki mesaj cevap sayılmaz; adım yeniden denenir.
     conversation = db.scalar(select(Conversation).where(Conversation.id == conversation_id))
     assert conversation.bdt_asked is False
     say("Yarın da öyle olacak.")
-    assert last_trace(db)["strategy"]["rule_id"] == "K19b_bdt_onay"
+    assert last_trace(db)["strategy"]["rule_id"] == "K16_bdt"
 
 
 def test_safety_question_is_retried_after_a_fallback(say, fake_llm, db):

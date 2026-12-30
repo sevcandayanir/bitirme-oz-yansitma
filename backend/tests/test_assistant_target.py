@@ -278,7 +278,6 @@ def test_flow_question_is_still_a_safety_question(say, fake_llm, db):
 # --- Ö6 + Ö7: yanıt üretimi ---------------------------------------------------------------------
 
 
-@pytest.mark.usefixtures("old_instructions")
 def test_guessed_emotion_is_never_given_as_a_fact(say, fake_llm):
     fake_llm.analyses = [
         analysis_json(konu="asistan_hakkinda", duygular=["belirsiz"], olasi_duygular=["ofke"])
@@ -287,11 +286,10 @@ def test_guessed_emotion_is_never_given_as_a_fact(say, fake_llm):
     say("Döverim seni.")
 
     system, _ = fake_llm.calls[-1]
-    note = system.split("## Duygu yansıtma kuralı", 1)[1]
+    note = system.split("## Kullanıcının duyguları", 1)[1]
     assert "söylediği duygular: yok" in note
     assert "tahmin edilen duygular: öfke" in note
     assert "kesin bilgi gibi yazma" in note
-    assert "açık uçlu bir soruyla" in note
 
 
 def test_stated_emotion_can_be_reflected(say, fake_llm):
@@ -301,7 +299,7 @@ def test_stated_emotion_can_be_reflected(say, fake_llm):
 
     system, _ = fake_llm.calls[-1]
     assert "söylediği duygular: üzüntü." in system
-    assert "tahmin edilen" not in system.split("## Duygu yansıtma kuralı", 1)[1]
+    assert "tahmin edilen" not in system.split("## Kullanıcının duyguları", 1)[1]
 
 
 def test_system_prompt_handles_criticism_without_defending(say, fake_llm):

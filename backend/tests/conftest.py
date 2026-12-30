@@ -82,12 +82,6 @@ def db() -> Iterator[Session]:
 
 
 @pytest.fixture
-def old_instructions(monkeypatch) -> None:
-    """Yanıt talimatının eski metnini (REPLY_STAGE=0) sınayan testler için; aşama ayarıyla gider."""
-    monkeypatch.setattr(get_settings(), "reply_stage", 0)
-
-
-@pytest.fixture
 def fake_llm() -> FakeLLM:
     return FakeLLM()
 

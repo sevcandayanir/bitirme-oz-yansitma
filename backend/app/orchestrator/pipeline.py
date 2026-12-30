@@ -44,13 +44,6 @@ from app.llm.prompt_loader import load_prompt
 from app.memory.summary import memory_context
 from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
-from app.orchestrator.reply_stages import (
-    EXAMPLES,
-    simplify,
-    text_stage,
-    usable_notes,
-    with_examples,
-)
 from app.safety import flow, target_question, victim
 from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import context_reader, lexicon, service
@@ -144,9 +137,8 @@ def strip_reminder(text: str) -> str:
 
 # E3 (Sevcan, 2026-12-09): "gözlem paylaş" ifadesi modeli yeni bir yorum eklemeye itiyordu.
 NO_QUESTION_INSTRUCTION = (
-    "## Bu yanıt için tarz\n\nBu yanıtta soru sorma. Duyduğunu kullanıcının kendi sözlerine yakın"
-    " biçimde yansıt ya da özetle; yeni bir açıklama, neden ya da tahmin ekleme. Kullanıcının"
-    " devam etmesine alan bırak."
+    "## Bu yanıt için tarz\n\nÖnceki yanıtın soruyla bitti. Gerekmiyorsa yeni bir soru sorma;"
+    " kısa ve doğal bir karşılık da yeter."
 )
 
 
@@ -305,7 +297,8 @@ NO_EMERGENCY_INSTRUCTION = (
     "## Bu yanıt için güvenlik bilgisi\n\nAcil yardım (112) ve uzman desteği bilgisini sistem"
     " gerektiğinde kendisi ekler ya da son mesajlarda zaten verdi. Bu yanıtta 112'yi, acil"
     ' numarayı ya da "bir uzmana başvur" önerisini yazma; kullanıcının mesajına doğal ve'
-    " empatik biçimde yanıt ver."
+    " empatik biçimde yanıt ver. Göğüs ağrısı, bayılma ya da nefes darlığı gibi bedensel bir"
+    " şikâyette sağlık kuruluşuna yönlendirmek serbesttir."
 )
 
 
@@ -334,10 +327,6 @@ def without_emergency_rules(text: str) -> str:
             kept.append(line)
     flush()
     return "\n".join(kept)
-
-
-# BDT adımlarında soru sormak adımın kendisidir; "art arda soru sorma" kuralı uygulanmaz.
-BDT_RULES = {"K19b_bdt_onay", "K19c_bdt_dusunce", "K19d_bdt_inceleme", "K19e_bdt_adim"}
 
 
 def safety_context_instruction(state: str) -> str:
@@ -483,7 +472,7 @@ def emotion_instruction(analysis: MessageAnalysis | None) -> str:
         for e in (analysis.olasi_duygular if analysis else [])
         if e in EMOTION_LABELS and EMOTION_LABELS[e] not in stated
     ]
-    lines = ["## Duygu yansıtma kuralı"]
+    lines = ["## Kullanıcının duyguları"]
     lines.append(
         "Kullanıcının bu mesajda söylediği duygular: "
         + (", ".join(stated) if stated else "yok (açıkça bir duygu söylemedi)")
@@ -496,9 +485,7 @@ def emotion_instruction(analysis: MessageAnalysis | None) -> str:
         )
     lines.append(
         'Şablon "duyguyu yansıt" ya da "duyguyu kabul et" diyorsa bunu yalnızca söylenen'
-        " duygular için uygula. Söylenen duygu yoksa kullanıcının sözlerini ve durumunu yansıt;"
-        ' ne hissettiğini merak ediyorsan bunu açık uçlu bir soruyla sor (ör. "Şu an nasıl'
-        ' hissediyorsun?"), tahmini soru kalıbına sokup dayatma.'
+        " duygular için uygula."
     )
     return "\n\n".join(lines)
 
@@ -689,18 +676,16 @@ def handle_message(
     llm: LLMClient,
     limited: bool = False,
     closing_soon: bool = False,
-    reply_stage: int | None = None,
+    bdt: bool = True,
 ) -> Exchange:
     """Kullanıcı mesajını işler ve asistan yanıtını kaydeder.
 
-    limited: günlük sohbet hakkı dolmuş. Risk değerlendirmesi ve kriz akışının sabit metinleri
-    aynen çalışır, ama LLM hiç yanıt yazmaz: kriz ifadesi sohbeti yeniden açmanın yolu olamaz
-    (Sevcan, 2026-12-23).
-    closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir.
-    reply_stage: yanıt talimatının sadeleştirme aşaması (karşılaştırma için); verilmezse
-    ayardan."""
+        limited: günlük sohbet hakkı dolmuş. Risk değerlendirmesi ve kriz akışının sabit metinleri
+        aynen çalışır, ama LLM hiç yanıt yazmaz: kriz ifadesi sohbeti yeniden açmanın yolu olamaz
+        (Sevcan, 2026-12-23).
+        closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir.
+    bdt: False ise BDT esinli adımlar açılmaz (yalnızca scripts/eval_dialogue.py için)."""
     settings = get_settings()
-    stage = settings.reply_stage if reply_stage is None else reply_stage
     turn_started = time.perf_counter()
     trace: dict[str, Any] = {"pipeline_version": "asama-7"}
     # Aşama 7: adım süreleri (ms). Yol haritasındaki "ortalama yanıt süresi" ölçütü için.
@@ -842,7 +827,7 @@ def handle_message(
         ),
     }
     # E1: söylenmeyen duygu tahmine taşınır, olumsuz kullanılan hiç sayılmaz.
-    guard = check_stated_emotions(text, analysis, love_words=stage >= 2)
+    guard = check_stated_emotions(text, analysis)
     if guard is not None:
         analysis = guard.analysis
         trace["emotion_guard"] = guard.trace()
@@ -858,13 +843,16 @@ def handle_message(
     )
     trace["listening_mode"] = update_listening_mode(conversation, analysis)
     # PR A: BDT esinli adım (geçişler kodda; app/strategy/bdt_flow.py).
-    bdt_change = bdt_flow.advance(
-        conversation,
-        # Şiddet anlatılırken "düşünceyi birlikte inceleme" adımları ilerlemez.
-        "medium" if found_victim is not None and risk.level == "low" else risk.flow_level,
-        analysis,
-        conversation.listening_mode,
-        ask_once=text_stage(stage) >= 3,
+    bdt_change = (
+        bdt_flow.advance(
+            conversation,
+            # Şiddet anlatılırken adımlar ilerlemez.
+            "medium" if found_victim is not None and risk.level == "low" else risk.flow_level,
+            analysis,
+            conversation.listening_mode,
+        )
+        if bdt
+        else bdt_flow.PhaseChange("anlama", "anlama", "adımlar kapalı")
     )
     decision = selector.select(
         risk.flow_level,
@@ -876,7 +864,10 @@ def handle_message(
         bdt_phase=conversation.bdt_phase,
         victim=found_victim is not None,
     )
-    bdt_step = decision.kural_id in BDT_RULES
+    bdt_step = decision.kural_id == bdt_flow.RULE_ID
+    if bdt_step:
+        step = bdt_flow.STEPS[conversation.bdt_phase]
+        decision = replace(decision, gerekce=step.reason, rag_filtreleri=list(step.rag))
     conversation.bdt_asked = bdt_step
     trace["bdt"] = {**bdt_change.trace(), "used": bdt_step, "turns": conversation.bdt_turns}
     trace["strategy"] = decision.trace()
@@ -1001,13 +992,17 @@ def handle_message(
         # konuşmada daha önce verilmediyse eklenir.
         will_remind = risk.level == "medium" and offer_emergency and not emergency_before
         no_emergency = True
-        strategy_text = selector.instructions(decision.sablon or decision.strateji)
+        strategy_text = (
+            bdt_flow.instruction(conversation.bdt_phase)
+            if bdt_step
+            else selector.instructions(decision.sablon or decision.strateji)
+        )
         if strategy_text and no_emergency:
             strategy_text = without_emergency_rules(strategy_text)
         if strategy_text:
             system = f"{system}\n\n{strategy_text}"
         chunks, trace["rag"] = retrieve_for_strategy(db, text, decision, settings)
-        knowledge_text = knowledge_context(usable_notes(chunks, text_stage(stage)))
+        knowledge_text = knowledge_context(chunks)
         if knowledge_text:
             system = f"{system}\n\n{knowledge_text}"
         safety_check = (
@@ -1088,20 +1083,16 @@ def handle_message(
         system = f"{system}\n\n{emotion_instruction(analysis)}"
         if closing_soon and risk.level == "low" and conversation.safety_state == "normal":
             system = f"{system}\n\n{CLOSING_SOON_INSTRUCTION}"
-        system = simplify(system, text_stage(stage))
         examples = (
-            stage == EXAMPLES
-            and risk.level == "low"
+            risk.level == "low"
             and (conversation.safety_state == "normal" or trace["safety"]["figurative_only"])
             # Şiddet anlatılan mesajda onaylı şablon (K2b) kullanılır.
             and found_victim is None
         )
         if examples:
-            system = with_examples(system)
-            if decision.sablon == "bdt_onay":
-                # İzin sorusu istenmez; sorulmuş sayılmaz.
-                conversation.bdt_asked = bdt_step = False
-                trace["bdt"]["used"] = False
+            system = f"{system}\n\n{load_prompt('ornek_yanitlar_tr')}"
+            if bdt_step:
+                system = f"{system}\n\n{load_prompt('ornek_bdt_sohbeti_tr')}"
         try:
             # 6b. Üretim ve yanıt denetimi (Aşama 7): kurallar, bir kez yeniden üretim, yedek yanıt.
             validated = generate_validated(
@@ -1110,11 +1101,6 @@ def handle_message(
                 history,
                 ValidationContext(
                     strategy=decision.strateji,
-                    # Dinleme modunun talimatı da "soru sorma" der.
-                    # 2. aşamada art arda soru yasak değil, istenmeyen bir şeydir.
-                    questions_allowed=(stage >= 2 or not no_question)
-                    and (decision.sablon != "dinleme_modu" or examples),
-                    bdt_step=bdt_step,
                     no_emergency=no_emergency,
                 ),
                 prepare=strip_reminder,
@@ -1140,7 +1126,6 @@ def handle_message(
                 "provider": llm.provider,
                 "model": result.model,
                 "example_replies": examples,
-                "reply_stage": stage,
                 "latency_ms": result.latency_ms,
                 "history_messages": len(history),
                 "profile_context": profile_text is not None,

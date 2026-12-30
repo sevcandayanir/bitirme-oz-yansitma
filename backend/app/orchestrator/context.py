@@ -17,7 +17,7 @@ LABELS = {
 }
 
 STYLE_HINTS = {
-    "dinleme": "Daha çok dinlenmek istediğini söyledi: soruları azalt, yansıt ve özetle.",
+    "dinleme": "Daha çok dinlenmek istediğini söyledi: tavsiyeden önce dinle.",
     "soru": "Düşünmeye davet eden soruları sevdiğini söyledi.",
 }
 

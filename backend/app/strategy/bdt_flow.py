@@ -1,35 +1,58 @@
-"""BDT esinli yansıtma akışı (PR A, Sevcan'ın kararı 2026-12-18; danışman onayladı).
+"""BDT esinli adımlar (Sevcan'ın kararı 2026-12-18; doğal geçişli hâli 2026-12-30).
 
-Asistan terapist değildir, tanı koymaz, tedavi önermez. Bu modül yalnızca konuşmanın hangi BDT
-esinli adımda olduğunu tutar ve adımlar arasındaki geçişi KOD ile yapar (LLM'e bırakılmaz):
+Asistan terapist değildir, tanı koymaz, tedavi önermez. Bu modül konuşmanın hangi adımda olduğunu
+tutar; geçişleri LLM değil KOD yapar. Adım ayrı bir bölüm gibi açılmaz: izin istenmez, adı
+söylenmez, yalnızca botun bir sonraki merakıdır.
 
-    anlama -> onay -> dusunce -> inceleme -> adim -> anlama
+    anlama (olay) -> dusunce -> inceleme (başka açı) -> adim (küçük adım) -> anlama
 
-- anlama:   kullanıcı anlatır; asistan dinler ve yansıtır (mevcut stratejiler). Düşük riskte, art
-            arda `UNDERSTAND_TURNS` mesajdan sonra bir sonraki yanıt izin sorusu olur.
-- onay:     "Bunu birlikte biraz incelemek ister misin?" Kullanıcı kabul ederse (analiz:
-            dinleme_tercihi=analize_izin) düşünceye geçilir; istemezse anlamaya dönülür ve bir
-            süre yeniden sorulmaz (reddetmek dinleme modunu da açar).
-- dusunce:  "O an aklından ne geçti?" Analiz bir otomatik düşünce bulunca incelemeye geçilir.
-- inceleme: düşünceyi destekleyen/desteklemeyen ne var, bir arkadaşına ne derdi, başka açıklama
-            olabilir mi. `EXAMINE_TURNS` yanıttan sonra küçük adıma geçilir.
-- adim:     kullanıcının kendi seçeceği küçük bir deneme; ödev verilmez. Sonra anlamaya dönülür.
+Geçişi kullanıcının söylediği şey belirler (analizin `anlati` ve `otomatik_dusunce` alanları):
 
-Durma koşulları: risk düşük değilse, dinleme modu açıksa, analiz yoksa ya da duygu yoğunluğu
-yüksekse akış ilerlemez; orta ve üstü riskte akış baştan başlar. Daha özel bir kural (karar,
-kararsızlık, kıskançlık, çarpıtma vb.) seçilirse BDT adımı o turda kullanılmaz ve ilerlemez.
+- anlama:   olay merak edilir; ilk mesajda hep burada kalınır. Olay anlaşılınca düşünce sorulur,
+            kullanıcı düşüncesini zaten söylediyse doğrudan başka açıya geçilir.
+- dusunce:  tek kez sorulur. Kullanıcı söylemezse olaya dönülür ve yeniden sorulmaz.
+- inceleme: o düşünceye özel bir soru; en fazla `EXAMINE_TURNS` yanıt.
+- adim:     kullanıcı düşüncesine kendisi başka bir yerden bakınca ne yapmak istediği sorulur.
+
+Risk düşük değilse, kullanıcı yalnızca dinlenmek istiyorsa, duygu yoğunsa ya da kullanıcı
+rahatladığını söylediyse olaya dönülür. Daha özel bir kural seçilirse adım o turda bekler.
 """
 
 from dataclasses import dataclass
 
 from app.analysis.analyzer import MessageAnalysis
 
-PHASES = ("anlama", "onay", "dusunce", "inceleme", "adim")
-UNDERSTAND_TURNS = 3  # izin sorusundan önce dinlenen mesaj sayısı
-EXAMINE_TURNS = 2  # inceleme yanıtı sayısı
-THOUGHT_TURNS = 2  # düşünce bulunamazsa en fazla bu kadar soru
-NEVER_AGAIN = -1_000_000  # ask_once: bu sohbette izin yeniden istenmez
-COOLDOWN = -2  # ret ya da tamamlanan döngüden sonra izin sorusu bu kadar mesaj gecikir
+RULE_ID = "K16_bdt"
+EXAMINE_TURNS = 3
+ASKED = -1_000_000  # bdt_turns: düşünce bu sohbette soruldu, bot kendiliğinden yeniden sormaz
+
+
+@dataclass(frozen=True)
+class Step:
+    reason: str  # süreç panelinde görünür
+    instruction: str
+    rag: tuple[str, ...] = ()
+
+
+STEPS = {
+    "dusunce": Step(
+        "Olay anlaşıldı; aklından ne geçtiği merak edilir.",
+        "Olay anlaşıldı. Şimdi o an aklından ne geçtiğini ya da ne hissettiğini merak et;"
+        " düşünceyi onun yerine sen yazma.",
+    ),
+    "inceleme": Step(
+        "Kullanıcı düşüncesini söyledi; ona başka bir açıdan bakılır.",
+        "Kullanıcı düşüncesini söyledi. Onu tartışma, savunmak zorunda bırakma ve anlattığını"
+        " yeniden sorma; o düşünceye özel tek bir soruyla başka bir açıyı merak et.",
+        ("sokratik_sorgulama", "bilissel_yeniden_degerlendirme"),
+    ),
+    "adim": Step(
+        "Düşünceye başka bir açıdan bakıldı; ne yapmak istediği sorulur.",
+        "Kullanıcı düşüncesine başka bir yerden baktı. Şimdi içinden ne yapmak geldiğini merak et;"
+        " adımı sen önerme, ödev verme. Bir şey seçmezse bu da yeter.",
+        ("davranissal_aktivasyon", "problem_cozme"),
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -42,9 +65,8 @@ class PhaseChange:
         return {"before": self.before, "after": self.after, "reason": self.reason}
 
 
-def _set(conversation, phase: str, turns: int = 0) -> None:
-    conversation.bdt_phase = phase
-    conversation.bdt_turns = turns
+def instruction(phase: str) -> str:
+    return f"## Bu yanıt için merak ettiğin\n\n{STEPS[phase].instruction}"
 
 
 def advance(
@@ -52,65 +74,49 @@ def advance(
     risk_level: str,
     analysis: MessageAnalysis | None,
     listening_mode: bool,
-    ask_once: bool = False,
 ) -> PhaseChange:
-    """Bu mesajdan sonra yanıtın hangi BDT adımıyla yazılacağını belirler.
-
-    Geçişler, önceki yanıtta gerçekten BDT adımı kullanıldıysa (bdt_asked) o adıma verilen cevaba
-    göre yapılır. ask_once: kullanıcı izin vermediyse ya da soruyu geçip konuyu sürdürdüyse aynı
-    sohbette yeniden sorulmaz (sadeleştirme 3. aşaması; Sevcan, 2026-12-24)."""
-    before = conversation.bdt_phase
+    """Bu mesajdan sonra yanıtın hangi adımla yazılacağını belirler. Adım, önceki yanıtta gerçekten
+    kullanıldıysa (bdt_asked) kullanıcının cevabına göre ilerler."""
+    # "onay": 2026-12-30'dan önceki sohbetlerde kalan izin adımı.
+    before = "anlama" if conversation.bdt_phase == "onay" else conversation.bdt_phase
     asked = conversation.bdt_asked
-    never_again = ask_once and conversation.bdt_turns <= NEVER_AGAIN // 2
-    if never_again:
-        return PhaseChange(before, before, "izin bu sohbette soruldu, yeniden sorulmaz")
+
+    def go(phase: str, reason: str, turns: int = 0) -> PhaseChange:
+        conversation.bdt_phase = phase
+        conversation.bdt_turns = turns
+        return PhaseChange(before, phase, reason)
 
     if risk_level != "low":
-        _set(conversation, "anlama")
-        return PhaseChange(before, "anlama", "risk düşük değil; akış baştan başlar")
+        return go("anlama", "risk düşük değil; adımlar durur")
     if listening_mode:
-        _set(conversation, "anlama", COOLDOWN)
-        return PhaseChange(before, "anlama", "kullanıcı yalnızca dinlenmek istiyor")
-    if analysis is None or analysis.yogunluk == "yuksek":
-        return PhaseChange(before, before, "analiz yok ya da duygu yoğun; akış bekliyor")
-
-    if before == "onay" and asked:
-        if analysis.dinleme_tercihi == "analize_izin":
-            if analysis.otomatik_dusunce:
-                _set(conversation, "inceleme")
-                return PhaseChange(before, "inceleme", "izin verildi; düşünce zaten söylendi")
-            _set(conversation, "dusunce")
-            return PhaseChange(before, "dusunce", "kullanıcı birlikte incelemeyi kabul etti")
-        _set(conversation, "anlama", NEVER_AGAIN if ask_once else COOLDOWN)
-        return PhaseChange(before, "anlama", "izin verilmedi; bir süre yeniden sorulmaz")
-
-    if before == "dusunce" and asked:
-        if analysis.otomatik_dusunce:
-            _set(conversation, "inceleme")
-            return PhaseChange(before, "inceleme", "otomatik düşünce bulundu")
-        conversation.bdt_turns += 1
-        if conversation.bdt_turns >= THOUGHT_TURNS:
-            _set(conversation, "anlama", COOLDOWN)
-            return PhaseChange(before, "anlama", "düşünce bulunamadı; dinlemeye dönüldü")
-        return PhaseChange(before, "dusunce", "düşünce henüz söylenmedi")
-
-    if before == "inceleme" and asked:
-        conversation.bdt_turns += 1
-        if conversation.bdt_turns >= EXAMINE_TURNS:
-            _set(conversation, "adim")
-            return PhaseChange(before, "adim", "düşünce incelendi; küçük adım önerilecek")
-        return PhaseChange(before, "inceleme", "inceleme sürüyor")
-
-    if before == "adim" and asked:
-        _set(conversation, "anlama", COOLDOWN)
-        return PhaseChange(before, "anlama", "döngü tamamlandı")
+        return go("anlama", "kullanıcı yalnızca dinlenmek istiyor; olay konuşulur")
+    if analysis is None:
+        return PhaseChange(before, before, "analiz yok; adım bekliyor")
+    if analysis.yogunluk == "yuksek":
+        return go("anlama", "duygu yoğun; olayda kalınır")
+    if "rahatlama" in analysis.duygular:
+        return go("anlama", "kullanıcı rahatladığını söyledi", ASKED)
 
     if before == "anlama":
-        conversation.bdt_turns += 1
-        if conversation.bdt_turns >= UNDERSTAND_TURNS:
-            _set(conversation, "onay")
-            return PhaseChange(before, "onay", "yeterince dinlendi; birlikte incelemek için izin")
-        return PhaseChange(before, "anlama", f"dinleniyor ({conversation.bdt_turns})")
+        turns = conversation.bdt_turns + 1
+        first = turns == 1
+        if analysis.otomatik_dusunce and not first:
+            return go("inceleme", "kullanıcı düşüncesini kendisi söyledi")
+        if turns >= 2 and analysis.anlati == "olay_anlasildi":
+            return go("dusunce", "olay anlaşıldı")
+        return go("anlama", "olay konuşuluyor", turns)
 
-    # Önceki yanıtta başka bir kural seçildi: adım korunur, yeniden denenir.
-    return PhaseChange(before, before, "önceki turda başka bir strateji seçildi; adım bekliyor")
+    if not asked:
+        return PhaseChange(before, before, "önceki turda başka bir strateji seçildi; adım bekliyor")
+    if analysis.anlati == "soruyu_gecti":
+        return go("anlama", "kullanıcı soruyu geçti; olaya dönülür", ASKED)
+    if before == "dusunce":
+        if analysis.otomatik_dusunce:
+            return go("inceleme", "kullanıcı düşüncesini söyledi")
+        return go("anlama", "düşünce söylenmedi; olaya dönülür", ASKED)
+    if before == "inceleme":
+        turns = conversation.bdt_turns + 1
+        if analysis.anlati == "yeni_bakis" or turns >= EXAMINE_TURNS:
+            return go("adim", "düşünceye başka bir açıdan bakıldı")
+        return go("inceleme", "düşünceye bakılıyor", turns)
+    return go("anlama", "küçük adım konuşuldu", ASKED)

@@ -38,6 +38,7 @@ _CORRECTIONS = {
         " uzaklaştıracak bir şey söyleme."
     ),
     "R7": "Kullanıcı adına kesin karar verdin. Ne yapması gerektiğini söyleme; karar ona ait.",
+    "R8": "Birden fazla soru sordun. En fazla bir soru sor.",
 }
 
 
@@ -82,28 +83,20 @@ def _fallbacks() -> dict[str, Any]:
 
 
 def fallback_reply(ctx: ValidationContext) -> tuple[str, str]:
-    """Stratejinin grubuna göre (grup, metin). Soru yalnızca bu turda izin varsa eklenir."""
+    """Stratejinin grubuna göre (grup, metin)."""
     data = _fallbacks()
     group = data["stratejiler"].get(ctx.strategy, DEFAULT_GROUP)
     entry = data["gruplar"][group]
-    text = f"{entry['metin']} {entry['soru']}" if ctx.questions_allowed else entry["metin"]
-    return group, text
+    return group, f"{entry['metin']} {entry['soru']}"
 
 
-def correction_instruction(findings: list[rules.Finding], ctx: ValidationContext) -> str:
+def correction_instruction(findings: list[rules.Finding]) -> str:
     """Yeniden üretim talimatı: ihlal kodları ve modelin kendi yanıtından alıntılar."""
     lines = []
     for finding in findings:
         if not finding.blocking and finding.action != rules.CLEANED:
             continue
-        if finding.code == "R8":
-            text = (
-                "Birden fazla soru sordun. En fazla bir soru sor."
-                if ctx.questions_allowed
-                else "Soru sordun; bu yanıtta hiç soru sorma."
-            )
-        else:
-            text = _CORRECTIONS[finding.code]
+        text = _CORRECTIONS[finding.code]
         quote = f" Taslaktaki cümle: «{finding.quote}»" if finding.quote else ""
         lines.append(f"- {finding.code}: {text}{quote}")
     return (
@@ -145,7 +138,7 @@ def generate_validated(
     retry_error = None
     started = time.perf_counter()
     try:
-        correction = correction_instruction(checked.findings, ctx)
+        correction = correction_instruction(checked.findings)
         result, checked, _ = attempt(f"{system}\n\n{correction}")
         attempts.append(checked)
     except LLMError as exc:

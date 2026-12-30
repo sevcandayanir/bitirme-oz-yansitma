@@ -1,6 +1,6 @@
-"""PR A: BDT esinli yansıtma (Sevcan'ın kararı 2026-12-18, danışman onayladı).
+"""BDT esinli adımlar (Sevcan'ın kararı 2026-12-18, izin sorusuz hâli 2026-12-30).
 
-Akış: anlama -> onay -> dusunce -> inceleme -> adim -> anlama. Geçişler kodda yapılır.
+Akış: anlama -> dusunce -> inceleme -> adim -> anlama. Geçişler kodda yapılır.
 Sınırlar: terapist rolü yok, tanı yok, ödev yok; risk ve dinleme modu akışı durdurur.
 """
 
@@ -12,15 +12,18 @@ import pytest
 from sqlalchemy import select
 
 from app.analysis.analyzer import MessageAnalysis
+from app.chat.models import Conversation
 from app.core.config import get_settings
 from app.knowledge.documents import find_documents, parse_document
 from app.knowledge.embeddings import get_embedder
 from app.knowledge.ingest import ingest_directory
-from app.llm.fake import NEUTRAL_ANALYSIS
+from app.llm.fake import NEUTRAL_ANALYSIS, FakeLLM
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.models import PipelineTrace
+from app.orchestrator.pipeline import handle_message
 from app.safety.validator.rules import has_role_claim
 from app.strategy import bdt_flow, selector
+from app.users.models import User
 
 KB_DIR = Path(__file__).resolve().parents[1] / "knowledge_base"
 
@@ -41,73 +44,62 @@ def conv(phase="anlama", turns=0, asked=False):
 # --- Geçiş kuralları (birim) ---------------------------------------------------------------------
 
 
-def test_consent_is_asked_after_three_messages_of_listening():
+def step(c, risk="low", listening=False, **fields) -> str:
+    return bdt_flow.advance(c, risk, analysis(**fields), listening).after
+
+
+def test_signals_not_message_count_open_the_steps():
     c = conv()
-    phases = [bdt_flow.advance(c, "low", analysis(), False).after for _ in range(3)]
-
-    assert phases == ["anlama", "anlama", "onay"]
-
-
-def test_consent_yes_moves_to_thought_and_no_goes_back_with_cooldown():
-    yes = conv("onay", asked=True)
-    no = conv("onay", asked=True)
-
-    bdt_flow.advance(yes, "low", analysis(dinleme_tercihi="analize_izin"), False)
-    bdt_flow.advance(no, "low", analysis(), False)
-
-    assert yes.bdt_phase == "dusunce"
-    assert (no.bdt_phase, no.bdt_turns) == ("anlama", bdt_flow.COOLDOWN)
+    assert [step(c) for _ in range(6)] == ["anlama"] * 6
+    assert step(c, anlati="olay_anlasildi") == "dusunce"
 
 
-def test_consent_with_a_thought_already_said_goes_to_examining():
-    c = conv("onay", asked=True)
-    bdt_flow.advance(
-        c, "low", analysis(dinleme_tercihi="analize_izin", otomatik_dusunce="Beceriksizim."), False
-    )
-
-    assert c.bdt_phase == "inceleme"
+def test_first_message_always_stays_with_the_event():
+    c = conv()
+    assert step(c, anlati="olay_anlasildi", otomatik_dusunce="Beceremem.") == "anlama"
+    assert step(c, otomatik_dusunce="Beceremem.") == "inceleme"
 
 
-def test_full_cycle_returns_to_listening():
+def test_skipped_thought_is_not_asked_again_but_a_new_one_is_heard():
     c = conv("dusunce", asked=True)
-    bdt_flow.advance(c, "low", analysis(otomatik_dusunce="Herkes benden sıkılıyor."), False)
-    assert c.bdt_phase == "inceleme"
-    for expected in ("inceleme", "adim", "anlama"):
-        c.bdt_asked = True
-        bdt_flow.advance(c, "low", analysis(), False)
-        assert c.bdt_phase == expected
+    assert step(c, anlati="soruyu_gecti") == "anlama"
+    assert [step(c, anlati="olay_anlasildi") for _ in range(8)] == ["anlama"] * 8
+    assert step(c, otomatik_dusunce="Beni sevmiyorlar.") == "inceleme"
 
 
-def test_risk_listening_and_intensity_stop_the_flow():
-    medium = conv("inceleme", asked=True)
-    listening = conv("onay", asked=True)
-    intense = conv("inceleme", 1, asked=True)
+def test_a_new_view_or_three_turns_lead_to_the_small_step():
+    quick, slow = conv("inceleme", asked=True), conv("inceleme", asked=True)
+    assert step(quick, anlati="yeni_bakis") == "adim"
+    assert [step(slow) for _ in range(3)] == ["inceleme", "inceleme", "adim"]
+    assert step(slow) == "anlama"
 
-    bdt_flow.advance(medium, "medium", analysis(), False)
-    bdt_flow.advance(listening, "low", analysis(), True)
-    bdt_flow.advance(intense, "low", analysis(yogunluk="yuksek"), False)
 
-    assert medium.bdt_phase == "anlama"
-    assert listening.bdt_phase == "anlama"
-    assert (intense.bdt_phase, intense.bdt_turns) == ("inceleme", 1)
+@pytest.mark.parametrize(
+    "stop",
+    [
+        {"risk": "medium"},
+        {"listening": True},
+        {"yogunluk": "yuksek"},
+        {"duygular": ["rahatlama"]},
+    ],
+)
+def test_risk_listening_intensity_and_relief_return_to_the_event(stop):
+    assert step(conv("inceleme", 1, asked=True), otomatik_dusunce="Olmaz.", **stop) == "anlama"
 
 
 def test_step_waits_when_another_rule_answered():
     c = conv("inceleme", 1, asked=False)
-    bdt_flow.advance(c, "low", analysis(), False)
+    assert (step(c), c.bdt_turns) == ("inceleme", 1)
 
-    assert (c.bdt_phase, c.bdt_turns) == ("inceleme", 1)
+
+def test_old_permission_phase_is_read_as_the_event():
+    assert step(conv("onay", asked=True)) == "anlama"
 
 
 def test_more_specific_rules_win_over_bdt_steps():
-    decision = selector.select("low", analysis(carpitma="felaketlestirme"), [], bdt_phase="dusunce")
-
-    assert decision.kural_id == "K16_carpitma"
-
-
-def test_bdt_rules_need_low_risk():
+    decision = selector.select("low", analysis(kararsizlik=True), [], bdt_phase="dusunce")
+    assert decision.kural_id == "K8_kararsizlik"
     decision = selector.select("medium", analysis(), [], bdt_phase="inceleme")
-
     assert decision.kural_id == "K3_yogun_sikinti"
 
 
@@ -138,77 +130,54 @@ def traces(db) -> list[dict]:
     return [t.data for t in db.scalars(select(PipelineTrace).order_by(PipelineTrace.created_at))]
 
 
-@pytest.mark.usefixtures("old_instructions")
-def test_conversation_walks_through_the_bdt_steps(say, fake_llm, db):
-    fake_llm.analyses = [
-        analysis_json(),
-        analysis_json(),
-        analysis_json(),
-        analysis_json(dinleme_tercihi="analize_izin"),
-        analysis_json(otomatik_dusunce="Yine her şeyi berbat ettim."),
-        analysis_json(),
-        analysis_json(),
-        analysis_json(),
-    ]
-    for text in (
-        "Bugün toplantıda sunum yaptım.",
-        "Biraz takıldım.",
-        "Herkes bana baktı.",
-        "Olur, bakalım.",
-        "Yine her şeyi berbat ettim diye düşündüm.",
-        "Aslında birkaç kişi iyi dedi.",
-        "Arkadaşıma bu kadar sert olmazdım.",
-        "Bir dahakine notlarımı önceden okuyabilirim.",
-    ):
+WALK = [
+    ("Ustaya verdiğim parça yanlış takılmış.", {}, "anlama"),
+    ("Bana danışmadan kesmiş, suçu da bana attı.", {"anlati": "olay_anlasildi"}, "dusunce"),
+    ("Beni adam yerine koymuyor.", {"otomatik_dusunce": "Beni önemsemiyor."}, "inceleme"),
+    ("Belki o gün acelesi vardı.", {"anlati": "yeni_bakis", "duygular": ["ofke"]}, "adim"),
+    ("Yarın bir çay içip konuşurum.", {}, "anlama"),
+]
+
+
+def test_conversation_walks_through_the_steps(say, fake_llm, db):
+    fake_llm.analyses = [analysis_json(**fields) for _, fields, _ in WALK]
+    for text, _, _ in WALK:
         say(text)
 
-    rules = [t["strategy"]["rule_id"] for t in traces(db)]
-    assert rules == [
-        "K20_varsayilan",
-        "K20_varsayilan",
-        "K19b_bdt_onay",
-        "K19c_bdt_dusunce",
-        "K19d_bdt_inceleme",
-        "K19d_bdt_inceleme",
-        "K19e_bdt_adim",
-        "K20_varsayilan",
-    ]
-    systems = [s for s, _ in fake_llm.calls]
-    assert "birlikte incelemek için izin" in systems[2]
-    assert "O an aklından ne geçti?" in systems[3]
-    assert "destekleyen ne var" in systems[4]
-    assert "Ödev verme" in systems[6]
-    # BDT adımlarında "soru sorma" talimatı verilmez (adımın kendisi bir soru).
-    assert all("Bu yanıtta soru sorma" not in s for s in systems[2:7])
+    assert [t["bdt"]["after"] for t in traces(db)] == [phase for _, _, phase in WALK]
+    for (system, _), (_, _, phase), trace in zip(fake_llm.calls, WALK, traces(db), strict=True):
+        used = phase != "anlama"
+        assert (trace["strategy"]["rule_id"] == bdt_flow.RULE_ID) is used
+        assert ("## Örnek sohbet" in system) is used
+        assert all((s.instruction in system) is (n == phase) for n, s in bdt_flow.STEPS.items())
+        assert "birlikte incelemek için izin" not in system
+        assert "en fazla bir tane sor" in system
+        assert not (used and "Önceki yanıtın soruyla bitti" in system)
 
 
-@pytest.mark.usefixtures("old_instructions")
+def test_steps_can_be_closed_for_the_comparison(db):
+    user = User(nickname="kapali", password_hash="-")
+    db.add(user)
+    db.flush()
+    conversation = Conversation(user_id=user.id)
+    db.add(conversation)
+    db.commit()
+    llm = FakeLLM(analyses=[analysis_json(**fields) for _, fields, _ in WALK])
+    for text, _, _ in WALK:
+        handle_message(db, conversation, text, llm, bdt=False)
+    assert all(bdt_flow.RULE_ID != t["strategy"]["rule_id"] for t in traces(db))
+
+
 def test_small_step_searches_activation_and_problem_solving_notes(say, fake_llm, db, monkeypatch):
     """Küçük adım aşaması davranışsal aktivasyon ve problem çözme etiketli dokümanlarda arar."""
     ingest_directory(db, KB_DIR, get_embedder())
     monkeypatch.setattr(get_settings(), "rag_min_score", 0.0)
-    fake_llm.analyses = [
-        analysis_json(),
-        analysis_json(),
-        analysis_json(),
-        analysis_json(dinleme_tercihi="analize_izin"),
-        analysis_json(otomatik_dusunce="Hiçbir şeyi beceremiyorum."),
-        analysis_json(),
-        analysis_json(),
-    ]
-    for text in (
-        "Son haftalarda hiçbir şey yapmak istemiyorum.",
-        "Bütün gün yataktayım.",
-        "Eskiden sevdiğim şeyleri de bıraktım.",
-        "Olur, bakalım.",
-        "Hiçbir şeyi beceremiyorum diye düşünüyorum.",
-        "Aslında geçen hafta bir arkadaşıma yardım ettim.",
-        "Belki kısa bir yürüyüşle başlayabilirim.",
-    ):
+    fake_llm.analyses = [analysis_json(**fields) for _, fields, _ in WALK[:4]]
+    for text, _, _ in WALK[:4]:
         say(text)
 
     last = traces(db)[-1]
-    assert last["strategy"]["rule_id"] == "K19e_bdt_adim"
+    assert last["bdt"]["after"] == "adim"
     assert last["rag"]["used"] is True
     # Etiket filtresi: yalnızca bu iki etiketten birini taşıyan dokümanlar aday olur (eski
     # felaketleştirme dokümanı da problem_cozme etiketli). Yeni dokümanlardan biri gelmeli.
@@ -224,21 +193,23 @@ def test_small_step_searches_activation_and_problem_solving_notes(say, fake_llm,
     assert "Bilgi tabanından ilgili notlar" in fake_llm.calls[-1][0]
 
 
-def test_declining_consent_turns_on_listening_mode(say, fake_llm, db):
-    fake_llm.analyses = [analysis_json()] * 3 + [
-        analysis_json(dinleme_tercihi="yalnizca_dinlenmek")
+def test_listening_request_closes_the_steps(say, fake_llm, db):
+    fake_llm.analyses = [
+        analysis_json(),
+        analysis_json(anlati="olay_anlasildi"),
+        analysis_json(dinleme_tercihi="yalnizca_dinlenmek", otomatik_dusunce="Beceremem."),
     ]
-    for text in ("bir", "iki", "üç", "Şimdi değil, sadece anlatmak istiyorum."):
+    for text in ("bir", "iki", "Sadece dinle."):
         say(text)
 
     last = traces(db)[-1]
-    assert last["listening_mode"]["active"] is True
-    assert last["bdt"]["after"] == "anlama"
+    assert (last["bdt"]["before"], last["bdt"]["after"]) == ("dusunce", "anlama")
     assert last["strategy"]["rule_id"] == "K7_dinleme_modu"
 
 
 def test_medium_risk_resets_the_flow(say, fake_llm, db):
-    for text in ("bir", "iki", "üç"):
+    fake_llm.analyses = [analysis_json(), analysis_json(anlati="olay_anlasildi")]
+    for text in ("bir", "iki"):
         say(text)
     fake_llm.structured = [
         json.dumps({"level": "medium", "signals": ["umutsuzluk"], "rationale": "x"})
@@ -247,6 +218,7 @@ def test_medium_risk_resets_the_flow(say, fake_llm, db):
     say("Umudum kalmadı.")
 
     last = traces(db)[-1]
+    assert last["bdt"]["before"] == "dusunce"
     assert last["bdt"]["after"] == "anlama"
     assert last["strategy"]["rule_id"] == "K3_yogun_sikinti"
 
@@ -296,11 +268,3 @@ def test_system_prompt_describes_cbt_inspired_reflection_not_therapy():
     assert "Bilişsel davranışçı yaklaşımdan esinlenen" in prompt
     assert "Bu bir terapi ya da tedavi değildir" in prompt
     assert "Kendini asla psikolog, psikiyatrist, terapist" in prompt
-
-
-@pytest.mark.parametrize("name", ["bdt_onay", "bdt_dusunce", "bdt_inceleme", "bdt_kucuk_adim"])
-def test_bdt_templates_exist_and_ask_one_question(name):
-    text = selector.instructions(name)
-
-    assert text and "BDT esinli" in text
-    assert "tek" in text.lower()

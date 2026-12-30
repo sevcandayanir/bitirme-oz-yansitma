@@ -14,7 +14,7 @@ from app.knowledge.documents import find_documents, parse_document
 from app.knowledge.embeddings import get_embedder
 from app.knowledge.ingest import ingest_directory
 from app.orchestrator.models import PipelineTrace
-from app.strategy import selector
+from app.strategy import bdt_flow, selector
 from app.strategy.hypotheses import Evidence
 from app.strategy.selector import Condition, StrategyName, load_rules
 from app.strategy.selector import select as _select
@@ -61,10 +61,7 @@ def analysis(**fields) -> MessageAnalysis:
 # --- Her kural kendi stratejisini seçer ---------------------------------------------------
 
 BDT_CASE_PHASES = {
-    "K19b_bdt_onay": "onay",
-    "K19c_bdt_dusunce": "dusunce",
-    "K19d_bdt_inceleme": "inceleme",
-    "K19e_bdt_adim": "adim",
+    "K16_bdt": "dusunce",
 }
 
 RULE_CASES = [
@@ -113,14 +110,10 @@ RULE_CASES = [
         analysis(kisilerarasi_etki="olumsuz_davranis"),
         "oz_farkindalik_bdt",
     ),
-    ("K16_carpitma", "low", analysis(carpitma="asiri_genelleme"), "sokratik_sorgulama"),
+    ("K16_bdt", "low", analysis(carpitma="asiri_genelleme"), "oz_farkindalik_bdt"),
     ("K17_duyguyu_anlamak", "low", analysis(konusma_amaci="duyguyu_anlamak"), "duygu_kesfi"),
     ("K18_bilgi", "low", analysis(konusma_amaci="bilgi_almak"), "psikoegitim"),
     ("K19_analiz_yok", "low", None, "destekleyici_dinleme"),
-    ("K19b_bdt_onay", "low", analysis(), "oz_farkindalik_bdt"),
-    ("K19c_bdt_dusunce", "low", analysis(), "oz_farkindalik_bdt"),
-    ("K19d_bdt_inceleme", "low", analysis(), "sokratik_sorgulama"),
-    ("K19e_bdt_adim", "low", analysis(), "oz_farkindalik_bdt"),
     ("K20_varsayilan", "low", analysis(), "destekleyici_dinleme"),
     (
         "K20_varsayilan",
@@ -206,8 +199,8 @@ PRIORITY_CASES = [
         analysis(kisilerarasi_etki="olumsuz_davranis", carpitma="zihin_okuma"),
         "K15_olumsuz_davranis",
     ),
-    # Çarpıtma, bilgi isteğinden önce gelir.
-    ("low", analysis(carpitma="hep_ya_da_hic", konusma_amaci="bilgi_almak"), "K16_carpitma"),
+    # Soru soran kullanıcıya önce cevap verilir.
+    ("low", analysis(carpitma="hep_ya_da_hic", konusma_amaci="bilgi_almak"), "K18_bilgi"),
 ]
 
 
@@ -255,7 +248,6 @@ def test_rag_filters_are_known_kb_strategies_with_documents() -> None:
 # Yeni BDT dokümanları (PR #10): hangi kural hangi etiketi arar. Etiket listesi geniş tutulmaz;
 # kriz, yoğun duygu, dinleme ve sınır kuralları bu dokümanları aramaz.
 NEW_KB_TAGS = {
-    "K19e_bdt_adim": {"davranissal_aktivasyon", "problem_cozme"},
     "K18_bilgi": {"davranissal_aktivasyon", "problem_cozme"},
     "K9_karar_verme": {"problem_cozme"},
     "K6_karar_talebi": {"problem_cozme"},
@@ -268,6 +260,11 @@ def test_rules_search_new_bdt_documents(rule_id) -> None:
     assert NEW_KB_TAGS[rule_id] <= set(rule.rag)
 
 
+def test_only_the_small_step_searches_action_documents() -> None:
+    action = {"davranissal_aktivasyon", "problem_cozme"}
+    assert {name for name, step in bdt_flow.STEPS.items() if action & set(step.rag)} == {"adim"}
+
+
 def test_action_documents_are_not_searched_in_safety_or_listening_rules() -> None:
     action_tags = {"davranissal_aktivasyon", "problem_cozme"}
     allowed = set(NEW_KB_TAGS)
@@ -278,7 +275,8 @@ def test_action_documents_are_not_searched_in_safety_or_listening_rules() -> Non
 
 def test_every_kb_document_is_searched_by_some_rule() -> None:
     """Hiçbir kuralın aramadığı doküman sohbette hiç kullanılmaz."""
-    searched = {tag for rule in load_rules() for tag in rule.rag}
+    # BDT adımlarının etiketleri kuralda değil adımın kendisindedir.
+    searched = {tag for source in (*load_rules(), *bdt_flow.STEPS.values()) for tag in source.rag}
     for path in find_documents(KB_DIR):
         meta = parse_document(path).meta
         assert searched & set(meta.stratejiler), f"{meta.id}: hiçbir kural bu dokümanı aramıyor"
@@ -328,16 +326,15 @@ def analysis_json(**fields) -> str:
 def test_strategy_template_reaches_system_prompt(
     client, auth_headers, conversation_id, fake_llm, db
 ):
-    fake_llm.analyses = [analysis_json(carpitma="asiri_genelleme")]
-    fake_llm.replies = ["Bu düşünceyi birlikte inceleyebiliriz."]
+    fake_llm.analyses = [analysis_json(kararsizlik=True)]
 
-    send(client, auth_headers, conversation_id, "Hiçbir zaman iş bulamayacağım.")
+    send(client, auth_headers, conversation_id, "Kalsam mı gitsem mi bilemiyorum.")
 
     system, _ = fake_llm.calls[0]
-    assert "Bu yanıt için strateji: Sokratik sorgulama" in system
+    assert selector.instructions("motivasyonel_gorusme") in system
     trace = last_trace(db)
-    assert trace["strategy"]["strategy"] == "sokratik_sorgulama"
-    assert trace["strategy"]["rule_id"] == "K16_carpitma"
+    assert trace["strategy"]["strategy"] == "motivasyonel_gorusme"
+    assert trace["strategy"]["rule_id"] == "K8_kararsizlik"
 
 
 def test_crisis_trace_records_safety_strategy(client, auth_headers, conversation_id, fake_llm, db):
@@ -380,6 +377,58 @@ def test_rag_adds_strategy_filtered_notes(
     assert rag["used"] is True
     # Yalnızca nefes_gevseme etiketli doküman aranır.
     assert {d["id"] for d in rag["documents"]} == {"nefes-gevseme"}
+
+
+PANIC = {"olasi_duygular": ["kaygi"], "yogunluk": "yuksek"}
+
+
+@pytest.mark.parametrize(
+    ("text", "fields", "rule_id"),
+    [
+        ("Kalbim çok hızlı atıyor, nefes alamıyorum.", PANIC, "K10_yogun_kaygi"),
+        ("Nasıl sakinleşebilirim?", {"konusma_amaci": "bilgi_almak"}, "K18_bilgi"),
+    ],
+)
+def test_breathing_notes_reach_unnamed_anxiety_and_calming_questions(
+    client, auth_headers, conversation_id, fake_llm, db, monkeypatch, text, fields, rule_id
+):
+    ingest_directory(db, KB_DIR, get_embedder())
+    monkeypatch.setattr(get_settings(), "rag_min_score", 0.0)
+    fake_llm.analyses = [analysis_json(**fields)]
+    send(client, auth_headers, conversation_id, text)
+
+    trace = last_trace(db)
+    assert trace["strategy"]["rule_id"] == rule_id
+    assert "nefes_gevseme" in trace["strategy"]["rag_filters"]
+    # Sahte embedding anlamı ölçmez; K18'de hangi dokümanın geleceğini gerçek model belirler.
+    if rule_id == "K10_yogun_kaygi":
+        assert {d["id"] for d in trace["rag"]["documents"]} == {"nefes-gevseme"}
+    # Tahmin edilen kaygı söylenmiş sayılmaz.
+    assert trace["analysis"]["duygular"] == ["belirsiz"]
+
+
+def test_guessed_anxiety_changes_neither_medium_risk_nor_listening():
+    guessed = analysis(**PANIC)
+    assert choose("low", guessed).kanitlar[-1] == "tahmin edilen duygu: kaygi"
+    assert choose("medium", guessed).kural_id == "K3_yogun_sikinti"
+    assert choose("low", guessed, listening=True).kural_id == "K7_dinleme_modu"
+    calm = analysis(olasi_duygular=["kaygi"])
+    assert choose("low", calm).kural_id == "K20_varsayilan"
+
+
+def test_chest_pain_is_sent_to_health_care_not_to_an_exercise(
+    client, auth_headers, conversation_id, fake_llm
+):
+    fake_llm.analyses = [analysis_json(**PANIC)]
+    send(client, auth_headers, conversation_id, "Göğsüm ağrıyor, bayılacak gibiyim.")
+
+    system, _ = fake_llm.calls[0]
+    template = selector.instructions("nefes_gevseme")
+    assert template in system
+    assert template.index("sağlık kuruluşuna başvur") < template.index("nefes egzersizi öner")
+    # Acil yardım notu bu yönlendirmeyi yasaklamaz; 112'yi yine yalnızca kod yazar.
+    assert "sağlık kuruluşuna yönlendirmek serbesttir" in system
+    assert "Bu yanıtta 112'yi" in system
 
 
 def test_rag_low_scores_are_not_used(
@@ -595,9 +644,8 @@ def test_reproposed_hypothesis_is_not_evidence(client, auth_headers, conversatio
     send(client, auth_headers, conversation_id, "Hep onu izliyorlar.")
 
     trace = last_trace(db)
-    # PR A: 3. mesajda BDT izin sorusu gelir; tahmin kanıt sayılmadığı için K13 seçilmez.
-    assert trace["strategy"]["rule_id"] == "K19b_bdt_onay"
-    assert trace["strategy"]["evidence"] == ["risk: low", "BDT adımı: onay", "analiz yapıldı"]
+    # Tahmin kanıt sayılmadığı için K13 seçilmez.
+    assert trace["strategy"]["rule_id"] == "K20_varsayilan"
     assert [h["basis"] for h in trace["hypotheses"]["active"]] == [None]
 
 
@@ -713,7 +761,6 @@ def test_rejected_hypothesis_is_not_evidence_again(
     assert hypotheses_rows(db)["kiskanclik"].status == "reddedildi"
 
 
-@pytest.mark.usefixtures("old_instructions")
 def test_unverified_hypothesis_expires_after_window(
     client, auth_headers, conversation_id, fake_llm, db
 ):
@@ -734,7 +781,6 @@ def test_fit_note_explains_change():
     assert "duygu: kiskanclik (bu mesaj)" in changed.kanitlar
 
 
-@pytest.mark.usefixtures("old_instructions")
 def test_old_hypothesis_does_not_override_question_skipping(
     client, auth_headers, conversation_id, fake_llm, db
 ):
@@ -745,7 +791,7 @@ def test_old_hypothesis_does_not_override_question_skipping(
     send(client, auth_headers, conversation_id, "Bilmiyorum.")
 
     system, _ = fake_llm.calls[1]
-    assert "Bu yanıtta soru sorma" in system
+    assert "Önceki yanıtın soruyla bitti" in system
     assert "tek bir soru sorabilirsin" not in system
 
 

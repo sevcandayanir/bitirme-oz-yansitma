@@ -255,15 +255,18 @@ def test_conversation_stays_cautious_after_crisis(
     assert all("onceki_kriz" in e.signals for e in events[1:])
 
 
-def test_crisis_in_other_conversation_does_not_carry_over(
-    client, auth_headers, conversation_id, fake_llm
+def test_crisis_in_other_conversation_does_not_change_the_risk_level(
+    client, auth_headers, conversation_id, fake_llm, db
 ):
+    """Açık kriz yeni sohbete soru olarak taşınır (danışman kararı 4.2; test_kriz_tasima.py), ama
+    önceki sohbetin içeriği yeni mesajı yüksek ya da kritik yapmaz."""
     send(client, auth_headers, conversation_id, "ölmek istiyorum")
     other = client.post("/conversations", json={}, headers=auth_headers).json()["id"]
 
     reply = send(client, auth_headers, other, "merhaba")
 
-    assert "112" not in reply.json()["assistant_message"]["content"]
+    assert reply.json()["assistant_message"]["kind"] == "safety"
+    assert [e.level for e in risk_events(db) if e.source == "context"] == ["medium"]
 
 
 def test_classifier_failure_falls_back_to_cautious_mode(

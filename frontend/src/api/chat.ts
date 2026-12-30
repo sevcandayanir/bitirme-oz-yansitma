@@ -24,7 +24,7 @@ export const getUsage = () => api<Usage>('/me/usage')
 
 export const listConversations = () => api<Conversation[]>('/conversations')
 
-// onLogin: son sohbet boşsa ya da orada kapanmamış bir kriz varsa sunucu yenisi yerine onu döndürür.
+// onLogin: son sohbet boşsa sunucu yenisi yerine onu döndürür.
 export const createConversation = (onLogin = false) =>
   api<Conversation>('/conversations', {
     method: 'POST',

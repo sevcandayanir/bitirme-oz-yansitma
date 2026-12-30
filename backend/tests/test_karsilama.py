@@ -186,9 +186,3 @@ def test_login_opens_a_new_chat_with_greeting(client, auth_headers):
     assert second != first
     assert greeting(client, auth_headers, second) == GENERAL_GREETINGS[0]
     assert login(client, auth_headers) == second  # boş sohbet yeniden kullanılır
-
-
-def test_login_returns_to_an_unresolved_crisis(client, auth_headers):
-    first = chat(client, auth_headers, "Bugün zor geçti.", "Ölmek istiyorum.")
-
-    assert login(client, auth_headers) == first

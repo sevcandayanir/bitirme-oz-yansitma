@@ -5,7 +5,8 @@ Kararlar: Sevcan 2026-12-28 (hatırladığını göster, travmayı hatırlatma),
 
 - Konunun adı yalnızca kullanıcı kısa notu açtıysa anılır. Not kapalıyken LLM çağrılmaz ve konu
   adı kullanılmaz; karşılama yalnızca daha önce konuşulduğunu belli eder.
-- Önceki sohbette yüksek/kritik risk, kapanmamış ya da izlenen bir kriz veya kullanıcının gördüğü
+- Kapanmamış kriz varsa karşılama yerine onaylı güvenlik sorusu gelir (app/safety/carryover.py).
+- Önceki sohbette yüksek/kritik risk, izlenen bir kriz veya kullanıcının gördüğü
   şiddet varsa karşılama yazılmaz; arayüz nötr "Merhaba, bugün nasılsın?" metnini gösterir.
 - Cümleler sabittir; LLM yalnızca konu adını verir ve o da süzülür (app/memory/summary.py).
 """

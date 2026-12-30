@@ -44,7 +44,7 @@ from app.llm.prompt_loader import load_prompt
 from app.memory.summary import memory_context
 from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
-from app.safety import flow, target_question, victim
+from app.safety import carryover, flow, target_question, victim
 from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import context_reader, lexicon, service
 from app.safety.risk.levels import at_least
@@ -820,6 +820,8 @@ def handle_message(
         asked_step=asked_step,
         text=text,
     )
+    if change.before == "akut" and change.after != "akut":
+        carryover.close_previous(db, conversation)
     trace["safety"] = {
         **change.trace(),
         "step": conversation.safety_step,
@@ -926,7 +928,9 @@ def handle_message(
             change,
             emergency_shown=emergency_before,
             said=assistant_replies(db, conversation.id),
-            last_reply_was_safety=last_reply_was_safety(db, conversation.id),
+            # Taşınan açılış sorusunda destek bilgisi yoktur: kritik ifadede uzun metin verilir.
+            last_reply_was_safety=last_reply_was_safety(db, conversation.id)
+            and (before.get("safety") or {}).get("safety_text") != carryover.KEY,
             clarify_step=clarify_step,
             asked_step=asked_step,
             figurative_allowed=not prior_risk and lexicon.may_be_figurative(text),

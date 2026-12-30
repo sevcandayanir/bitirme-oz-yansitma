@@ -365,11 +365,13 @@ KNOWLEDGE_HEADER = (
 )
 
 
-# Gündelik sohbette aranmayan bölümler; dokümanın geri kalanı aranır.
-# - Destekleyici yansıtma: kullanıcının cümlesini geri söylemeyi öğretir (Sevcan, 2026-12-30).
-# - Kullanım koşulu, Sınırlar: konuyu anlatmaz, dokümanın ne zaman kullanılacağını söyler. Form
-#   ölçümünde 24 notun 9'u bunlardı ve asıl bilginin yerini aldılar (2026-12-30).
-CHAT_SKIPPED_SECTIONS = ["Destekleyici yansıtma", "Kullanım koşulu", "Sınırlar"]
+# Kullanıcının cümlesini geri söylemeyi öğreten bölüm gündelik sohbette aranmaz (Sevcan,
+# 2026-12-30); dokümanın geri kalanı aranır.
+ECHO_SECTIONS = ["Destekleyici yansıtma"]
+# Bu bölümler konuyu anlatmaz, dokümanın ne zaman kullanılacağını söyler: doğru dokümanı bulmaya
+# yarar ama sohbette yerlerine dokümanın bilgi veren bölümü gider. Form ölçümünde 24 notun 9'u
+# bunlardı (2026-12-30).
+GUIDE_SECTIONS = ["Kullanım koşulu", "Sınırlar"]
 
 
 def retrieve_for_strategy(
@@ -384,6 +386,7 @@ def retrieve_for_strategy(
         return [], {"used": False, "reason": "disabled"}
     if not decision.rag_filtreleri:
         return [], {"used": False, "reason": "strategy_without_rag"}
+    chat = decision.strateji == selector.CHAT
     try:
         # Ara kayıt noktası: arama sorgusu hata verirse yalnızca o geri alınır, kullanıcı
         # mesajı kaybolmaz.
@@ -394,14 +397,12 @@ def retrieve_for_strategy(
                 get_embedder(),
                 k=settings.rag_top_k,
                 strategies=decision.rag_filtreleri,
-                skip_headings=(
-                    CHAT_SKIPPED_SECTIONS if decision.strateji == selector.CHAT else None
-                ),
+                skip_headings=ECHO_SECTIONS if chat else None,
+                guide_headings=GUIDE_SECTIONS if chat else None,
             )
     except Exception as exc:  # noqa: BLE001 - RAG hatası sohbeti durdurmamalı
         logger.warning("Bilgi tabanı araması başarısız: %s", type(exc).__name__)
         return [], {"used": False, "reason": "error", "error": type(exc).__name__}
-    chat = decision.strateji == selector.CHAT
     min_score = settings.rag_chat_min_score if chat else settings.rag_min_score
     chunks = [c for c in found if c.score >= min_score]
     return chunks, {

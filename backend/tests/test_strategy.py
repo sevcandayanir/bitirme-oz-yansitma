@@ -16,7 +16,7 @@ from app.knowledge.ingest import ingest_directory
 from app.knowledge.models import KbChunk
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.models import PipelineTrace
-from app.orchestrator.pipeline import CHAT_SKIPPED_SECTIONS, retrieve_for_strategy
+from app.orchestrator.pipeline import ECHO_SECTIONS, GUIDE_SECTIONS, retrieve_for_strategy
 from app.strategy import selector
 from app.strategy.selector import Condition, load_rules
 from app.strategy.selector import select as choose
@@ -274,16 +274,31 @@ def test_template_2_requires_sections(tmp_path) -> None:
         parse_document(path)
 
 
-def test_skipped_sections_are_searched_only_outside_everyday_chat(db):
+def test_echo_section_is_searched_only_outside_everyday_chat(db):
     ingest_directory(db, KB_DIR, get_embedder())
     decision = choose("low", None)
     settings = Settings(rag_top_k=500, rag_min_score=-1, rag_chat_min_score=-1)
     chunks, _ = retrieve_for_strategy(db, "Duygumu anlamıyorum", decision, settings)
     assert "duygu-kesfi" in {c.document_id for c in chunks}
-    assert not {c.heading for c in chunks} & set(CHAT_SKIPPED_SECTIONS)
+    assert not {c.heading for c in chunks} & set(ECHO_SECTIONS + GUIDE_SECTIONS)
     assert {c.document_id for c in chunks}.isdisjoint(
         {"destekleyici-dinleme", "duygusal-dogrulama"}
     )
     # Başlık değişirse süzgeç sessizce boşa düşmesin.
     known = set(db.scalars(select(KbChunk.heading)))
-    assert set(CHAT_SKIPPED_SECTIONS) <= known
+    assert set(ECHO_SECTIONS + GUIDE_SECTIONS) <= known
+
+
+def test_guide_section_finds_the_document_but_its_content_is_sent(db):
+    """ "Ne zaman kullanılır" bölümü eşleşirse bota dokümanın bilgi veren bölümü gider."""
+    ingest_directory(db, KB_DIR, get_embedder())
+    guide = db.scalar(
+        select(KbChunk).where(
+            KbChunk.document_id == "problem-cozme", KbChunk.heading == "Kullanım koşulu"
+        )
+    )
+    settings = Settings(rag_top_k=1, rag_chat_min_score=-1)
+    chunks, _ = retrieve_for_strategy(db, guide.text, choose("low", None), settings)
+    assert [c.document_id for c in chunks] == ["problem-cozme"]
+    assert chunks[0].heading not in GUIDE_SECTIONS
+    assert chunks[0].score > 0.5

@@ -270,7 +270,7 @@ def test_e5_hypothesis_instruction_has_no_word_ban() -> None:
 # --- E6: "sinir" öfke keşfini açar, mekanizma çıkarılmaz ----------------------------------------
 
 
-def test_e6_stated_anger_opens_word_exploration_without_mechanism(
+def test_e6_stated_anger_explores_event_without_mechanism(
     client, auth_headers, conversation_id, fake_llm, db
 ):
     fake_llm.analyses = [analysis_json(duygular=["ofke"], olasi_mekanizmalar=["haset"])]
@@ -278,11 +278,11 @@ def test_e6_stated_anger_opens_word_exploration_without_mechanism(
 
     trace = last_trace(db)
     assert trace["strategy"]["rule_id"] == "K14b_soylenen_ofke"
-    assert trace["strategy"]["template"] == "kelime_kesfi"
+    assert trace["strategy"]["template"] == "duygu_kesfi"
     assert trace["llm"]["hypothesis_instruction"] is False
     assert trace["llm"]["verification_target"] is None
     system, _ = fake_llm.calls[0]
-    assert "kendi kelimesiyle keşif" in system
+    assert "anlattığı olayı merak et" in system
     assert "Olası mekanizmalar" not in system
 
 

@@ -1,6 +1,5 @@
 ## Bu yanıt için strateji: destekleyici dinleme
 
 Bu yanıtta:
-- Anlattığına kısa ve doğal bir karşılık ver; anlaşıldığını hissetsin.
-- Tavsiye ya da yorum yüklemesi yapma.
+- Anlattığına kısa ve doğal bir karşılık ver; anlattığı olayı merak et.
 - Kullanıcı yalnızca dinlenmek istedi: tavsiye verme, analiz etme.

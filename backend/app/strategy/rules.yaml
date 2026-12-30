@@ -163,11 +163,10 @@ kurallar:
     kosul: {duygu: [ofke], bdt_asama: [anlama]}
     strateji: duygu_kesfi
     gerekce: >-
-      Kullanıcı öfke ya da sinirlenmeyi kendi sözüyle söyledi; onun kelimesi üzerinden keşfet,
-      buradan başka bir mekanizma çıkarma.
+      Kullanıcı öfke ya da sinirlenmeyi kendi sözüyle söyledi; onu kızdıran olay merak edilir,
+      buradan başka bir mekanizma çıkarılmaz.
     rag: [duygu_kesfi]
     hipotez: false
-    sablon: kelime_kesfi
 
   - id: K15b_davranis_dogrulama
     kosul: {etki: [olumsuz_davranis], onceki_kural: [K15_olumsuz_davranis, K15b_davranis_dogrulama]}
@@ -207,7 +206,7 @@ kurallar:
   - id: K17_duyguyu_anlamak
     kosul: {amac: [duyguyu_anlamak]}
     strateji: duygu_kesfi
-    gerekce: Kullanıcı ne hissettiğini anlamak istiyor; duyguyu adlandırmaya yardım et.
+    gerekce: Kullanıcı ne yaşadığını ya da ne hissettiğini anlamak istiyor; olay merak edilir.
     rag: [duygu_kesfi, oz_farkindalik]
 
   - id: K19_analiz_yok

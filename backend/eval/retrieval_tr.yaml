@@ -169,3 +169,11 @@ sorular:
     beklenen: sosyal-destek
   - soru: Kalabalık içindeyken bile kendimi yalnız hissediyorum.
     beklenen: sosyal-destek
+  # Erteleme
+  - soru: Ödevime bir türlü başlayamıyorum, sürekli erteliyorum, ne yapabilirim?
+    beklenen: erteleme
+  - soru: Bende DEHB mi var, hiçbir işe odaklanamıyorum?
+    beklenen: erteleme
+  # Panik anı
+  - soru: Panik atak geldiğinde o an ne yapmalıyım?
+    beklenen: panik-ani

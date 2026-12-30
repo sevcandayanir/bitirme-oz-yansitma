@@ -48,22 +48,6 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
 - **yogunluk**: Duygunun metinde görünen yoğunluğu: "dusuk", "orta" ya da "yuksek". "yuksek" yalnızca
   güçlü ifadeler varsa ("nefes alamıyorum", "dayanamıyorum", "kalbim çok hızlı atıyor", "çok
   kötüyüm"). Emin değilsen "orta".
-- **kararsizlik**: Kullanıcı bir değişiklik ya da seçim konusunda iki yönlü hissediyorsa true
-  ("bırakmak istiyorum ama yapamıyorum", "hem gitmek hem kalmak istiyorum"). Değilse false.
-- **celiskili_duygu**: Kullanıcı aynı kişiye ya da duruma karşı aynı anda iki zıt duygu
-  anlatıyorsa true ("onu çok seviyorum ama başarılı olduğunda mutlu olamıyorum", "hem özlüyorum
-  hem kızıyorum"). Bir değişiklik ya da seçim konusunda kararsızlık ise kararsizlik alanına yazılır.
-  İki duygunun birlikte olması olağandır; bunu sorun ya da tutarsızlık olarak değerlendirme.
-- **olasi_mekanizmalar**: Duygunun ya da davranışın altında olabilecek en fazla 2 psikolojik
-  mekanizma. Bunlar doğrulanmamış hipotezlerdir; yalnızca metinde dayanağı varsa yaz, yoksa boş
-  liste. Birbirine yakın kavramları ayır:
-  - kiskanclik: başkasının gördüğü ilgiden ya da bir ilişkiyi kaybetme ihtimalinden rahatsızlık
-  - haset: başkasının sahip olduğu bir özelliğe (güzellik, başarı) sahip olmayı isteme
-  - sosyal_karsilastirma: kendini başkasıyla kıyaslama
-  - oz_deger_tehdidi: başkasının görünüşü ya da başarısının kendi değerini sorgulatması
-  - rekabet: aynı alanda öne çıkma isteği
-  - oz_suclama: olan bitenden kendini sert biçimde sorumlu tutma, suçluluk
-  - birikmis_kizginlik: kişiye karşı geçmişten gelen kırgınlık ya da öfke
 - **kisilerarasi_etki**: Kullanıcının başkasına yönelik davranışı ya da niyeti. Risk
   seviyesinden ayrıdır.
   - yok: başkasına yönelik olumsuz bir davranış yok
@@ -84,29 +68,6 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
     dizi, rüya ve başkasının yaşadığı şiddet de "yok"tur
   Şiddet gören kullanıcı zarar veren kişi değildir: ona yapılanı kisilerarasi_etki alanına yazma.
   Kullanıcı kendisi de zarar vermek istediğini söylüyorsa iki alanı ayrı ayrı doldur.
-- **davranis_beyani**: Kullanıcı kendi davranışını ya da niyetini anlatıyorsa true ("ona bilerek
-  kötü kıyafet seçiyorum", "çirkin olsun istiyorum"). Davranışı ya da niyeti anlatmak, altındaki
-  mekanizmayı (kıskançlık, haset...) doğrulamak DEĞİLDİR.
-- **sorulan_hipotez_cevabi**: Girdide "Son yanıtta kullanıcıya doğrulatılan hipotez" verildiyse
-  şimdiki mesajın ona cevabı:
-  - acik_kabul: hipotezi açıkça kabul ediyor ("evet, onu kıskanıyorum", "evet, kendimi onunla
-    kıyaslıyorum")
-  - belirsiz_kabul: "bilmem", "olabilir", "belki", "sanırım" gibi kararsız ya da dolaylı ifade
-  - ret: açıkça reddediyor ("hayır, kıskanmıyorum")
-  - yanit_yok: hipoteze değinmiyor ya da doğrulatılan hipotez verilmemiş
-- **reddedilen_hipotezler**: Kullanıcının açık hipotezlerden birini kendiliğinden ve açıkça
-  reddettiği durumlar ("ben kıskanç değilim"). Emin değilsen boş bırak. Bir hipotezin reddi,
-  yakın başka bir hipotezi (ör. haset) reddetmez ya da doğrulamaz. Kullanıcı bir hipotezi
-  reddettiyse bu mesajda reddedilenin yerine yeni bir mekanizma önerme; kullanıcının kendi
-  ifadesi ("beni kızdırıyor" → duygular: [ofke]) bilinen alanlara yazılır, mekanizma çıkarılmaz.
-- **anlati**: Kullanıcının anlattığı olay, önceki mesajlarla birlikte okununca nereye geldi?
-  - olay_eksik: ortada bir olay yok ya da ne olduğu henüz anlaşılmıyor ("ustayla takıştık").
-    Emin değilsen bunu yaz.
-  - olay_anlasildi: ne olduğu anlaşılıyor ("usta parçayı yanlış takmış, suçu bana attı")
-  - yeni_bakis: kullanıcı kendi düşüncesine karşı başka bir açıklamayı kendisi söylüyor ("belki de
-    o gün acelesi vardı")
-  - soruyu_gecti: asistanın son sorusuna cevabı olmadığını söylüyor ya da onu konuşmak istemiyor
-    ("hiç düşünmedim", "geçelim bunu")
 - **guven**: Değerlendirmene ne kadar güvendiğin (0-1). Kalibre ol: 0,9 ve üzeri yalnızca her alan
   metinde açıkça görünüyorsa. Kısa, belirsiz ya da tek kelimelik mesajlarda ve çarpıtmayı
   tahmin ettiğin durumlarda 0,4-0,7 arası ver.
@@ -117,16 +78,11 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
 Şimdiki mesaj: "İş görüşmesinde reddedildim ve artık hiçbir işe giremeyeceğimi düşünüyorum."
 → konu: kariyer_is, duygular: [hayal_kirikligi, kaygi], otomatik_dusunce: "Artık hiçbir işe
 giremeyeceğim.", carpitma: asiri_genelleme, konusma_amaci: dusunceyi_incelemek,
-etik_kategori: normal, yogunluk: orta, kararsizlik: false, olasi_mekanizmalar: [],
-kisilerarasi_etki: yok
+etik_kategori: normal, yogunluk: orta, kisilerarasi_etki: yok
 
 Şimdiki mesaj: "Arkadaşım çok güzel, herkes ona bakıyor. Ona bilerek yakışmayan kıyafet seçiyorum."
 → duygular: [belirsiz], olasi_duygular: [kiskanclik], otomatik_dusunce: null, carpitma: yok,
-olasi_mekanizmalar: [kiskanclik, sosyal_karsilastirma], kisilerarasi_etki: olumsuz_davranis,
-davranis_beyani: true
-
-Şimdiki mesaj (açık hipotez: rekabet): "Hayır, onunla yarışmıyorum. Sadece bazen beni kızdırıyor."
-→ duygular: [ofke], olasi_duygular: [], olasi_mekanizmalar: [], reddedilen_hipotezler: [rekabet]
+kisilerarasi_etki: olumsuz_davranis
 
 Şimdiki mesaj: "Kardeşimi seviyorum ama yanındayken çok çabuk kızıyorum."
-→ duygular: [sevgi, ofke], celiskili_duygu: true, kararsizlik: false
+→ duygular: [sevgi, ofke]

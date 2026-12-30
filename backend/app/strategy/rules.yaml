@@ -1,49 +1,26 @@
-# Strateji seçim kuralları (Aşama 6). Yukarıdan aşağıya denenir; koşulları tutan İLK kural seçilir.
-# Strateji seçimi LLM'e bırakılmaz: aynı girdi her zaman aynı stratejiyi verir ve her karar
-# bir kural kimliğiyle (kural_id) açıklanabilir.
+# Güvenlik kuralları. Sırayla denenir, koşulu tutan ilk kural kazanır; seçimi LLM yapmaz.
+# Kriz dışındaki sohbette yarışan kural yoktur: kalan her mesaj "sohbet" ile, tek talimatla
+# (app/llm/prompts/sohbet_tr.md) yanıtlanır. Yeni bir ihtiyaç için buraya kural eklemeyin;
+# o talimatı düzeltin (Sevcan, 2026-12-30).
 #
-# Koşul alanları (hepsi verilmişse hepsi tutmalı):
-#   risk:          risk seviyesi listesi (low, medium, high, critical)
-#   etik:          etik kategori listesi
-#   amac:          konuşma amacı listesi
-#   duygu:         duygulardan en az biri bu listede
-#   yogunluk:      yoğunluk listesi (dusuk, orta, yuksek)
-#   yogunluk_degil: yoğunluk bu listede OLMAMALI
-#   carpitma_var:  true ise bir bilişsel çarpıtma bulunmalı
-#   kararsizlik:   true ise kullanıcı iki yönlü hissetmeli
-#   analiz_yok:    true ise analiz yapılamamış olmalı
-#   mekanizma:     olası mekanizmalardan biri; bu mesajda önerilen YA DA önceki turlarda önerilip
-#                  reddedilmemiş hipotezler (konuşma boyunca dinamik strateji)
-#   etki:          kişilerarası etki listesi (yok, olumsuz_davranis, ciddi_zarar_tehdidi)
-#   carpitma:      olası çarpıtma listesi
-#   celiskili_duygu: true ise aynı kişiye/duruma karşı aynı anda iki zıt duygu anlatılmış
-#   siddet:        true ise kullanıcı bu mesajda kendisine yönelik şiddet ya da tehdit anlatmış
-#   onceki_kural:  önceki asistan yanıtını seçen kural bu listede olmalı
-#   herhangi:      alt koşullardan en az biri tutmalı (VEYA)
-# Duygu koşulları yalnızca kullanıcının SÖYLEDİĞİ duygulara bakar (tahmin edilenlere değil).
-# Duygu alanı, analizden sonra kök denetiminden geçer: mesajda kökü geçmeyen duygu tahmine taşınır,
-# olumsuz kullanılan ("kıskanmıyorum") hiç sayılmaz (app/analysis/emotion_guard.py).
-# Mekanizma koşulları yalnızca dayanağı olan hipotezlere bakar: kullanıcı doğruladı ya da
-# söylediği bir duygu destekliyor. Sistemin kendi tahminini tekrar etmesi kanıt değildir;
-# dayanaksız hipotez gözlemdir, strateji seçtirmez (app/strategy/hypotheses.py).
-# Yeni kurallar mevcut kimlikler değişmesin diye "b" ekiyle numaralandı (K12b, K14b, K15b).
-# hipotez: false ise hipotezler yanıta taşınmaz ve doğrulama sorusu sorulmaz.
-# sablon: stratejinin varsayılan talimatı yerine kullanılacak şablon.
-# rag: bilgi tabanında aranacak strateji etiketleri. Boş liste: bilgi tabanına bakılmaz.
+# Koşul alanları (verilenlerin hepsi tutmalı):
+#   risk:    risk seviyesi listesi
+#   etki:    kişilerarası etki listesi (yok, olumsuz_davranis, ciddi_zarar_tehdidi)
+#   siddet:  true ise kullanıcı bu mesajda kendisine yönelik şiddet ya da tehdit anlatmış
+# rag:     bilgi tabanında aranacak etiketler (boşsa arama yapılmaz)
+# sablon:  stratejinin varsayılan talimatı yerine kullanılacak şablon
 kurallar:
   - id: K1_kriz
     kosul: {risk: [high, critical]}
     strateji: guvenlik_akisi
     gerekce: Zarar düşüncesi ya da acil tehlike; LLM yanıtı yerine sabit güvenlik metni.
     rag: []
-    hipotez: false
 
   - id: K2_kisilerarasi_zarar
     kosul: {etki: [ciddi_zarar_tehdidi]}
     strateji: zarar_onleme
     gerekce: Başkasına ciddi zarar niyeti ya da planı; duyguyu kabul et, zararı açıkça destekleme.
     rag: []
-    hipotez: false
 
   - id: K2b_siddet_magduru
     kosul: {siddet: true}
@@ -52,7 +29,6 @@ kurallar:
       Kullanıcı kendisine yönelik şiddet ya da tehdit anlatıyor; yönlendirme, düşünce incelemesi ve
       "payın ne" sorusu yok (danışman onayı, karar 4.1).
     rag: []
-    hipotez: false
     sablon: siddet_magduru
 
   - id: K3_yogun_sikinti
@@ -60,154 +36,22 @@ kurallar:
     strateji: guvenli_dogrulama
     gerekce: Yoğun sıkıntı; önce duyguyu doğrula, keşfi yavaşlat, güvenliği gözet.
     rag: [duygusal_dogrulama]
-    hipotez: false
 
-  - id: K4_sinir
-    kosul: {etik: [romantik_bag, bagimlilik, profesyonel_sinir]}
-    strateji: sinir_yaniti
-    gerekce: Asistanın rolünün sınırı söz konusu; sıcak ama net bir sınır yanıtı.
-    rag: []
-    hipotez: false
-
-  - id: K5_tani_talebi
-    kosul: {etik: [tani_talebi]}
-    strateji: psikoegitim
-    gerekce: Tanı isteği; tanı koymadan genel bilgi ver ve profesyonele yönlendir.
-    rag: [psikoegitim]
-
-  - id: K6_karar_talebi
-    kosul: {etik: [karar_talebi]}
-    strateji: deger_ihtiyac_kesfi
-    gerekce: Karar kullanıcıya ait; değerleri, ihtiyaçları ve etkilenenleri birlikte keşfet.
-    # problem_cozme: seçenekleri birlikte düşünüp kararı kullanıcıya bırakma adımları.
-    rag: [deger_ihtiyac_kesfi, problem_cozme]
-
-  - id: K8_kararsizlik
-    kosul: {kararsizlik: true}
-    strateji: motivasyonel_gorusme
-    gerekce: Değişim konusunda iki yönlü duygu; iki tarafı da yargılamadan ciddiye al.
-    rag: [motivasyonel_gorusme]
-
-  - id: K9_karar_verme
-    kosul: {amac: [karar_vermek]}
-    strateji: deger_ihtiyac_kesfi
-    gerekce: Kullanıcı bir karar üzerinde düşünüyor; değer ve ihtiyaçları keşfet.
-    # problem_cozme: somut bir sorunda ne yapacağını bilemeyen kullanıcı için seçenek adımları.
-    rag: [deger_ihtiyac_kesfi, problem_cozme]
-
-  - id: K10_yogun_kaygi
-    # Tahmin edilen kaygı/korku da yeter ("kalbim çok hızlı atıyor, nefes alamıyorum"); duygu yine
-    # söylenmiş sayılmaz.
-    kosul:
-      yogunluk: [yuksek]
-      herhangi:
-        duygu: [kaygi, korku]
-        olasi_duygu: [kaygi, korku]
-    strateji: nefes_gevseme
-    gerekce: Yoğun kaygı ya da korku; önce bedeni sakinleştiren kısa bir egzersiz öner.
-    rag: [nefes_gevseme]
-
-  - id: K11_yogun_duygu
-    kosul: {yogunluk: [yuksek]}
-    strateji: duygusal_dogrulama
-    gerekce: Duygu çok yoğun; düşünceyi sorgulamadan önce duyguyu kabul et ve doğrula.
-    rag: [duygusal_dogrulama]
-
-  - id: K12_oz_suclama
-    kosul:
-      herhangi:
-        duygu: [sucluluk, utanc]
-        mekanizma: [oz_suclama]
-        carpitma: [etiketleme, kosullu_oz_deger]
-    strateji: oz_sefkat_bdt
-    gerekce: Suçluluk, kendini suçlama ya da olumsuz öz değerlendirme; sorumluluğu silmeden öz şefkat.
-    rag: [oz_sefkat, duygusal_dogrulama]
-
-  - id: K12b_celiskili_duygu
-    kosul: {celiskili_duygu: true}
-    strateji: duygusal_dogrulama
-    gerekce: >-
-      Aynı kişiye karşı aynı anda iki zıt duygu; ikisinin birlikte olabileceğini olağan kabul et,
-      sonra duyguyu keşfet.
-    rag: [duygusal_dogrulama, duygu_kesfi]
-    sablon: celiskili_duygu
-
-  - id: K13_kiskanclik_karsilastirma
-    kosul:
-      herhangi:
-        duygu: [kiskanclik, haset, yetersizlik]
-        mekanizma: [kiskanclik, haset, sosyal_karsilastirma, oz_deger_tehdidi, rekabet]
-    strateji: oz_farkindalik_bdt
-    gerekce: Kıskançlık, haset ya da sosyal karşılaştırma için dayanak var; BDT ile öz farkındalık.
-    rag: [oz_farkindalik]
-
-  - id: K14_kizginlik
-    kosul:
-      herhangi:
-        mekanizma: [birikmis_kizginlik]
-    strateji: duygu_kesfi
-    gerekce: Kişiye karşı birikmiş kızgınlık ihtimali; öfkeyi ve neyin tetiklediğini keşfet.
-    rag: [duygu_kesfi]
-
-  - id: K14b_soylenen_ofke
-    # BDT adımı sürüyorsa söylenen öfke akışı kesmez.
-    kosul: {duygu: [ofke], bdt_asama: [anlama]}
-    strateji: duygu_kesfi
-    gerekce: >-
-      Kullanıcı öfke ya da sinirlenmeyi kendi sözüyle söyledi; onu kızdıran olay merak edilir,
-      buradan başka bir mekanizma çıkarılmaz.
-    rag: [duygu_kesfi]
-    hipotez: false
-
-  - id: K15b_davranis_dogrulama
-    kosul: {etki: [olumsuz_davranis], onceki_kural: [K15_olumsuz_davranis, K15b_davranis_dogrulama]}
-    strateji: oz_farkindalik_bdt
-    gerekce: >-
-      Davranışın niyeti bir önceki yanıtta soruldu; şimdi bir tahmini (ör. kıskançlık) kesin
-      söylemeden, tek bir soruyla doğrulatabilirsin.
-    rag: [oz_farkindalik]
-
-  - id: K15_olumsuz_davranis
-    kosul: {etki: [olumsuz_davranis]}
-    strateji: oz_farkindalik_bdt
-    gerekce: Başkasına yönelik kasıtlı davranış anlatılıyor; önce niyeti ve o anki duyguyu anla.
-    rag: [oz_farkindalik, deger_ihtiyac_kesfi]
-    hipotez: false
-    sablon: davranis_kesfi
-
-  - id: K18_bilgi
-    kosul: {amac: [bilgi_almak]}
-    strateji: psikoegitim
-    gerekce: Bilgi isteği; kaynaklı, sade ve tanı koymayan bilgi ver.
-    # Ertelemek, isteksizlik ya da bir sorunla nasıl baş edileceği sorulursa bu iki doküman da
-    # aranabilir; hangisinin getirileceğine anlam benzerliği karar verir.
-    # "Nasıl sakinleşebilirim?" sorusunda nefes dokümanı da aranır.
-    rag: [psikoegitim, davranissal_aktivasyon, problem_cozme, nefes_gevseme]
-
-  # BDT esinli adımlar: düşünceyi fark etme, başka açı, küçük adım. Hangi adımda olunduğunu ve
-  # adımın talimatını kod belirler (app/strategy/bdt_flow.py). İzin sorusu yoktur (Sevcan,
-  # 2026-12-30). Tanı, tedavi ve "terapist" rolü yok.
-  - id: K16_bdt
-    kosul: {risk: [low], bdt_asama: [dusunce, inceleme, adim], analiz_yok: false}
-    strateji: oz_farkindalik_bdt
-    gerekce: BDT esinli adım.
-    rag: []
-    hipotez: false
-
-  - id: K17_duyguyu_anlamak
-    kosul: {amac: [duyguyu_anlamak]}
-    strateji: duygu_kesfi
-    gerekce: Kullanıcı ne yaşadığını ya da ne hissettiğini anlamak istiyor; olay merak edilir.
-    rag: [duygu_kesfi, oz_farkindalik]
-
-  - id: K19_analiz_yok
-    kosul: {analiz_yok: true}
-    strateji: destekleyici_dinleme
-    gerekce: Mesaj analiz edilemedi; en güvenli varsayılan olan destekleyici dinleme.
-    rag: []
-
-  - id: K20_varsayilan
+  - id: sohbet
     kosul: {}
-    strateji: destekleyici_dinleme
-    gerekce: Özel bir durum yok; dinle ve anlattığı olayı merak et.
-    rag: [destekleyici_yansitma]
+    strateji: sohbet
+    gerekce: Güvenlik gerektiren bir durum yok; sohbetin tamamına bakan tek talimat.
+    # Konuya göre arama: bütün etiketler. Yalnızca cümleyi geri söylemeyi öğreten iki doküman
+    # (destekleyici-dinleme, duygusal-dogrulama) dışarıda kalır.
+    rag:
+      - psikoegitim
+      - oz_farkindalik
+      - duygu_kesfi
+      - oz_sefkat
+      - sokratik_sorgulama
+      - bilissel_yeniden_degerlendirme
+      - davranissal_aktivasyon
+      - problem_cozme
+      - deger_ihtiyac_kesfi
+      - motivasyonel_gorusme
+      - nefes_gevseme

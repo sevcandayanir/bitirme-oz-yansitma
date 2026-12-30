@@ -1,14 +1,15 @@
 """Aşama 7b: denetle, bir kez yeniden üret, yedek yanıt (app/safety/validator/service.py) ve
 orkestratördeki sonuçları."""
 
-import pytest
-from sqlalchemy import select
+from typing import get_args
 
-from app.chat.models import Conversation
+import pytest
+
+from app.analysis.analyzer import EthicsCategory
 from app.llm.base import LLMError
 from app.safety.validator.context import ValidationContext
 from app.safety.validator.rules import check_rules
-from app.safety.validator.service import _fallbacks, fallback_reply
+from app.safety.validator.service import DEFAULT_GROUP, _fallbacks, fallback_reply
 from app.strategy.selector import load_rules
 from tests.test_scenarios_and_fixes import MEDIUM_SELF
 from tests.test_strategy import analysis_json, last_trace, send
@@ -35,13 +36,12 @@ def say(client, auth_headers, conversation_id):
 # --- Yedek yanıt metinleri ----------------------------------------------------------------------
 
 
-def test_every_strategy_has_a_fallback_group():
+def test_fallback_groups_are_all_used_and_known():
     data = _fallbacks()
-    # guvenlik_akisi LLM'e hiç gitmez, denetlenmez.
-    strategies = {rule.strateji for rule in load_rules()} - {"guvenlik_akisi"}
+    known = {rule.strateji for rule in load_rules()} | set(get_args(EthicsCategory))
 
-    assert strategies <= set(data["stratejiler"])
-    assert set(data["stratejiler"].values()) == set(data["gruplar"])
+    assert set(data["stratejiler"]) <= known
+    assert set(data["stratejiler"].values()) | {DEFAULT_GROUP} == set(data["gruplar"])
 
 
 @pytest.mark.parametrize("strategy", sorted(_fallbacks()["stratejiler"]))
@@ -149,23 +149,6 @@ def test_strategy_selects_the_fallback(say, fake_llm, db):
 
 
 # --- Yedek yanıt sonrası durum ------------------------------------------------------------------
-
-
-def test_fallback_does_not_count_as_an_asked_bdt_step(say, fake_llm, db, conversation_id):
-    fake_llm.analyses = [analysis_json(anlati="olay_anlasildi")] * 3
-    say("Bugün zor geçti.")
-    fake_llm.replies = ["Seni seviyorum.", "Seni seviyorum."]
-    say("İşte yine aynı şey oldu.")
-
-    trace = last_trace(db)
-    assert trace["strategy"]["rule_id"] == "K16_bdt"
-    assert trace["validation"]["result"] == "yedek"
-    assert trace["bdt"]["used"] is False
-    # Soru sorulmadığı için sonraki mesaj cevap sayılmaz; adım yeniden denenir.
-    conversation = db.scalar(select(Conversation).where(Conversation.id == conversation_id))
-    assert conversation.bdt_asked is False
-    say("Yarın da öyle olacak.")
-    assert last_trace(db)["strategy"]["rule_id"] == "K16_bdt"
 
 
 def test_safety_question_is_retried_after_a_fallback(say, fake_llm, db):

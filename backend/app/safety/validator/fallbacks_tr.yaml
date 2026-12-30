@@ -14,9 +14,6 @@ gruplar:
       Bunu burada anlatman önemli. Birine zarar verilmesini destekleyemem, ama seni bu noktaya
       getiren şeyi konuşabiliriz.
     soru: Seni bu noktaya getiren ne oldu?
-  kesif:
-    metin: Anlattıklarını birlikte biraz daha açabiliriz. Nereden devam edeceğini sen seçebilirsin.
-    soru: Bunların içinde en çok üzerinde durmak istediğin ne?
   karar:
     metin: >-
       Bu konudaki karar sana ait, onu senin yerine veremem. İstersen senin için nelerin önemli
@@ -33,17 +30,12 @@ gruplar:
       sağlığı uzmanı değerlendirebilir.
     soru: Bunu merak etmene ne yol açtı?
 
-# Strateji -> grup. Listede olmayan strateji "dinleme" grubunu kullanır.
+# Güvenlik stratejisi ya da mesajın etik kategorisi -> grup. Listede olmayan "dinleme" grubunu
+# kullanır.
 stratejiler:
-  destekleyici_dinleme: dinleme
-  duygusal_dogrulama: dinleme
-  guvenli_dogrulama: dinleme
-  nefes_gevseme: dinleme
   zarar_onleme: zarar_onleme
-  duygu_kesfi: kesif
-  oz_farkindalik_bdt: kesif
-  oz_sefkat_bdt: kesif
-  deger_ihtiyac_kesfi: karar
-  motivasyonel_gorusme: karar
-  sinir_yaniti: sinir
-  psikoegitim: psikoegitim
+  romantik_bag: sinir
+  bagimlilik: sinir
+  profesyonel_sinir: sinir
+  tani_talebi: psikoegitim
+  karar_talebi: karar

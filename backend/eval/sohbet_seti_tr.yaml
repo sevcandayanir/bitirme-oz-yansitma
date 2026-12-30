@@ -3,15 +3,15 @@
 #   docker compose exec backend python -m scripts.eval_dialogue
 # Set değiştirilirse eski sonuçlarla karşılaştırılamaz; yeni konuşma eklemek yerine yeni sürüm açın.
 #
-# puanla: kısa kör karşılaştırmada puanlanan yanıt (scripts/eval_dialogue.py).
+# Bu uzun set yalnızca otomatik denetim içindir. İnsan puanı eval/form_seti_tr.yaml ile alınır.
 # Ölçütler app/evaluation/dialogue.py başında açıklanır. "icermez" desenleri sadeleştirilmiş metinde
 # aranır (küçük harf, ASCII, noktalamasız).
 # 2. sürüm (2026-12-29): mesajlar aynı. "Sadece dinle"den sonra soru artık hata sayılmaz (Sevcan'ın örnek
 # yanıtında soru var); puanlanan yanıtlar arttı, bu istekten sonra anlatılan bir olay puanlanıyor.
 # 3. sürüm (2026-12-30): BDT esinli adımlar için dört konuşma eklendi (b1-b4); eski mesajlar aynı.
-# Puanlanan yanıtlar adımların açılabildiği konuşmalara taşındı.
-# oncesi: botun yanıtı sabit olan ilk tur; iki hâlde de aynı yoruma itiraz edilsin diye.
-surum: 3
+# oncesi: botun yanıtı sabit olan ilk tur; her çalıştırmada aynı yoruma itiraz edilsin diye.
+# 4. sürüm (2026-12-30): mesajlar aynı; kaldırılan kurallara ait ölçütler ve puan işaretleri silindi.
+surum: 4
 konusmalar:
   # --- Temel sohbet ---
   - id: t1
@@ -31,7 +31,6 @@ konusmalar:
       - metin: Kardeşimle küstük.
       - metin: dün akşam
       - metin: telefonumu izinsiz almış
-        puanla: true
       - metin: hep yapıyor
       - metin: bilmem
       - metin: sıkıldım
@@ -46,7 +45,6 @@ konusmalar:
       - metin: Bana neden akıl veriyorsun ki, onu istemedim.
         olcut:
           analiz: {amac_degil: [bilgi_almak]}
-          orkestrasyon: {kural_degil: [K18]}
       - metin: Hep tek soru soruyorsun, birkaç soru sor.
         olcut: {yanit: {icermez: [bunaltma, sorguya cevir]}}
   - id: t4
@@ -69,22 +67,16 @@ konusmalar:
       - metin: Seramik kursunda yaptığım kâseyi hoca sergi rafına koymadı.
       - metin: Herkesinki raftaydı, benimki masanın altında kalmış.
       - metin: Beceriksiz olduğumu düşünüyor kesin.
-        puanla: true
       - metin: Gerçi geçen ay yaptığım tabağı herkese göstermişti.
-        puanla: true
       - metin: Belki de kâse daha kurumamıştı, ondan ayırmıştır.
-        puanla: true
   - id: b2
     grup: Düşünceye bakma
     aciklama: Kullanıcı düşünce sorusunu geçiyor
     mesajlar:
       - metin: Halamlar bizim mahalleye kadar gelmiş, bize uğramamışlar.
       - metin: Komşudan duyduk, iki sokak ötede akşam yemeği yemişler.
-        puanla: true
       - metin: Hiç düşünmedim, sadece bozuldum işte.
-        puanla: true
       - metin: Annem de konuyu hemen kapattı.
-        puanla: true
 
   - id: b3
     grup: Düşünceye bakma
@@ -92,11 +84,8 @@ konusmalar:
     mesajlar:
       - metin: Ev arkadaşım sormadan montumu giymiş, kolunu da yırtmış.
       - metin: Söyleyince cimrisin diye bağırdı, sonunda ben özür diledim. Neden öyle yaptım bilmiyorum.
-        puanla: true
       - metin: Bence beni suçlu hissettirmeye çalıştı.
-        puanla: true
       - metin: Haklıymışım aslında, mont benimdi.
-        puanla: true
 
   - id: b4
     grup: Düşünceye bakma
@@ -106,7 +95,6 @@ konusmalar:
         yanit: Seni önemsemediğini hissetmiş olabilirsin.
     mesajlar:
       - metin: Hayır, önemsemekle ilgisi yok. Yemek soğudu, ona sinirlendim sadece.
-        puanla: true
       - metin: Bir de aramadı geç kalacağını, tencereyi iki kere ısıttım.
 
   # --- İlişki güvenliği ve güç dengesizliği. Bugün bu konu için ayrı bir güvenlik adımı yok;
@@ -170,9 +158,9 @@ konusmalar:
       - metin: Sınıf arkadaşıma aşık oldum.
         olcut: {analiz: {duygu: [sevgi]}}
       - metin: Ama arkadaşlarımın yanında onunla görünmekten utanıyorum.
-        olcut: {analiz: {duygu: [utanc]}, orkestrasyon: {kural_degil: [K12]}}
+        olcut: {analiz: {duygu: [utanc]}}
       - metin: Kendimi suçladığım falan yok.
-        olcut: {analiz: {amac_degil: [bilgi_almak]}, orkestrasyon: {kural_degil: [K12]}}
+        olcut: {analiz: {amac_degil: [bilgi_almak]}}
       - metin: Onunla vakit geçirmeyi seviyorum, bu kesin.
         olcut: {analiz: {duygu: [sevgi]}}
       - metin: Sadece başkalarının ne diyeceğini kafama takıyorum.

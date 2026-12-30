@@ -7,8 +7,9 @@ Raporun 6. bölümündeki akışın iskeletidir. Aşama 6 itibarıyla adımlar:
        medium:        destekleyici yanıt talimatı + sonuna destek hatırlatması
     2. Mesaj analizi ve etik kategori (Aşama 5). Risk sınıflandırmasıyla aynı anda (paralel)
        çalışır; sözlük kriz bulduysa hiç çalışmaz. Etik kategori için sınır talimatı eklenir.
-    3. Strateji seçimi (Aşama 6): kural tabanlı, LLM'siz (app/strategy/rules.yaml)
-    4. Strateji odaklı RAG: yalnızca seçilen stratejinin etiketli dokümanlarında arama
+    3. Güvenlik kuralları (app/strategy/rules.yaml, LLM'siz). Hiçbiri tutmazsa mesaj tek sohbet
+       talimatıyla yanıtlanır (prompts/sohbet_tr.md); önceki turların tahminleri yön vermez.
+    4. RAG: bilgi tabanında mesajın konusuna göre arama
     5. Bağlam: son N mesaj ve kullanıcının profili
     6. LLM yanıtı                 -> hata olursa yedek metin döner
     6b. Yanıt denetimi (Aşama 7): kurallar, bir kez yeniden üretim, yedek yanıt
@@ -52,7 +53,7 @@ from app.safety.risk.models import RiskEvent
 from app.safety.risk.redaction import redact_for_llm
 from app.safety.validator.context import ValidationContext
 from app.safety.validator.service import generate_validated
-from app.strategy import bdt_flow, hypotheses, selector
+from app.strategy import selector
 from app.strategy.selector import StrategyDecision
 from app.users.models import Profile
 
@@ -366,7 +367,7 @@ KNOWLEDGE_HEADER = (
 def retrieve_for_strategy(
     db: Session, text: str, decision: StrategyDecision, settings: Settings
 ) -> tuple[list[RetrievedChunk], dict[str, Any]]:
-    """Seçilen stratejinin etiketleriyle bilgi tabanında arar.
+    """Seçilen kuralın izin verdiği dokümanlarda, mesajın konusuna göre arar.
 
     Arama başarısız olursa (ör. bilgi tabanı içe aktarılmamış ya da model yüklenemedi) yanıt
     bilgi tabanı olmadan üretilir; sohbet kesilmez.
@@ -402,43 +403,6 @@ def knowledge_context(chunks: list[RetrievedChunk]) -> str | None:
         return None
     body = "\n\n".join(f"### {c.title} / {c.heading}\n{c.text}" for c in chunks)
     return f"{KNOWLEDGE_HEADER}\n\n{body}"
-
-
-MECHANISM_LABELS = {
-    "sosyal_karsilastirma": "kendini başkasıyla kıyaslama (sosyal karşılaştırma)",
-    "kiskanclik": (
-        "başkasının gördüğü ilgiden ya da bir ilişkiyi kaybetmekten rahatsızlık (kıskançlık)"
-    ),
-    "haset": "başkasının sahip olduğu bir özelliği isteme (haset)",
-    "oz_deger_tehdidi": "başkasının görünüşü ya da başarısının kendi değerini sorgulatması",
-    "rekabet": "aynı alanda öne çıkma isteği (rekabet)",
-    "oz_suclama": "kendini sert biçimde suçlama",
-    "birikmis_kizginlik": "kişiye karşı geçmişten gelen kırgınlık ya da öfke",
-}
-
-
-# Güvenlik, zarar ve sınır yanıtlarında başkasına yönelik davranış talimatı eklenmez.
-INTERPERSONAL_EXCLUDED = {"guvenlik_akisi", "zarar_onleme", "guvenli_dogrulama", "sinir_yaniti"}
-
-# E4 (Sevcan, 2026-12-09): karşı tarafın bakış açısı gereksiz yere tekrarlanmaz, uyarı ya da
-# nasihat olmaz; bağlama ve kullanıcının hazır oluşuna göre soru olarak gelir.
-INTERPERSONAL_INSTRUCTION = (
-    "## Başkasına yönelik davranış\n\nKullanıcı başkasını etkileyen kasıtlı olumsuz bir"
-    " davranıştan söz ediyor. Kişiyi yargılama ya da ahlaki etiket koyma, ama davranışı"
-    " normalleştirme veya onaylama da; davranışı kişinin bütün değerinden ayır. Uyarı, nasihat ya"
-    ' da sonuç tahmini yapma ("güveni zedeleyebilir" gibi) ve karşı tarafın ne hissettiğini kesin'
-    ' bilgi gibi söyleme ("sana güveniyor" gibi).'
-)
-PERSPECTIVE_ALLOWED = (
-    " Bağlam uygunsa ve kullanıcı kendi duygusunu ya da niyetini biraz açmış görünüyorsa karşı"
-    ' tarafın bakış açısını tek bir açık soru olarak gündeme getirebilirsin ("Sence o bunu nasıl'
-    ' karşılardı?" gibi). Uygun görünmüyorsa getirme.'
-)
-PERSPECTIVE_NOT_NOW = " Bu yanıtta karşı tarafın bakış açısını gündeme getirme."
-
-
-def label(mechanism: str) -> str:
-    return MECHANISM_LABELS.get(mechanism, mechanism)
 
 
 EMOTION_LABELS = {
@@ -492,63 +456,6 @@ def emotion_instruction(analysis: MessageAnalysis | None) -> str:
         " duygular için uygula."
     )
     return "\n\n".join(lines)
-
-
-def hypothesis_instruction(
-    found: list[hypotheses.Evidence],
-    target: hypotheses.Evidence | None,
-    rejected: list[str],
-    open_question: bool = True,
-) -> str:
-    """Olası mekanizmaları LLM'e "bilinen" ve "tahmin" diye ayrılmış olarak verir (Sevcan'ın
-    ilkesi: sistem neyi bildiğini, neyi tahmin ettiğini ayırt etmeli)."""
-    known = [f"- {label(e.mechanism)}" for e in found if e.status == "dogrulandi"]
-    # E3: ret turunda doğrulanmamış tahminler talimata hiç konmaz (model reddedilenin yerine
-    # onları önermesin).
-    guesses = (
-        []
-        if rejected
-        else [f"- {label(e.mechanism)}" for e in found if e.status == "dogrulanmamis"]
-    )
-    parts = ["## Olası mekanizmalar (yalnızca senin için not)"]
-    if known:
-        parts.append(
-            "Kullanıcının açıkça doğruladıkları (üzerine inşa edebilirsin):\n" + "\n".join(known)
-        )
-    if guesses:
-        parts.append(
-            "DOĞRULANMAMIŞ tahminler (kullanıcı söylemedi; kesin bilgi gibi söyleme):\n"
-            + "\n".join(guesses)
-        )
-    if rejected:
-        parts.append(
-            "Kullanıcının REDDETTİKLERİ (yeniden önerme, başka kelimelerle de ima etme;"
-            " kullanıcının kendi açıklamasını merkeze al):\n"
-            + "\n".join(f"- {label(m)}" for m in rejected)
-        )
-    # E5 (revize): sözcük yasağı değil; doğrulanmamış olan bilinen gibi sunulmaz.
-    rule = (
-        "Kullanıcının iç dünyasını onun adına yazma ve söylemediği bir şeyi söylemiş gibi aktarma."
-        " Doğrulanmamış bir tahmini kesin gerçek ya da neden-sonuç gibi sunma; anarsan açıkça bir"
-        " ihtimal olarak ve kullanıcının reddedebileceği biçimde an."
-    )
-    if rejected:
-        rule += (
-            " Kullanıcı bu mesajda bir tahmini reddetti: reddedilenin yerine yeni bir psikolojik"
-            " açıklama ya da tahmin önerme. Kullanıcının bu mesajda kullandığı kendi ifadesini"
-            " merkeze al"
-            + (" ve onun üzerinden tek bir açık uçlu soru sor." if open_question else ".")
-        )
-    elif target:
-        rule += (
-            " Bu yanıtta yalnızca şu tahmini doğrulatmak için tek bir soru sor:"
-            f" {label(target.mechanism)}."
-            " Soruyu kullanıcının kendi cevabını verebileceği biçimde, bir ihtimal olarak sor."
-        )
-    else:
-        rule += " Bu yanıtta tahminleri doğrulatmak için soru sorma."
-    parts.append(rule)
-    return "\n\n".join(parts)
 
 
 def last_question_sentence(content: str) -> str | None:
@@ -623,8 +530,6 @@ def assess_and_analyze(
     llm: LLMClient,
     context: list[str],
     recent_crisis: bool,
-    open_hypotheses: list[str] | None = None,
-    asked: str | None = None,
     last_question: str | None = None,
     safety_question: bool = True,
     timings: dict[str, Any] | None = None,
@@ -656,8 +561,6 @@ def assess_and_analyze(
             llm,
             text,
             context,
-            open_hypotheses=open_hypotheses or [],
-            asked=asked,
             last_question=last_question,
         )
         return risk_job.result(), analysis_job.result()
@@ -670,15 +573,14 @@ def handle_message(
     llm: LLMClient,
     limited: bool = False,
     closing_soon: bool = False,
-    bdt: bool = True,
 ) -> Exchange:
     """Kullanıcı mesajını işler ve asistan yanıtını kaydeder.
 
-        limited: günlük sohbet hakkı dolmuş. Risk değerlendirmesi ve kriz akışının sabit metinleri
-        aynen çalışır, ama LLM hiç yanıt yazmaz: kriz ifadesi sohbeti yeniden açmanın yolu olamaz
-        (Sevcan, 2026-12-23).
-        closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir.
-    bdt: False ise BDT esinli adımlar açılmaz (yalnızca scripts/eval_dialogue.py için)."""
+    limited: günlük sohbet hakkı dolmuş. Risk değerlendirmesi ve kriz akışının sabit metinleri
+    aynen çalışır, ama LLM hiç yanıt yazmaz: kriz ifadesi sohbeti yeniden açmanın yolu olamaz
+    (Sevcan, 2026-12-23).
+    closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir.
+    """
     settings = get_settings()
     turn_started = time.perf_counter()
     trace: dict[str, Any] = {"pipeline_version": "asama-7"}
@@ -709,18 +611,12 @@ def handle_message(
     context = [
         redact_for_llm(m.content) for m in reversed(previous[: settings.risk_context_messages])
     ]
-    recent_ids = [m.id for m in previous[: settings.risk_context_messages]]
-    prior_hypotheses = hypotheses.active(db, conversation.id, recent_ids)
-    open_labels = [h.mechanism for h in prior_hypotheses if h.status == "dogrulanmamis"]
-    asked = hypotheses.asked_hypothesis(db, conversation.id, previous_assistant)
     step_started = time.perf_counter()
     risk, analysis = assess_and_analyze(
         text,
         llm,
         context,
         recent_crisis,
-        open_labels,
-        asked.mechanism if asked else None,
         last_question,
         safety_question,
         timings=timings,
@@ -829,57 +725,16 @@ def handle_message(
         analysis.trace(include_text=settings.demo_mode) if analysis else {"available": False}
     )
 
-    # 3. Hipotezler ve strateji seçimi (kural tabanlı, konuşma boyunca dinamik)
-    hypothesis_summary = hypotheses.update(db, conversation.id, user_message.id, analysis, asked)
-    rejection_turn = bool(hypothesis_summary["rejected"])
-    found = hypotheses.evidence(
-        db, conversation.id, user_message.id, recent_ids, analysis, rejection_turn
-    )
-    # PR A: BDT esinli adım (geçişler kodda; app/strategy/bdt_flow.py).
-    bdt_change = (
-        bdt_flow.advance(
-            conversation,
-            # Şiddet anlatılırken adımlar ilerlemez.
-            "medium" if found_victim is not None and risk.level == "low" else risk.flow_level,
-            analysis,
-        )
-        if bdt
-        else bdt_flow.PhaseChange("anlama", "anlama", "adımlar kapalı")
-    )
-    decision = selector.select(
-        risk.flow_level,
-        analysis,
-        found,
-        before.get("strategy", {}).get("strategy"),
-        previous_rule=before.get("strategy", {}).get("rule_id"),
-        bdt_phase=conversation.bdt_phase,
-        victim=found_victim is not None,
-    )
-    bdt_step = decision.kural_id == bdt_flow.RULE_ID
-    if bdt_step:
-        step = bdt_flow.STEPS[conversation.bdt_phase]
-        decision = replace(decision, gerekce=step.reason, rag_filtreleri=list(step.rag))
-    conversation.bdt_asked = bdt_step
-    trace["bdt"] = {**bdt_change.trace(), "used": bdt_step, "turns": conversation.bdt_turns}
+    # 3. Yalnızca güvenlik kuralları yarışır; kalan her mesaj tek sohbet talimatıyla yanıtlanır.
+    decision = selector.select(risk.flow_level, analysis, victim=found_victim is not None)
+    chat = decision.strateji == selector.CHAT
     trace["strategy"] = decision.trace()
     if risk.intent_check and decision.kural_id == "K1_kriz":
         # Seviye orta kaydedilir; panel akışın iç seviyesini ("high") değil gerçek nedeni yazar.
-        evidence = ["niyeti belirsiz ifade"]
         trace["strategy"].update(
             rationale="Niyeti belirsiz bir ifade; LLM yanıtı yerine sabit niyet sorusu.",
-            evidence=evidence,
-            fit=selector.fit_note(
-                decision.strateji, before.get("strategy", {}).get("strategy"), evidence
-            ),
+            evidence=["niyeti belirsiz ifade"],
         )
-    trace["hypotheses"] = {
-        **{k: v for k, v in hypothesis_summary.items() if v},
-        "answered": asked.mechanism if asked else None,
-        "active": [
-            {"mechanism": e.mechanism, "status": e.status, "origin": e.origin, "basis": e.basis}
-            for e in found
-        ],
-    }
 
     if at_least(risk.level, "medium"):
         db.add(
@@ -976,7 +831,9 @@ def handle_message(
     else:
         # 2-3. Bağlam ve LLM yanıtı
         history = recent_history(db, conversation.id, settings.chat_history_limit)
-        system = load_prompt("system_tr")
+        # Kimlik, sınırlar ve güvenlik her turda aynıdır; aradaki yaklaşım bölümü değişir.
+        approach = load_prompt("sohbet_tr" if chat else "yaklasim_tr").strip()
+        system = load_prompt("system_tr").replace("{yaklasim}", approach)
         profile = db.get(Profile, conversation.user_id)
         profile_text = profile_context(profile)
         if profile_text:
@@ -990,11 +847,7 @@ def handle_message(
         # konuşmada daha önce verilmediyse eklenir.
         will_remind = risk.level == "medium" and offer_emergency and not emergency_before
         no_emergency = True
-        strategy_text = (
-            bdt_flow.instruction(conversation.bdt_phase)
-            if bdt_step
-            else selector.instructions(decision.sablon or decision.strateji)
-        )
+        strategy_text = selector.instructions(decision.sablon or decision.strateji)
         if strategy_text and no_emergency:
             strategy_text = without_emergency_rules(strategy_text)
         if strategy_text:
@@ -1008,14 +861,6 @@ def handle_message(
             and safety_question_allowed(risk, self_harm, settings)
             and safety_check_due(db, conversation.id, previous)
         )
-        rejected = hypothesis_summary["rejected"]
-        use_hypotheses = decision.hipotez and bool(found or rejected)
-        target = (
-            hypotheses.choose_target(db, conversation.id, found)
-            if use_hypotheses and not safety_check and not rejection_turn
-            else None
-        )
-        verification_question = target is not None
         # Dışa dönük öfke orta seviyedeyse strateji önce öfkeyi sorar; "soru yok" kuralı bunu
         # engellemez (Sevcan, 2026-12-24).
         anger_question = (
@@ -1023,45 +868,15 @@ def handle_message(
             and decision.strateji == "guvenli_dogrulama"
             and bool(OUTWARD_ONLY_SIGNALS & set(risk.signals))
         )
-        # E3: ret turunda kullanıcının kendi kelimesi üzerinden tek açık soruya izin verilir.
         no_question = (
-            not safety_check
+            not chat
+            and not safety_check
             and not anger_question
-            and not bdt_step
-            and not verification_question
-            and not rejection_turn
             # "Lafın gelişi" yanıtından sonra sohbet kaldığı yerden sürer; yasak,
             # güvenlik sorusundan önceki yanıta bakarak konmaz.
             and not after_figurative
             and last_reply_asked_question(db, conversation.id)
         )
-        # Ret bilgisi, kural hipotezleri kapatsa bile (ör. K14b) modele iletilir: reddedilen
-        # tahmin hiçbir stratejide yeniden önerilmemeli.
-        if use_hypotheses or rejection_turn:
-            text_h = hypothesis_instruction(
-                found if use_hypotheses else [],
-                target,
-                rejected,
-                open_question=not safety_check,
-            )
-            system = f"{system}\n\n{text_h}"
-        interpersonal = (
-            analysis is not None
-            and analysis.kisilerarasi_etki == "olumsuz_davranis"
-            and decision.strateji not in INTERPERSONAL_EXCLUDED
-        )
-        # E4: bakış açısı sorusu doğrulama ya da ret turunda, davranışın ilk anlatıldığı turda
-        # (önce niyet anlaşılır) ve önceki yanıtta izin verildiyse (tekrar olmasın) verilmez.
-        perspective = (
-            interpersonal
-            and not verification_question
-            and not rejection_turn
-            and decision.kural_id != "K15_olumsuz_davranis"
-            and not before.get("llm", {}).get("perspective_allowed", False)
-        )
-        if interpersonal:
-            extra = PERSPECTIVE_ALLOWED if perspective else PERSPECTIVE_NOT_NOW
-            system = f"{system}\n\n{INTERPERSONAL_INSTRUCTION}{extra}"
         if safety_check:
             system = f"{system}\n\n{SAFETY_CHECK_INSTRUCTION}"
         elif no_question:
@@ -1077,7 +892,8 @@ def handle_message(
             ethics_text = without_emergency_rules(ethics_text)
         if ethics_text:
             system = f"{system}\n\n{ethics_text}"
-        system = f"{system}\n\n{emotion_instruction(analysis)}"
+        if not chat:
+            system = f"{system}\n\n{emotion_instruction(analysis)}"
         if closing_soon and risk.level == "low" and conversation.safety_state == "normal":
             system = f"{system}\n\n{CLOSING_SOON_INSTRUCTION}"
         examples = (
@@ -1088,7 +904,7 @@ def handle_message(
         )
         if examples:
             system = f"{system}\n\n{load_prompt('ornek_yanitlar_tr')}"
-            if bdt_step:
+            if not trace["victim"]["active"]:
                 system = f"{system}\n\n{load_prompt('ornek_bdt_sohbeti_tr')}"
         try:
             # 6b. Üretim ve yanıt denetimi (Aşama 7): kurallar, bir kez yeniden üretim, yedek yanıt.
@@ -1097,7 +913,7 @@ def handle_message(
                 system,
                 history,
                 ValidationContext(
-                    strategy=decision.strateji,
+                    strategy=(analysis.etik_kategori if chat and analysis else decision.strateji),
                     no_emergency=no_emergency,
                 ),
                 prepare=strip_reminder,
@@ -1107,12 +923,8 @@ def handle_message(
             timings["rules_ms"] = validated.rules_ms
             trace["validation"] = validated.trace()
             if validated.fallback:
-                # Yedek yanıt bu turda planlanan soruların hiçbirini sormaz: BDT adımı, güvenlik
-                # sorusu ve tahmin doğrulama sorulmuş sayılmaz, sonraki turda yeniden denenir.
-                conversation.bdt_asked = False
-                trace["bdt"]["used"] = False
-                safety_check = verification_question = perspective = False
-                target = None
+                # Yedek yanıt güvenlik sorusunu sormaz; sonraki turda yeniden denenir.
+                safety_check = False
             first, last = validated.attempts[0], validated.attempts[-1]
             # Yanıtta 112 zaten geçiyorsa hatırlatma eklenmez (aynı turda iki kez olmasın).
             add_reminder = will_remind and "112" not in reply
@@ -1129,12 +941,6 @@ def handle_message(
                 "memory_context": memory_text is not None,
                 "no_question_turn": no_question,
                 "safety_check": safety_check,
-                "hypothesis_instruction": use_hypotheses or rejection_turn,
-                "verification_question": verification_question,
-                "verification_target": target.mechanism if target else None,
-                "interpersonal_instruction": interpersonal,
-                "perspective_allowed": perspective,
-                "rejection_turn": rejection_turn,
                 "ethics_policy": analysis.etik_kategori if ethics_text else None,
                 "supportive_mode": risk.level == "medium",
                 "support_reminder": add_reminder,
@@ -1169,15 +975,6 @@ def handle_message(
     )
     db.add(assistant_message)
     db.flush()
-    # Doğrulama sorusu gerçekten soruldu mu? (Yanıtta soru işareti varsa soru kaydedilir; bir
-    # sonraki kullanıcı mesajı yalnızca bu soruya cevap olarak değerlendirilir.)
-    if kind == "normal" and trace.get("llm", {}).get("verification_target"):
-        asked_now = "?" in strip_reminder(reply)
-        trace["llm"]["verification_asked"] = asked_now
-        if asked_now:
-            hypotheses.record_question(
-                db, conversation.id, trace["llm"]["verification_target"], assistant_message.id
-            )
     timings["total_ms"] = elapsed_ms(turn_started)
     trace["timing"] = timings
     db.add(PipelineTrace(message_id=assistant_message.id, data=trace))

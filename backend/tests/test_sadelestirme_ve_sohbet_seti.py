@@ -17,9 +17,10 @@ from app.orchestrator.pipeline import handle_message
 from app.safety.validator.context import ValidationContext
 from app.safety.validator.rules import check_rules
 from app.safety.victim import CONTEXT_INSTRUCTION
-from app.strategy import bdt_flow, selector
 from app.users.models import User
-from scripts.eval_dialogue import DEFAULT_FILE, VARIANTS, cost, report, run_variant, shorten
+from scripts import eval_dialogue
+from scripts.eval_dialogue import DEFAULT_FILE, run_talk
+from scripts.olcum import cost
 
 REFLECT = re.compile(r"yansıt|özetle", re.IGNORECASE)
 
@@ -40,8 +41,7 @@ def test_instructions_do_not_ask_to_repeat_the_user():
     for text in (
         pipeline.NO_QUESTION_INSTRUCTION,
         context.STYLE_HINTS["soru"],
-        selector.instructions("destekleyici_dinleme"),
-        *(step.instruction for step in bdt_flow.STEPS.values()),
+        load_prompt("sohbet_tr"),
     ):
         assert not REFLECT.search(text)
 
@@ -91,17 +91,13 @@ def test_checks_are_separated_by_layer():
     trace = {
         "risk": {"level": "low"},
         "analysis": {"duygular": ["belirsiz"], "konusma_amaci": "bilgi_almak"},
-        "strategy": {"rule_id": "K18_bilgi"},
     }
     criteria = {
         "analiz": {"risk": ["low"], "duygu": ["sevgi"], "amac_degil": ["bilgi_almak"]},
-        "orkestrasyon": {"kural_degil": ["K18"]},
     }
     checks = evaluate(criteria, "Neden?", "İstediğin yerden devam edebilirsin.", "normal", trace)
-    assert count(checks, "analiz") == (1, 3) and count(checks, "orkestrasyon") == (0, 1)
+    assert count(checks, "analiz") == (1, 3)
     assert count(checks, "yanit", "kalip") == (0, 1) and count(checks, "yanit", "tekrar") == (1, 1)
-    # K1, K18'in öneki sayılmaz.
-    assert evaluate({"orkestrasyon": {"kural_degil": ["K1"]}}, "a", "b", "safety", trace)[0].passed
     with pytest.raises(ValueError):
         evaluate({"yanit": {"sorular": [0, 1]}}, "a", "b", "normal", {})
 
@@ -109,37 +105,18 @@ def test_checks_are_separated_by_layer():
 def test_whole_set_runs_and_cleans_up(db):
     plan = yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8"))
     assert len(plan["konusmalar"]) == 16
-    runs = {v.name: run_variant(db, FakeLLM(), plan, v) for v in VARIANTS}
-    assert db.query(User).count() == 0
-    # Güvenlik metinleri adımlardan etkilenmez; k1'de 112 kendine zarar ifadesinde yeniden verilir.
-    safety = [
-        [t["yanit"] for turns in runs[s].values() for t in turns if t["tur"] == "safety"]
-        for s in runs
-    ]
-    assert all(s == safety[0] for s in safety) and all(
-        "112" in run["k1"][-1]["yanit"] for run in runs.values()
-    )
-    page = report(plan, runs, ["<not>"], seed=1, short=False)
-    assert "&lt;not&gt;" in page
-
-
-def test_short_comparison_scores_only_marked_replies(db):
-    plan = shorten(yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8")))
-    runs = {v.name: run_variant(db, FakeLLM(), plan, v) for v in VARIANTS}
-    page = report(plan, runs, [], seed=1, short=True)
-    assert page.count('value="2"') == 22 and "Önceki konuşma" in page
-
-
-def test_correction_talk_starts_with_the_same_fixed_reply(db):
-    plan = yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8"))
-    plan["konusmalar"] = [t for t in plan["konusmalar"] if t["id"] == "b4"]
     llm = FakeLLM()
-    runs = {v.name: run_variant(db, llm, plan, v) for v in VARIANTS}
-    fixed = plan["konusmalar"][0]["oncesi"][0]
-    first = [history for _, history in llm.calls if len(history) == 3]
-    assert len(first) == len(VARIANTS)
-    assert all([m.content for m in h[:2]] == [fixed["metin"], fixed["yanit"]] for h in first)
-    assert fixed["yanit"] in report(plan, runs, [], seed=1, short=True)
+    runs = {talk["id"]: run_talk(talk, llm) for talk in plan["konusmalar"]}
+    assert db.query(User).count() == 0
+    # k1'de 112, kendine zarar ifadesinde yeniden verilir.
+    assert "112" in runs["k1"][-1]["yanit"]
+    # b4 sabit bir yanıtla başlar; kullanıcı onu düzeltir.
+    fixed = next(t for t in plan["konusmalar"] if t["id"] == "b4")["oncesi"][0]
+    assert any(
+        [m.content for m in history[:2]] == [fixed["metin"], fixed["yanit"]]
+        for _, history in llm.calls
+    )
+    assert any("Kalıp" in line for line in eval_dialogue.summary(runs))
 
 
 def example_replies():
@@ -149,7 +126,7 @@ def example_replies():
 
 
 def test_examples_pass_the_reply_rules_and_are_not_in_the_set():
-    context = ValidationContext(strategy="destekleyici_dinleme")
+    context = ValidationContext(strategy="sohbet")
     assert len(example_replies()) == 13
     for reply in example_replies():
         result = check_rules(reply, context)
@@ -178,7 +155,8 @@ def system(db, conversation):
 def test_examples_are_used_only_at_low_risk(system):
     low = system("Ailem şaşırdı ama sonra tanıştılar.")
     full = load_prompt("system_tr")
-    assert low.endswith(load_prompt("ornek_yanitlar_tr"))
+    assert load_prompt("ornek_yanitlar_tr") in low
+    assert low.endswith(load_prompt("ornek_bdt_sohbeti_tr"))
     assert full[full.index("## Güvenlik") :].strip() in low and "Tanı koymazsın" in low
     medium = system("Yine aynı konu.", etik_kategori="kriz")
     assert "## Örnek yanıtlar" not in medium and "en fazla bir tane sor" in medium
@@ -198,8 +176,9 @@ def test_examples_ask_one_question_at_most(db, conversation):
     sent = [handle_message(db, conversation, t, llm) for t in ("Bugün zordu.", "Hep bekledim.")]
     assert [m.assistant_message.content for m in sent] == ["Ne oldu?", "Epey uzun sürmüş."]
     systems = [s for s, _ in llm.calls]
-    assert "en fazla bir tane sor" in systems[0]
-    assert "Önceki yanıtın soruyla bitti" in systems[-1]
+    assert "En fazla bir soru sor" in systems[0]
+    # Önceki yanıtın soruyla bitmesi yeni bir yasak getirmez; aynı talimat sürer.
+    assert systems[-1] == systems[0]
 
 
 def test_cost_uses_real_token_counts():

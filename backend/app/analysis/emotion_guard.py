@@ -1,12 +1,12 @@
 """Söylenen duygu denetimi (Aşama 6 revizyonu E1, Sevcan 2026-12-09).
 
 Analiz LLM'i bazen kullanıcının söylemediği bir duyguyu "duygular" (bilinen) alanına yazıyor.
-Kurallar bu alanı kullanıcının kendi sözü sayıp strateji ve hipotez kanıtı olarak kullandığı için
+Güvenlik yanıtlarının talimatı ve süreç paneli bu alanı kullanıcının kendi sözü saydığı için
 bu ayrım LLM'in uymasına bırakılmaz: aşağıdaki duygular, mesajda kökü geçmiyorsa "olasi_duygular"
 (tahmin) alanına taşınır. Kök yalnızca olumsuz biçimde geçiyorsa ("kıskanmıyorum", "kıskanç
 değilim") duygu hiç etiketlenmez: ne bilinen ne tahmin olur.
 
-Yalnızca kuralların ve hipotez kanıtının baktığı duygular denetlenir; diğerleri (ör. üzüntü,
+Yalnızca kök listesi olan duygular denetlenir; diğerleri (ör. üzüntü,
 yalnızlık) olduğu gibi bırakılır, çünkü kök listesi dışında kalan doğal ifadeleri silmek daha
 büyük bir hata olurdu. Sınırlar: basit kök eşleştirmedir; deyimleri ("içim içimi yiyor") ve yazım
 hatalarını kaçırabilir. Kök listesi ile deney cümleleri aynı kişi tarafından yazılmıştır.

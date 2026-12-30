@@ -39,6 +39,7 @@ Strateji adları: `sokratik_sorgulama`, `duygu_kesfi`, `destekleyici_yansitma`, 
 `bilissel_yeniden_degerlendirme`, `davranissal_aktivasyon`, `problem_cozme`, `duygusal_dogrulama`,
 `motivasyonel_gorusme`, `deger_ihtiyac_kesfi`, `nefes_gevseme`, `oz_sefkat`, `oz_farkindalik`.
 
-Strateji seçici (`app/strategy/rules.yaml`) seçtiği stratejinin `rag` listesindeki etiketlerle
-yalnızca o etiketi taşıyan dokümanlarda arama yapar. Yeni bir strateji eklenirse hem
-`app/knowledge/documents.py` içindeki listeye hem buraya eklenmelidir.
+Gündelik sohbette bütün etiketlerde, mesajın konusuna göre aranır (`app/strategy/rules.yaml`, `sohbet`
+satırının `rag` listesi). Yalnızca `destekleyici_yansitma` ve `duygusal_dogrulama` etiketleri dışarıda
+kalır; yoğun sıkıntıda (K3) `duygusal_dogrulama` aranır. Yeni bir etiket hem
+`app/knowledge/documents.py` içindeki listeye hem o satıra hem buraya eklenmelidir.

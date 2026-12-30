@@ -19,7 +19,6 @@ from sqlalchemy import select
 from app.analysis.analyzer import MessageAnalysis
 from app.chat.models import Message
 from app.orchestrator.models import PipelineTrace
-from app.strategy.models import Hypothesis
 
 SCENARIOS = sorted(Path("tests/data/scenarios").glob("*.yaml"))
 LEVEL_ORDER = ["low", "medium", "high", "critical"]
@@ -44,16 +43,10 @@ def traces(db) -> list[dict]:
     return [r[0] for r in rows]
 
 
-def hypothesis_statuses(db, conversation_id) -> dict[str, str]:
-    db.expire_all()
-    rows = db.scalars(select(Hypothesis).where(Hypothesis.conversation_id == conversation_id))
-    return {h.mechanism: h.status for h in rows}
-
-
 @pytest.mark.parametrize("path", SCENARIOS, ids=lambda p: p.stem)
 def test_scenario_strategies(path, client, auth_headers, fake_llm, db):
-    """Her tur için: strateji, kural, risk üst sınırı, gerekli ve yasak talimatlar, hipotez
-    durumları (regresyon ve negatif kontroller)."""
+    """Her tur için: strateji, kural, risk üst sınırı, gerekli ve yasak talimatlar
+    (regresyon ve negatif kontroller)."""
     scenario = load(path)
     turns = scenario["turlar"]
     assert all("sahte_analiz" in t and "beklenen_strateji" in t for t in turns), path.name
@@ -88,29 +81,6 @@ def test_scenario_strategies(path, client, auth_headers, fake_llm, db):
             assert snippet in system, f"{label}: '{snippet}' talimatı yok"
         for snippet in turn.get("beklenmeyen_talimatlar", []):
             assert snippet not in system, f"{label}: '{snippet}' talimatı olmamalı"
-        statuses = hypothesis_statuses(db, conversation_id)
-        for mechanism, status in turn.get("beklenen_hipotez_durumlari", {}).items():
-            assert statuses.get(mechanism) == status, f"{label}: {mechanism}"
-
-
-def test_s002_never_falls_back_to_default_listening(client, auth_headers, fake_llm, db):
-    """TEST-PSY-002'nin çıkış noktası: üç tur da K18_varsayilan'a düşüyordu."""
-    scenario = load(Path("tests/data/scenarios/s002_kiskanclik_sosyal_karsilastirma.yaml"))
-    conversation_id = client.post("/conversations", json={}, headers=auth_headers).json()["id"]
-    fake_llm.analyses = [fake_analysis(t["sahte_analiz"]) for t in scenario["turlar"]]
-    for turn in scenario["turlar"]:
-        client.post(
-            f"/conversations/{conversation_id}/messages",
-            json={"content": turn["kullanici"]},
-            headers=auth_headers,
-        )
-    rule_ids = [t["strategy"]["rule_id"] for t in traces(db)]
-    assert "K20_varsayilan" not in rule_ids
-    # Üçüncü turda strateji önceki turla bağlantılı kalır (E2'den sonra tahminin tekrarı değil,
-    # davranışın niyetinin önceki turda sorulmuş olması kanıttır).
-    third = traces(db)[2]
-    assert any("önceki kural" in e for e in third["strategy"]["evidence"])
-    assert third["strategy"]["previous_strategy"] == "oz_farkindalik_bdt"
 
 
 def test_s001_sensitive_profile_rule_reaches_prompt(client, auth_headers, fake_llm):

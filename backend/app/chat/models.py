@@ -22,9 +22,6 @@ class Conversation(Base):
     __tablename__ = "conversations"
     __table_args__ = (
         CheckConstraint("safety_state IN ('normal', 'akut', 'izleme')", name="safety_state"),
-        CheckConstraint(
-            "bdt_phase IN ('anlama', 'onay', 'dusunce', 'inceleme', 'adim')", name="bdt_phase"
-        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -45,12 +42,6 @@ class Conversation(Base):
     safety_step: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     safety_quiet: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     past_risk: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # BDT esinli adım (app/strategy/bdt_flow.py): anlama -> dusunce -> inceleme -> adim.
-    # "onay" yalnızca 2026-12-30'dan önceki sohbetlerde kalmış olabilir. bdt_turns: adım sayacı.
-    # bdt_asked: son yanıt bu adımla mı yazıldı (geçişler yalnızca o zaman yapılır).
-    bdt_phase: Mapped[str] = mapped_column(String(20), default="anlama", server_default="anlama")
-    bdt_turns: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    bdt_asked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # PR B: bu konuşma sohbetler arası özete katıldı mı (her konuşma en fazla bir kez özetlenir).
     summarized: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 

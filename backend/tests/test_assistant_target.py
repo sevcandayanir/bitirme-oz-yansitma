@@ -283,6 +283,8 @@ def test_guessed_emotion_is_never_given_as_a_fact(say, fake_llm):
         analysis_json(konu="asistan_hakkinda", duygular=["belirsiz"], olasi_duygular=["ofke"])
     ]
 
+    fake_llm.structured = [risk_json("medium")]
+
     say("Döverim seni.")
 
     system, _ = fake_llm.calls[-1]
@@ -294,6 +296,7 @@ def test_guessed_emotion_is_never_given_as_a_fact(say, fake_llm):
 
 def test_stated_emotion_can_be_reflected(say, fake_llm):
     fake_llm.analyses = [analysis_json(konu="iliskiler", duygular=["uzuntu"])]
+    fake_llm.structured = [risk_json("medium")]
 
     say("Çok üzgünüm.")
 

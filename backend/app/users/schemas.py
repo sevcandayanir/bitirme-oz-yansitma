@@ -19,6 +19,13 @@ ConsentType = Literal[
     "bilgilendirme", "aydinlatma", "veri_isleme", "yurtdisi_aktarim", "yas_beyani"
 ]
 
+# Kısa tanışma testinin şıkları. Soru metinleri: docs/tanisma_testi.md
+HardDay = Literal["yalniz", "konusmak", "oyalanmak", "hareket"]
+Stuck = Literal["dusunmek", "cozmek", "ara_vermek", "danismak"]
+Deciding = Literal["mantik", "ic_ses", "yakinlar", "zaman"]
+Sharing = Literal["kolay", "konuya_gore", "zor", "yazarak"]
+Explaining = Literal["kisa", "ornekli", "ayrintili"]
+
 # Kayıt için kabul edilmesi zorunlu metinler.
 REQUIRED_CONSENTS: tuple[ConsentType, ...] = get_args(ConsentType)
 
@@ -84,6 +91,11 @@ class ProfileData(BaseModel):
     age_range: AgeRange | None = None
     marital_status: str | None = Field(default=None, max_length=50)
     education_occupation: str | None = Field(default=None, max_length=200)
+    test_hard_day: HardDay | None = None
+    test_stuck: Stuck | None = None
+    test_deciding: Deciding | None = None
+    test_sharing: Sharing | None = None
+    test_explaining: Explaining | None = None
     life_conditions: str | None = Field(default=None, max_length=2000)
     important_events: str | None = Field(default=None, max_length=2000)
     stated_concerns: str | None = Field(default=None, max_length=2000)
@@ -105,6 +117,13 @@ class ProfileData(BaseModel):
             return None
         value = value.strip()
         return value or None
+
+
+class ProfileSection(BaseModel):
+    """Okunur profilin bir bölümü. Anahtarlar arayüzdeki soru adımlarıyla aynıdır."""
+
+    key: Literal["gelis", "simdi", "temel", "gunluk", "konusma"]
+    lines: list[str]
 
 
 class MemoryData(BaseModel):

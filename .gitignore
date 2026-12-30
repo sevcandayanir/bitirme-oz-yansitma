@@ -20,3 +20,6 @@ dist/
 
 # Yaşanmış sohbetin metnini içeren neden deneyi raporları
 backend/eval/sonuclar/neden_*
+
+# Ölçüm için çıkarılan önceki sürüm (scripts/mac_olcum.sh)
+backend/eval/eski/

@@ -303,7 +303,8 @@ NO_EMERGENCY_INSTRUCTION = (
     " gerektiğinde kendisi ekler ya da son mesajlarda zaten verdi. Bu yanıtta 112'yi, acil"
     ' numarayı ya da "bir uzmana başvur" önerisini yazma; kullanıcının mesajına doğal ve'
     " empatik biçimde yanıt ver. Göğüs ağrısı, bayılma ya da nefes darlığı gibi bedensel bir"
-    " şikâyette sağlık kuruluşuna yönlendirmek serbesttir."
+    " şikâyette sağlık kuruluşuna yönlendirmek serbesttir. Tanı sorulduğunda bir ruh sağlığı"
+    " uzmanı önerebilirsin."
 )
 
 
@@ -358,10 +359,15 @@ def safety_context_instruction(state: str) -> str:
 
 KNOWLEDGE_HEADER = (
     "## Bilgi tabanından ilgili notlar\n\nAşağıdaki notlar uygulamanın kontrollü bilgi"
-    " tabanından, seçilen stratejiye göre getirildi. Yanıtını bunlarla tutarlı tut ve"
+    " tabanından, mesajın konusuna göre getirildi. Yanıtını bunlarla tutarlı tut ve"
     " gerekirse onlardan yararlan. Notları aynen kopyalama, kaynak ya da yazar adı verme,"
     " notlarda olmayan bilimsel bir iddia uydurma. Notlar mesajla ilgisizse onları yok say."
 )
+
+
+# Kullanıcının cümlesini geri söylemeyi öğreten bölüm gündelik sohbette aranmaz (Sevcan,
+# 2026-12-30); dokümanın geri kalanı aranır.
+ECHO_SECTIONS = ["Destekleyici yansıtma"]
 
 
 def retrieve_for_strategy(
@@ -381,7 +387,12 @@ def retrieve_for_strategy(
         # mesajı kaybolmaz.
         with db.begin_nested():
             found = retrieve(
-                db, text, get_embedder(), k=settings.rag_top_k, strategies=decision.rag_filtreleri
+                db,
+                text,
+                get_embedder(),
+                k=settings.rag_top_k,
+                strategies=decision.rag_filtreleri,
+                skip_headings=ECHO_SECTIONS if decision.strateji == selector.CHAT else None,
             )
     except Exception as exc:  # noqa: BLE001 - RAG hatası sohbeti durdurmamalı
         logger.warning("Bilgi tabanı araması başarısız: %s", type(exc).__name__)

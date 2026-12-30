@@ -26,11 +26,13 @@ def retrieve(
     k: int = 3,
     strategies: list[str] | None = None,
     topics: list[str] | None = None,
+    skip_headings: list[str] | None = None,
 ) -> list[RetrievedChunk]:
     """En benzer `k` parçayı döndürür.
 
     strategies: verilirse yalnızca bu stratejilerden en az biriyle etiketli dokümanlar aranır
     (Aşama 6'da seçilen strateji buraya verilecek). topics: konu filtresi.
+    skip_headings: bu başlıklı bölümler getirilmez.
     """
     query_vector = embedder.embed_query(query)
     distance = KbChunk.embedding.cosine_distance(query_vector)
@@ -44,6 +46,9 @@ def retrieve(
         statement = statement.where(KbDocument.strategies.overlap(strategies))
     if topics:
         statement = statement.where(KbDocument.topic.in_(topics))
+
+    if skip_headings:
+        statement = statement.where(KbChunk.heading.not_in(skip_headings))
 
     return [
         RetrievedChunk(

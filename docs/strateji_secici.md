@@ -30,7 +30,8 @@ yanıtlık bir deneyde (tek sohbet) olayları birbirine bağlayan yanıt sayıs�
 Tanı talebi, karar talebi, romantik bağ ve bağımlılık ayrı kural değildir. Sınır talimatı olarak
 eklenir (`app/safety/ethics/policies.py`), böylece mesajdaki öteki ihtiyaç kapanmaz.
 
-Güvenlik kurallarında modele giden metin önceki sürümle aynıdır (`prompts/yaklasim_tr.md`).
+Güvenlik kurallarının talimatları ve yaklaşım bölümü önceki sürümle aynıdır
+(`strategy/templates/`, `prompts/yaklasim_tr.md`).
 
 ## Tahminler yanıta yön vermez
 
@@ -49,7 +50,8 @@ kök eşleştirmedir, deyimleri kaçırabilir; kök listesi de aynı kişi taraf
 ## Bilgi tabanı
 
 Bütün konu etiketlerinde aranır. Cümleyi geri söylemeyi öğreten iki doküman (`destekleyici-dinleme`,
-`duygusal-dogrulama`) gündelik sohbette aranmaz.
+`duygusal-dogrulama`) ve `duygu-kesfi` dokümanının "Destekleyici yansıtma" bölümü gündelik sohbette
+aranmaz.
 
 ## Bir hata bulunursa
 
@@ -65,8 +67,14 @@ cümle düzeltilir.
 - `tests/test_scenario_regression.py`: önceki uydurma senaryolar
 - `python -m scripts.eval_dialogue`: uzun sohbet setinde otomatik denetimler
 
-Bu testler modele giden talimatı denetler; yanıtın iyi olup olmadığını göstermez. O, insan puanıyla
-ölçülür.
+- `python -m scripts.kisi_testi`: model 12 uydurma kişiyi oynar, ihtiyaç sohbetin ortasında değişir;
+  sorunlu görünen sohbetler önce gösterilir (`eval/kisiler_tr.yaml`)
+- 1-5 puanlı Google Form: 12 uydurma konu, üç yanıt (önceki sürüm ve yeni sürüm ChatGPT ile, yeni
+  sürüm Gemini ile), 36 puan (`eval/form_seti_tr.yaml`, `scripts/form_*.py`). Yanıt süresi ve maliyet
+  de yazılır. Hepsi: `bash backend/scripts/mac_olcum.sh`
+
+`tests/` altındakiler modele giden talimatı denetler; yanıtın iyi olup olmadığını göstermez. O, insan
+puanıyla ölçülür. Eski 0-2 puanları (1,60 ve 1,30) 1-5 ölçeğiyle doğrudan karşılaştırılamaz.
 
 ## Sınırlılıklar
 

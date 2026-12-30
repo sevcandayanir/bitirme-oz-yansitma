@@ -8,13 +8,15 @@ import pytest
 from sqlalchemy import select
 
 from app.analysis.analyzer import MessageAnalysis
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.knowledge.documents import Strategy as KbStrategy
 from app.knowledge.documents import find_documents, parse_document
 from app.knowledge.embeddings import get_embedder
 from app.knowledge.ingest import ingest_directory
+from app.knowledge.models import KbChunk
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.models import PipelineTrace
+from app.orchestrator.pipeline import ECHO_SECTIONS, retrieve_for_strategy
 from app.strategy import selector
 from app.strategy.selector import Condition, load_rules
 from app.strategy.selector import select as choose
@@ -270,3 +272,18 @@ def test_template_2_requires_sections(tmp_path) -> None:
     )
     with pytest.raises(DocumentFormatError, match="Kullanım koşulu"):
         parse_document(path)
+
+
+def test_echo_section_is_searched_only_outside_everyday_chat(db):
+    ingest_directory(db, KB_DIR, get_embedder())
+    decision = choose("low", None)
+    settings = Settings(rag_top_k=500, rag_min_score=-1)
+    chunks, _ = retrieve_for_strategy(db, "Duygumu anlamıyorum", decision, settings)
+    assert "duygu-kesfi" in {c.document_id for c in chunks}
+    assert not {c.heading for c in chunks} & set(ECHO_SECTIONS)
+    assert {c.document_id for c in chunks}.isdisjoint(
+        {"destekleyici-dinleme", "duygusal-dogrulama"}
+    )
+    # Başlık değişirse süzgeç sessizce boşa düşmesin.
+    known = set(db.scalars(select(KbChunk.heading)))
+    assert set(ECHO_SECTIONS) <= known

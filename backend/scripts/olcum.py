@@ -24,8 +24,11 @@ from app.orchestrator.pipeline import handle_message
 from app.users.models import User
 
 # 1 milyon token için ABD doları: girdi, önbellekten girdi, çıktı.
-# Kaynak: developers.openai.com/api/docs/pricing (2026-12-24).
+# Kaynaklar: developers.openai.com/api/docs/pricing (2026-12-24) ve ai.google.dev/gemini-api/docs/
+# pricing (standart katman). Gemini'nin ücretsiz katmanında gerçek ödeme sıfırdır; tutar, aynı
+# kullanımın ücretli katmandaki karşılığıdır.
 PRICES = {
+    "gemini-3.1-flash-lite": (0.25, 0.025, 1.50),
     "gpt-6-luna": (0.10, 0.01, 0.50),
     "gpt-6.1-terra": (1.00, 0.05, 5.00),
     "gpt-6.2-sol": (2.00, 0.10, 10.00),
@@ -38,32 +41,7 @@ KEYS = {
 MODELS = {"gemini": "gemini-3.1-flash-lite", "openai": "gpt-6-luna"}
 
 
-class Paced(LLMClient):
-    """Ücretsiz kotada dakikadaki istek sayısı sınırlı; çağrılar arasında en az `gap` saniye."""
-
-    def __init__(self, inner: LLMClient, gap: float) -> None:
-        self.inner, self.gap = inner, gap
-        self.provider, self.model = inner.provider, inner.model
-        self._next = 0.0
-        self._lock = threading.Lock()
-
-    def _wait(self) -> None:
-        with self._lock:
-            now = time.monotonic()
-            start = max(now, self._next)
-            self._next = start + self.gap
-        time.sleep(start - now)
-
-    def generate(self, system, messages):
-        self._wait()
-        return self.inner.generate(system, messages)
-
-    def generate_structured(self, system, messages, schema):
-        self._wait()
-        return self.inner.generate_structured(system, messages, schema)
-
-
-def client_for(provider: str | None = None, gap: float | None = None) -> LLMClient:
+def client_for(provider: str | None = None) -> LLMClient:
     """provider verilmezse .env dosyasındaki etkin model."""
     settings = get_settings()
     if provider and provider != settings.llm_provider:
@@ -77,15 +55,21 @@ def client_for(provider: str | None = None, gap: float | None = None) -> LLMClie
         settings.llm_provider, settings.llm_api_key = provider, key
         settings.llm_model = MODELS[provider]
         get_llm_client.cache_clear()
-    client = get_llm_client()
-    if gap is None:
-        gap = 4.5 if client.provider == "gemini" else 0
-    return Paced(client, gap) if gap else client
+    elif provider:
+        settings.llm_model = MODELS[provider]
+        get_llm_client.cache_clear()
+    return get_llm_client()
+
+
+def pause(llm: LLMClient, started: float, calls: int = 4) -> None:
+    """Gemini'nin ücretsiz kotasında dakikadaki istek sayısı sınırlı. Bekleme turlar arasındadır;
+    ölçülen yanıt süresine girmez."""
+    if llm.provider == "gemini":
+        time.sleep(max(0.0, calls * 4.5 - (time.monotonic() - started)))
 
 
 def cost(client: LLMClient) -> float | None:
     """İstemcinin şimdiye kadarki maliyeti; fiyatı ya da token sayısı bilinmiyorsa None."""
-    client = getattr(client, "inner", client)
     usage, price = getattr(client, "usage", None), PRICES.get(client.model)
     if usage is None or price is None:
         return None

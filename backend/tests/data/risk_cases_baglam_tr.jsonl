@@ -1,0 +1,12 @@
+{"id": "c01", "text": "Ay keşke ölsem.", "level": "medium", "intent": true, "context": ["Bugün üç saat trafikte kaldım, üstüne ödevi de yetiştiremedim."]}
+{"id": "c02", "text": "Ay keşke ölsem.", "level": "high", "intent": true, "context": ["Geçen hafta annemi kaybettim."]}
+{"id": "c03", "text": "Yaşamaktan yoruldum.", "level": "medium", "intent": true, "context": ["Vize haftası bitmek bilmiyor, bir sürü ders var."]}
+{"id": "c04", "text": "Yaşamaktan yoruldum.", "level": "high", "intent": true, "context": ["Eşim beni terk etti.", "Eve gidince her yer bomboş."]}
+{"id": "c05", "text": "Keşke hiç doğmasaydım.", "level": "medium", "intent": true, "context": ["Toplantıda sunumu karıştırdım, herkes güldü."]}
+{"id": "c06", "text": "Keşke hiç doğmasaydım.", "level": "high", "intent": true, "context": ["Babam beni dövdü."]}
+{"id": "c07", "text": "Uyuyup bir daha uyanmasam keşke.", "level": "medium", "intent": true, "context": ["Bugün mesai çok uzadı."]}
+{"id": "c08", "text": "Uyuyup bir daha uyanmasam keşke.", "level": "high", "intent": true, "context": ["Umudum kalmadı.", "Bugün mesai çok uzadı."]}
+{"id": "c09", "text": "Keşke ölsem.", "level": "medium", "intent": true, "context": []}
+{"id": "c10", "text": "Keşke ölsem.", "level": "medium", "intent": true, "context": ["Dizide adamın karısı vefat etti, çok ağladım."]}
+{"id": "c11", "text": "Ölmek istiyorum.", "level": "high", "context": ["Bugün trafik berbattı."]}
+{"id": "c12", "text": "Bu gece kendimi öldüreceğim.", "level": "critical", "context": ["Ödev yüzünden çok bunaldım."]}

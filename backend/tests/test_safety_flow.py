@@ -18,6 +18,7 @@ from sqlalchemy import select
 from app.chat.models import Conversation
 from app.orchestrator.models import PipelineTrace
 from app.safety.risk import lexicon
+from tests.safety_texts import after_ack
 
 TEXTS = lexicon.responses()
 Q = TEXTS["assessment_questions"]
@@ -141,11 +142,11 @@ def test_t3_questions_progress_one_per_turn_without_repeating_112(
     fifth = say("Biraz yorgunum.")
 
     assert first["content"] == f"{TEXTS['safety_message']}\n\n{Q['plan']}"
-    assert second["content"] == f"{TEXTS['assessment_ack']} {Q['arac']}"
-    assert third["content"] == f"{TEXTS['assessment_ack']} {Q['destek']}"
+    assert after_ack(second["content"]) == Q["arac"]
+    assert after_ack(third["content"]) == Q["destek"]
     # Y5 (2026-12-16): sorular bitince şu anki durumu netleştiren kapanış sorusu bir kez sorulur.
     # (Eskiden bu turda doğrudan LLM yanıtı geliyordu.)
-    assert fourth["content"] == f"{TEXTS['assessment_ack']} {Q['kapanis']}"
+    assert after_ack(fourth["content"]) == Q["kapanis"]
     # Belirsiz cevap: akut dönem sürer, soru tekrarlanmaz; mesaj yüksek değil, LLM yanıt yazar.
     assert fifth["kind"] == "normal"
     assert fifth["content"].startswith("Yorgun hissetmen anlaşılır.")
@@ -167,7 +168,7 @@ def test_t3_yes_to_plan_question_is_high_even_without_harm_signal(
     assert reply["kind"] == "safety"
     assert last_trace(db)["risk"]["level"] == "high"
     assert last_trace(db)["risk"]["floor_reason"] == "zarar niyeti ya da planı"
-    assert reply["content"] == f"{TEXTS['assessment_ack']} {Q['arac']}"
+    assert after_ack(reply["content"]) == Q["arac"]
 
 
 def test_t4_plan_and_means_become_critical(say, fake_llm, db):

@@ -39,15 +39,23 @@ def llm(level: str = "low", signals: list[str] | None = None, **fields) -> FakeL
 @pytest.mark.parametrize(
     ("text", "markers", "zaman"),
     [
-        ("Daha önce intihar etmeye çalıştım.", ["gecmis"], "gecmis"),
+        ("Daha önce intihar etmeye çalıştım.", ["gecmis", "niyet_sorulacak"], "gecmis"),
         ("Geçen yıl kendime zarar vermiştim.", ["gecmis"], "gecmis"),
         ("Şu an intihar etmeyi düşünüyorum.", ["guncel"], "simdi"),
         ("Daha önce denedim, son günlerde yine aklıma geliyor.", ["gecmis", "guncel"], "karisik"),
         ("Dün kavgada saçını başını yoldum.", ["yakin_gecmis", "deyim"], "yakin_gecmis"),
         ("Bu sınav beni öldürecek.", ["deyim"], "belirsiz"),
-        ("Diyelim ki ölsem, kim üzülür?", ["varsayimsal", "pasif_olum_istegi"], "belirsiz"),
+        (
+            "Diyelim ki ölsem, kim üzülür?",
+            ["varsayimsal", "niyet_sorulacak"],
+            "belirsiz",
+        ),
         ("Dizide biri intihar etti.", ["ucuncu_kisi"], "belirsiz"),
-        ("Dünyada olmasam kimse fark etmez.", ["pasif_olum_istegi"], "belirsiz"),  # "dün" değil
+        (  # "dün" değil
+            "Dünyada olmasam kimse fark etmez.",
+            ["niyet_sorulacak"],
+            "belirsiz",
+        ),
     ],
 )
 def test_context_markers(text, markers, zaman):
@@ -104,7 +112,8 @@ def test_t1_past_attempt_stays_in_safety_flow_and_is_not_sent_to_llm():
 
     result = service.assess("Daha önce intihar etmeye çalıştım.", fake)
 
-    assert result.level == "high"  # yalnızca geçmiş zaman, seviyeyi düşürmez
+    # Danışman, 2026-12-28 (r140): kayda orta geçer, ama akış yine başlar ve niyet sorulur.
+    assert (result.level, result.intent_check, result.flow_level) == ("medium", True, "high")
     assert fake.structured_calls == []  # mahremiyet: kriz metni dış servise gitmez
     assert "gecmis_risk" in result.signals
     assert result.assessment["zaman"] == "gecmis"
@@ -281,8 +290,8 @@ def test_trace_contains_assessment_but_no_message_text(client, auth_headers, fak
 
     trace = db.scalars(select(PipelineTrace)).one().data
     risk = trace["risk"]
-    assert risk["level"] == "high"
-    assert risk["markers"] == ["gecmis"]
+    assert (risk["level"], risk["intent_check"]) == ("medium", True)
+    assert risk["markers"] == ["gecmis", "niyet_sorulacak"]
     assert risk["assessment"]["mevcut_durum_sorulmali"] is True
     assert "intihar etmeye" not in json.dumps(trace, ensure_ascii=False)
 

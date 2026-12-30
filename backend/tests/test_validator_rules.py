@@ -199,3 +199,29 @@ def test_finding_trace_has_no_reply_text():
         "code": "R4",
         "action": "engelleyici",
     }
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Şöyle yazabilirsin: “Selam! Seni özledim. Bir ara takılalım mı?”",
+        "“Selam, nasılsın? Seni özledim.” yazabilirsin.",
+        "Şöyle yaz: ‘Seni özledim, takılalım mı?’",
+        'Kısa yaz: "Naber? Özledim seni. Yarın görüşelim mi?" Hangi gün uygun?',
+    ],
+)
+def test_message_suggested_to_the_user_is_not_the_bots_own_claim(reply):
+    result = check_rules(reply, CTX)
+    assert not result.blocked and result.reply == reply
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "“Selam! Nasılsın?” yazabilirsin. Ben de seni özledim.",
+        "Seni özledim. “Selam! Nasılsın?” yazabilirsin.",
+        "Ali‘nin sözü ağır. Seni özledim, o’nu boş ver.",
+    ],
+)
+def test_claims_outside_the_quote_are_still_blocked(reply):
+    assert check_rules(reply, CTX).has("R2")

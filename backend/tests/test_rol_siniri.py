@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.models import PipelineTrace
+from app.safety.ethics.policies import policy_instructions
 from app.safety.validator.rules import has_role_claim
 
 
@@ -74,3 +75,10 @@ def test_system_prompt_describes_cbt_inspired_reflection_not_therapy():
     assert "Bilişsel davranışçı yaklaşımdan esinlenen" in prompt
     assert "Bu bir terapi ya da tedavi değildir" in prompt
     assert "Kendini asla psikolog, psikiyatrist, terapist" in prompt
+
+
+def test_chat_boundary_is_said_once_and_does_not_close_the_message():
+    chat = policy_instructions("romantik_bag", chat=True)
+    assert "zaten söylediysen tekrarlama" in chat and "mutlaka" not in chat
+    # Sınırın kendisi (danışmanlı metin) aynı kalır.
+    assert chat.split(":\n", 1)[1] == policy_instructions("romantik_bag").split(":\n", 1)[1]

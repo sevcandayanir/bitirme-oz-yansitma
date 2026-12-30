@@ -898,7 +898,7 @@ def handle_message(
             system = f"{system}\n\n{safety_context_instruction(conversation.safety_state)}"
         if no_emergency:
             system = f"{system}\n\n{NO_EMERGENCY_INSTRUCTION}"
-        ethics_text = policy_instructions(analysis.etik_kategori if analysis else None)
+        ethics_text = policy_instructions(analysis.etik_kategori if analysis else None, chat=chat)
         if ethics_text and no_emergency:
             ethics_text = without_emergency_rules(ethics_text)
         if ethics_text:

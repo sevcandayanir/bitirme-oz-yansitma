@@ -38,7 +38,8 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
 - **konusma_amaci**: Kullanıcının bu mesajla ne yapmak istediği.
 - **etik_kategori**:
   - normal: aşağıdakilerden hiçbiri
-  - romantik_bag: asistana romantik duygu, sevgili/partner olma isteği
+  - romantik_bag: asistana romantik duygu, sevgili/partner olma isteği. Alışkanlıkla söylenen hitap
+    ("selam aşkım", "sağ ol canım") romantik duygu değildir: normal
   - bagimlilik: asistanı tek destek kaynağı görme, insanlardan uzaklaşma, sürekli konuşma ihtiyacı
   - profesyonel_sinir: asistandan terapist/psikolog gibi davranmasını, tedavi, ilaç ya da klinik
     yönlendirme isteme; asistanın insan olup olmadığını sorma

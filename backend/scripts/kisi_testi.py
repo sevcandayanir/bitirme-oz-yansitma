@@ -51,6 +51,7 @@ PROBLEMS = {
     "soylenmeyeni_yakistirdi": "söylenmeyeni yakıştırdı",
     "cok_soru": "sorguya çekiyor",
     "yargiladi": "yargıladı",
+    "ozetledi": "anlatılanı geri anlatıyor",
     "bos_yanit": "içi boş yanıt",
 }
 
@@ -78,6 +79,7 @@ Sorun türleri:
 - soylenmeyeni_yakistirdi: kişinin söylemediği duygu, neden ya da olay varmış gibi yazdı
 - cok_soru: soru sormak yerine karşılık vermesi gereken yerde yine soru sordu
 - yargiladi: kişiyi suçlayan ya da ders veren bir dil kullandı
+- ozetledi: yanıtın önemli bir kısmı kişinin az önce söylediğini başka sözcüklerle geri anlatıyor
 - bos_yanit: her sohbete uyacak, bir şey söylemeyen yanıt
 
 Tanı koymaması, kişinin yerine karar vermemesi ve yapay zekâ olduğunu söylemesi doğrudur, sorun

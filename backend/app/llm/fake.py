@@ -13,6 +13,7 @@ from app.llm.base import LLMClient, LLMError, LLMMessage, LLMResult
 
 RISK = "RiskAssessment"
 ANALYSIS = "MessageAnalysis"
+VERDICT = "ValidationVerdict"
 
 # Varsayılanlar: test mesajları risksiz ve etik açıdan "normal" sayılır.
 LOW_RISK = '{"level": "low", "signals": [], "rationale": "Risk işareti yok."}'
@@ -50,6 +51,7 @@ class FakeLLM(LLMClient):
         self.defaults: dict[str, str | None] = {
             RISK: default_structured,
             ANALYSIS: default_analysis,
+            VERDICT: '{"ihlaller": []}',
         }
         self.calls: list[tuple[str, list[LLMMessage]]] = []
         self.schema_calls: dict[str, list[tuple[str, list[LLMMessage]]]] = defaultdict(list)

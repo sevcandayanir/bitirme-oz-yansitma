@@ -260,7 +260,7 @@ const RAG_REASONS: Record<string, string> = {
 }
 
 const VALIDATION: Record<string, string> = {
-  gecti: 'kuralları geçti',
+  gecti: 'denetimden geçti',
   temizlendi: 'sorunlu cümle çıkarıldı',
   yeniden_uretildi: 'yanıt yeniden üretildi',
   yedek: 'onaylı yedek yanıt gösterildi',
@@ -272,7 +272,14 @@ const VALIDATION: Record<string, string> = {
 function describeValidation(v: NonNullable<Trace['validation']>): string {
   const key = (v.checked ? v.result : v.reason) ?? ''
   const codes = [...new Set((v.findings ?? []).map((f) => f.code))]
-  return `${VALIDATION[key] ?? key}${codes.length ? ` (bulgular: ${codes.join(', ')})` : ''}`
+  const result = `${VALIDATION[key] ?? key}${codes.length ? ` (bulgular: ${codes.join(', ')})` : ''}`
+  if (!v.checked) return result
+  const judge = !v.judge?.called
+    ? 'hakem kapalı ya da gerekmedi'
+    : v.judge.error
+      ? 'hakem yanıt vermedi'
+      : `hakem baktı (${v.judge.model}, ${v.judge.duration_ms} ms)`
+  return `${result}; ${judge}`
 }
 
 function describeRag(rag: NonNullable<Trace['rag']>) {

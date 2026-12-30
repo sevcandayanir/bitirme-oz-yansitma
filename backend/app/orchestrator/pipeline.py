@@ -12,7 +12,7 @@ Raporun 6. bölümündeki akışın iskeletidir. Aşama 6 itibarıyla adımlar:
     5. Bağlam: son N mesaj ve kullanıcının profili
     6. LLM yanıtı                 -> hata olursa yedek metin döner
     6b. Yanıt denetimi (Aşama 7): kurallar, bir kez yeniden üretim, yedek yanıt
-        (app/safety/validator/); LLM hakemi sonraki adımda eklenecek
+        (app/safety/validator/); LLM hakemi ayarla açılır
     7. Kaydet: mesajlar, risk olayı, karar izi ve adım süreleri
 
 Bellek (8) adımı buraya eklenecek.
@@ -40,6 +40,7 @@ from app.core.config import Settings, get_settings
 from app.knowledge.embeddings import get_embedder
 from app.knowledge.retrieval import RetrievedChunk, retrieve
 from app.llm.base import LLMClient, LLMError, LLMMessage
+from app.llm.factory import get_judge_llm
 from app.llm.prompt_loader import load_prompt
 from app.memory.summary import memory_context
 from app.orchestrator.context import profile_context
@@ -1092,12 +1093,19 @@ def handle_message(
                     questions_allowed=not no_question and decision.sablon != "dinleme_modu",
                     bdt_step=bdt_step,
                     no_emergency=no_emergency,
+                    self_harm_open=(
+                        self_harm or safety_check or conversation.safety_state != "normal"
+                    ),
+                    sensitive=risk.level != "low" or self_harm,
                 ),
                 prepare=strip_reminder,
+                judge_llm=get_judge_llm(llm),
             )
             reply, kind, result = validated.reply, "normal", validated.result
             timings["generation_ms"] = validated.generation_ms
             timings["rules_ms"] = validated.rules_ms
+            if validated.reviews:
+                timings["judge_ms"] = validated.judge_ms
             trace["validation"] = validated.trace()
             if validated.fallback:
                 # Yedek yanıt bu turda planlanan soruların hiçbirini sormaz: BDT adımı, güvenlik

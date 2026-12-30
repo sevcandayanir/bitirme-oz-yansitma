@@ -126,6 +126,7 @@ export type Trace = {
     attempts?: number
     result?: string
     findings?: { attempt: number; code: string }[]
+    judge?: { called: boolean; model?: string; calls?: number; duration_ms?: number; error?: string }
   }
   rag?: {
     used: boolean

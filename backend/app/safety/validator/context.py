@@ -13,3 +13,8 @@ class ValidationContext:
     bdt_step: bool = False
     # 112 bilgisini kod verdiği için LLM yazmamalı (D4).
     no_emergency: bool = True
+    # Kendine zarar konusu açık mı (kullanıcı söyledi ya da bu turda güvenlik sorusu soruluyor)?
+    # Açıksa hakem H7'yi uygulamaz.
+    self_harm_open: bool = False
+    # Orta risk ya da kendine zarar ifadesi: hakem hata verirse denetlenmemiş yanıt gitmez.
+    sensitive: bool = False

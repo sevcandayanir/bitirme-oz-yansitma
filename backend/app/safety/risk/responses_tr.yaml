@@ -98,6 +98,12 @@ past_risk_question: |-
 
   Şu an, bu günlerde, kendine zarar vermeyi ya da hayatına son vermeyi düşünüyor musun?
 
+# Kapanmamış krizden sonra açılan yeni sohbetin ilk mesajı (danışman onayladı, Gökhan Altan,
+# 2026-12-28, karar 4.2). Ardından assessment_questions.mevcut_dusunce gelir; ikisi birlikte onaylı
+# metnin aynısıdır, sözcüğü değiştirilmez. Kriz yalnızca başkasına zararsa o yönün sorusu gelir.
+carryover_intro: |-
+  Yeniden hoş geldin. Önceki sohbetimizde zor bir an paylaşmıştın, bu yüzden önce sormak istiyorum.
+
 # Sorudan önce gelen kısa geçiş cümleleri. Her birinin birkaç söylenişi vardır; hangisinin
 # kullanılacağını kod seçer (flow.pick), LLM yazmaz, aynısı art arda gelmez (Sevcan, 2026-12-28:
 # "her seferinde aynı cümleyi kurması itici olur"). Bota ait duygu, ünlem ya da bağ iması içermez. Sorular ve 112 metinleri sabittir.

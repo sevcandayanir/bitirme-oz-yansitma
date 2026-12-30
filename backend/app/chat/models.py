@@ -56,13 +56,17 @@ class Conversation(Base):
     bdt_asked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # PR B: bu konuşma sohbetler arası özete katıldı mı (her konuşma en fazla bir kez özetlenir).
     summarized: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Bir sonraki sohbetin karşılamasında anılacak kısa konu adı (yalnızca not açıkken yazılır).
+    topic: Mapped[str | None] = mapped_column(String(100))
 
 
 class Message(Base):
     __tablename__ = "messages"
     __table_args__ = (
         CheckConstraint("role IN ('user', 'assistant')", name="role"),
-        CheckConstraint("kind IN ('normal', 'safety', 'fallback', 'limit')", name="kind"),
+        CheckConstraint(
+            "kind IN ('normal', 'safety', 'fallback', 'limit', 'greeting')", name="kind"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -74,5 +78,6 @@ class Message(Base):
     # normal: olağan mesaj, safety: güvenlik akışı metni,
     # fallback: LLM'e ulaşılamadığında gösterilen yedek metin,
     # limit: günlük sohbet hakkı dolunca gösterilen sabit kapanış metni (LLM'e gönderilmez)
+    # greeting: yeni sohbetin, önceki sohbeti hatırlatan sabit karşılaması (app/memory/greeting.py)
     kind: Mapped[str] = mapped_column(String(20), default="normal", server_default="normal")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

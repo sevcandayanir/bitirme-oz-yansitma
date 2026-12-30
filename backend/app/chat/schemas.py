@@ -8,6 +8,8 @@ from app.usage.schemas import UsageResponse
 
 class ConversationCreate(BaseModel):
     title: str | None = Field(default=None, max_length=200)
+    # Girişte gönderilir: son sohbet boşsa yenisi açılmaz, o döner.
+    on_login: bool = False
 
 
 class ConversationResponse(BaseModel):

@@ -11,11 +11,13 @@ function App() {
   const [token, setToken] = useState(tokenStore.get())
   const [view, setView] = useState<View>('chat')
   const [arriving, setArriving] = useState(false) // giriş animasyonu oynuyor mu
+  const [freshLogin, setFreshLogin] = useState(false) // girişten sonra karşılamalı sohbet açılır
   const [accountDeleted, setAccountDeleted] = useState(false)
 
   const handleAuthenticated = (newToken: string, isNewUser: boolean) => {
     tokenStore.set(newToken)
     setToken(newToken)
+    setFreshLogin(true)
     setAccountDeleted(false)
     // Cihazında "hareketi azalt" açık olanlara gösterilmez.
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -24,6 +26,7 @@ function App() {
     setView(isNewUser ? 'onboarding' : 'chat')
   }
 
+  const endFreshLogin = useCallback(() => setFreshLogin(false), [])
   const endArrival = useCallback(() => setArriving(false), [])
 
   const handleLogout = () => {
@@ -45,7 +48,12 @@ function App() {
     <>
       <div inert={arriving}>
         {view === 'chat' ? (
-          <ChatScreen onLogout={handleLogout} onOpenProfile={() => setView('profile')} />
+          <ChatScreen
+            freshLogin={freshLogin}
+            onStarted={endFreshLogin}
+            onLogout={handleLogout}
+            onOpenProfile={() => setView('profile')}
+          />
         ) : (
           <ProfileScreen
             mode={view === 'onboarding' ? 'onboarding' : 'edit'}

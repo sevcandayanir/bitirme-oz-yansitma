@@ -13,7 +13,7 @@ Gizlilik ve veri minimizasyonu:
 import logging
 import re
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.chat.models import Conversation, Message
@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 MAX_SUMMARY_CHARS = 800
 MAX_MESSAGES = 30
 MIN_USER_MESSAGES = 2
+MAX_TOPIC_CHARS = 60
 
 # Kod düzeyinde son süzgeç: bu konulardan söz eden cümle özete girmez.
 FORBIDDEN = re.compile(
@@ -93,6 +94,39 @@ def clean_summary(text: str) -> str:
     return " ".join(kept[:3])
 
 
+_TOPIC_LINE = re.compile(r"^\W*KONU\s*:(.*)$", re.MULTILINE)
+
+
+def split_topic(text: str) -> tuple[str, str | None]:
+    """LLM çıktısını nota ve karşılamada anılacak konu adına ayırır; uygunsuz konu atılır."""
+    found = _TOPIC_LINE.search(text)
+    note = _TOPIC_LINE.sub("", text).strip()
+    if found is None:
+        return note, None
+    topic = found.group(1).strip(" \t\r\"'“”.*")
+    if not topic or len(topic) > MAX_TOPIC_CHARS or re.search(r"[.!?:;{}]", topic):
+        return note, None
+    # Konu adı cümle içine girer; ilk sözcüğü büyük harfliyse ad olabilir diye öyle denetlenir.
+    return note, topic if clean_summary(f"konu {topic}") else None
+
+
+def last_real_conversation(db: Session, user_id, exclude_id=None) -> Conversation | None:
+    """En az MIN_USER_MESSAGES mesaj yazılmış son sohbet (boş ve tek selamlıklar atlanır)."""
+    return db.scalar(
+        select(Conversation)
+        .join(Message, Message.conversation_id == Conversation.id)
+        .where(
+            Conversation.user_id == user_id,
+            Conversation.id != exclude_id,
+            Message.role == "user",
+        )
+        .group_by(Conversation.id)
+        .having(func.count(Message.id) >= MIN_USER_MESSAGES)
+        .order_by(func.max(Message.created_at).desc())
+        .limit(1)
+    )
+
+
 def merge(old: str | None, new: str) -> str:
     """Yeni notu eskisinin sonuna ekler; sınır aşılırsa en eski cümleler düşer."""
     sentences = _sentences(f"{old or ''} {new}")
@@ -130,21 +164,12 @@ def transcript(db: Session, conversation: Conversation) -> tuple[str, int]:
 
 
 def summarize_previous(db: Session, user_id, llm: LLMClient, exclude_id=None) -> bool:
-    """Onay varsa, henüz özetlenmemiş en son konuşmayı özete ekler. Hata sohbeti durdurmaz."""
+    """Onay varsa ve henüz özetlenmediyse son konuşmayı özete ekler. Hata sohbeti durdurmaz."""
     profile = db.get(Profile, user_id)
     if profile is None or not profile.memory_opt_in:
         return False
-    conversation = db.scalar(
-        select(Conversation)
-        .where(
-            Conversation.user_id == user_id,
-            Conversation.summarized.is_(False),
-            Conversation.id != exclude_id,
-        )
-        .order_by(Conversation.created_at.desc())
-        .limit(1)
-    )
-    if conversation is None:
+    conversation = last_real_conversation(db, user_id, exclude_id)
+    if conversation is None or conversation.summarized:
         return False
     text, users = transcript(db, conversation)
     if users < MIN_USER_MESSAGES:
@@ -155,8 +180,10 @@ def summarize_previous(db: Session, user_id, llm: LLMClient, exclude_id=None) ->
         logger.warning("Sohbet özeti çıkarılamadı: %s", type(exc).__name__)
         return False
     conversation.summarized = True
-    note = clean_summary(result.text)
+    text, topic = split_topic(result.text)
+    note = clean_summary(text)
     if note:
+        conversation.topic = topic
         profile.memory_summary = merge(profile.memory_summary, note)
     return True
 

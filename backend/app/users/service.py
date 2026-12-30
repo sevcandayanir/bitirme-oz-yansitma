@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.db import utc_now
 from app.core.security import hash_password, verify_password
+from app.memory.greeting import forget_topics
 from app.users.models import Consent, Profile, User
 from app.users.profile_text import profile_sections
 from app.users.schemas import ConsentType, MemoryData, ProfileData, ProfileSection
@@ -74,6 +75,8 @@ def get_memory(db: Session, user_id: uuid.UUID) -> MemoryData:
 def update_memory(db: Session, user_id: uuid.UUID, data: MemoryData) -> MemoryData:
     """PR B: onay kapalıysa özet tutulmaz (gönderilen özet de yok sayılır ve silinir)."""
     profile = db.get(Profile, user_id) or Profile(user_id=user_id)
+    if not data.memory_opt_in or data.memory_summary != profile.memory_summary:
+        forget_topics(db, user_id)  # karşılamadaki konu adı da silinir
     profile.memory_opt_in = data.memory_opt_in
     profile.memory_summary = data.memory_summary if data.memory_opt_in else None
     db.add(profile)

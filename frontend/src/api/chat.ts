@@ -6,7 +6,7 @@ export type Message = {
   id: string
   role: 'user' | 'assistant'
   content: string
-  kind: 'normal' | 'safety' | 'fallback' | 'limit'
+  kind: 'normal' | 'safety' | 'fallback' | 'limit' | 'greeting'
   created_at: string
 }
 
@@ -24,8 +24,12 @@ export const getUsage = () => api<Usage>('/me/usage')
 
 export const listConversations = () => api<Conversation[]>('/conversations')
 
-export const createConversation = () =>
-  api<Conversation>('/conversations', { method: 'POST', body: JSON.stringify({}) })
+// onLogin: son sohbet boşsa sunucu yenisi yerine onu döndürür.
+export const createConversation = (onLogin = false) =>
+  api<Conversation>('/conversations', {
+    method: 'POST',
+    body: JSON.stringify({ on_login: onLogin }),
+  })
 
 export const deleteConversation = (conversationId: string) =>
   api<void>(`/conversations/${conversationId}`, { method: 'DELETE' })

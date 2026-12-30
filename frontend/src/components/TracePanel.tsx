@@ -333,6 +333,12 @@ export function TracePanel({ conversationId, messageId }: Props) {
       <summary>Sistem ne düşündü?</summary>
       {error && <p className="error">{error}</p>}
       {!trace && !error && <p>Yükleniyor…</p>}
+      {trace?.safety?.safety_text === 'carryover_question' && (
+        <p>
+          Önceki sohbetteki kriz kapanmadı: içeriği taşınmadı, yalnızca sabit güvenlik sorusu soruldu.
+          LLM yanıt yazmadı.
+        </p>
+      )}
       {trace?.risk && (
         <dl>
           <dt>Risk seviyesi</dt>

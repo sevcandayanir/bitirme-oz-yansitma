@@ -26,9 +26,14 @@ const STARTERS = [
 
 type Pending = { conversationId: string; content: string }
 
-type Props = { onLogout: () => void; onOpenProfile: () => void }
+type Props = {
+  freshLogin: boolean // giriş yeni yapıldı: karşılamalı yeni bir sohbet açılır
+  onStarted: () => void
+  onLogout: () => void
+  onOpenProfile: () => void
+}
 
-export function ChatScreen({ onLogout, onOpenProfile }: Props) {
+export function ChatScreen({ freshLogin, onStarted, onLogout, onOpenProfile }: Props) {
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
@@ -48,6 +53,7 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   const switches = useRef(0) // son sohbet değiştirme isteği; geç gelen eski istek yok sayılır
   const sendingRef = useRef(false) // Enter'a art arda basınca ikinci istek gitmesin
   const replies = useRef(0) // sohbet yüklenirken yanıt geldiyse liste yeniden alınır
+  const login = useRef<Promise<Conversation> | null>(null) // giriş sohbeti bir kez açılır
   const unsent = useRef(new Map<string, string>()) // başka sohbetteyken gönderilemeyen mesajlar
 
   const sending = pending !== null
@@ -73,13 +79,19 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
     setError(err instanceof Error ? err.message : 'Bir hata oluştu.')
   }
 
-  // Açılışta son konuşmayı yükler; hiç yoksa yeni bir konuşma başlatır.
+  // Sayfa yenilenince son konuşmayı yükler; girişten sonra ya da hiç yoksa yenisini başlatır.
   useEffect(() => {
     const request = ++switches.current
     ;(async () => {
-      const existing = await listConversations()
-      const conversation = existing[0] ?? (await createConversation())
-      setConversations(existing.length ? existing : [conversation])
+      let existing = await listConversations()
+      if (freshLogin || !existing.length) {
+        login.current ??= createConversation(true)
+        const started = await login.current
+        onStarted()
+        existing = [started, ...existing.filter((c) => c.id !== started.id)]
+      }
+      const conversation = existing[0]
+      setConversations(existing)
       const loaded = await listMessages(conversation.id)
       if (request === switches.current) show(conversation.id, loaded)
       setDemoMode(await getDemoMode())
@@ -101,6 +113,10 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, pendingHere])
+
+  // Henüz bir şey yazılmadıysa karşılama, başlangıç ekranının başlığında gösterilir.
+  const notStarted = messages.every((m) => m.kind === 'greeting') && !pendingHere
+  const greeting = messages.find((m) => m.kind === 'greeting')?.content
 
   const inSafetyFlow = messages.findLast((m) => m.role === 'assistant')?.kind === 'safety'
   const placeholder =
@@ -161,9 +177,10 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
     const request = ++switches.current
     try {
       const conversation = await createConversation()
-      setConversations(await listConversations())
+      const [all, loaded] = await Promise.all([listConversations(), listMessages(conversation.id)])
+      setConversations(all)
       if (request !== switches.current) return
-      show(conversation.id, [])
+      show(conversation.id, loaded)
       setShowList(false)
     } catch (err) {
       handleError(err)
@@ -293,11 +310,11 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
         </p>
 
         <section className="messages" aria-live="polite">
-          {conversationId && messages.length === 0 && !pendingHere && (
+          {conversationId && notStarted && (
             <div className="empty">
               <Scene shift={210}>
-                <p className="greeting">Merhaba, bugün nasılsın?</p>
-                <p>Aklından geçenleri yazarak başlayabilirsin.</p>
+                <p className={greeting ? 'greeting recall' : 'greeting'}>{greeting ?? 'Merhaba, bugün nasılsın?'}</p>
+                {!greeting && <p>Aklından geçenleri yazarak başlayabilirsin.</p>}
               </Scene>
               <div className="starters">
                 {STARTERS.map((s) => (
@@ -311,12 +328,12 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
               </div>
             </div>
           )}
-          {messages.map((m) => (
+          {(notStarted ? [] : messages).map((m) => (
             <div key={m.id} className={`row ${m.role}`}>
               {m.role === 'assistant' && <LogoMark size={28} />}
               <div className={`bubble ${m.role} ${m.kind}`}>
                 {m.content}
-                {demoMode && conversationId && m.role === 'assistant' && (
+                {demoMode && conversationId && m.role === 'assistant' && m.kind !== 'greeting' && (
                   <TracePanel conversationId={conversationId} messageId={m.id} />
                 )}
               </div>

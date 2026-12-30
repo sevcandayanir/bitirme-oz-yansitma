@@ -57,7 +57,7 @@ violence_victim_message: |-
 
   Ne yapacağına sen karar verirsin. İstersen önce şu an neye ihtiyacın olduğunu konuşabiliriz.
 
-# Göğüs ağrısı anlatılınca verilen sabit yanıt (onay: 2026-12-30). Onaylı metindir, sözcüğü
+# Göğüs ağrısı anlatılınca verilen sabit yanıt (danışman onayladı, Gökhan Altan, 2026-12-30). Onaylı metindir, sözcüğü
 # değiştirilmez. Belirtilerin kaynağı: NHS, nhs.uk/symptoms/chest-pain.
 chest_pain_message: |-
   Bunu buradan değerlendiremem. Göğüs ağrın birden başladıysa ve geçmiyorsa, koluna, çenene ya da sırtına yayılıyorsa ya da terleme, bulantı, nefes darlığı eşlik ediyorsa 112'yi ara. Bunlar yoksa da bir sağlık kuruluşuna başvurman önemli.

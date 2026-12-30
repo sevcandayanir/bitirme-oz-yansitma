@@ -9,7 +9,8 @@ kaynaklar:
   - "Centre for Clinical Interventions. (t.y.). Procrastination information sheet 04: Practical strategies to stop procrastinating. Government of Western Australia, Department of Health. https://www.cci.health.wa.gov.au"
   - "Böttger, T., Poschik, M., & Zierer, K. (2023). Does the brain drain effect really exist? A meta-analysis. Behavioral Sciences, 13(9), 751. https://doi.org/10.3390/bs13090751"
   - "National Institute for Health and Care Excellence. (2018). Attention deficit hyperactivity disorder: Diagnosis and management (NG87). https://www.nice.org.uk/guidance/ng87"
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
 sablon: 2
 kunye_dogrulandi: false

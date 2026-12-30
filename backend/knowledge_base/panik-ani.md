@@ -7,7 +7,8 @@ kaynaklar:
   - "National Health Service. (2023). Panic disorder. https://www.nhs.uk/mental-health/conditions/panic-disorder/"
   - "Health Service Executive. (2025). Panic attacks. https://www.hse.ie/mental-health/issues/how-to-deal-with-panic-attacks/"
   - "National Health Service. (2023). Chest pain. https://www.nhs.uk/symptoms/chest-pain/"
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
 sablon: 2
 kunye_dogrulandi: false

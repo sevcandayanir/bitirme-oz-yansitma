@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { tokenStore } from './api/client'
+import { Arrival } from './components/Arrival'
 import { AuthScreen } from './components/AuthScreen'
 import { ChatScreen } from './components/ChatScreen'
 import { ProfileScreen } from './components/ProfileScreen'
@@ -9,18 +10,26 @@ type View = 'chat' | 'onboarding' | 'profile'
 function App() {
   const [token, setToken] = useState(tokenStore.get())
   const [view, setView] = useState<View>('chat')
+  const [arriving, setArriving] = useState(false) // giriş animasyonu oynuyor mu
   const [accountDeleted, setAccountDeleted] = useState(false)
 
   const handleAuthenticated = (newToken: string, isNewUser: boolean) => {
     tokenStore.set(newToken)
     setToken(newToken)
     setAccountDeleted(false)
+    // Cihazında "hareketi azalt" açık olanlara gösterilmez.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    setArriving(!isNewUser && !reduced)
+    window.scrollTo(0, 0)
     setView(isNewUser ? 'onboarding' : 'chat')
   }
+
+  const endArrival = useCallback(() => setArriving(false), [])
 
   const handleLogout = () => {
     tokenStore.clear()
     setToken(null)
+    setArriving(false)
   }
 
   const handleAccountDeleted = () => {
@@ -32,16 +41,22 @@ function App() {
   if (!token) {
     return <AuthScreen onAuthenticated={handleAuthenticated} accountDeleted={accountDeleted} />
   }
-  if (view !== 'chat') {
-    return (
-      <ProfileScreen
-        mode={view === 'onboarding' ? 'onboarding' : 'edit'}
-        onDone={() => setView('chat')}
-        onAccountDeleted={handleAccountDeleted}
-      />
-    )
-  }
-  return <ChatScreen onLogout={handleLogout} onOpenProfile={() => setView('profile')} />
+  return (
+    <>
+      <div inert={arriving}>
+        {view === 'chat' ? (
+          <ChatScreen onLogout={handleLogout} onOpenProfile={() => setView('profile')} />
+        ) : (
+          <ProfileScreen
+            mode={view === 'onboarding' ? 'onboarding' : 'edit'}
+            onDone={() => setView('chat')}
+            onAccountDeleted={handleAccountDeleted}
+          />
+        )}
+      </div>
+      {arriving && <Arrival onDone={endArrival} />}
+    </>
+  )
 }
 
 export default App

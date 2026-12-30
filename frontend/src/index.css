@@ -326,6 +326,24 @@ input[type='radio'] {
   stroke-width: 6;
 }
 
+/* Giriş geçişi: daireler buluşur, sonra ekran yavaşça sohbete açılır. */
+.arrival {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  animation: open-up 0.6s 2.4s ease-in forwards;
+}
+
+.arrival .scene {
+  height: 100%;
+}
+
+@keyframes open-up {
+  to {
+    opacity: 0;
+  }
+}
+
 /* ---------- Giriş ---------- */
 .auth {
   display: grid;

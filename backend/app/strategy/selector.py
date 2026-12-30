@@ -76,6 +76,8 @@ class Condition(BaseModel, extra="forbid"):
     etik: list[str] | None = None
     amac: list[str] | None = None
     duygu: list[str] | None = None
+    # Kullanıcının söylemediği, analizin tahmin ettiği duygu (yalnızca K10).
+    olasi_duygu: list[str] | None = None
     mekanizma: list[str] | None = None
     etki: list[str] | None = None
     yogunluk: list[str] | None = None
@@ -141,6 +143,10 @@ class Condition(BaseModel, extra="forbid"):
             "duygu": lambda: (
                 any(d in self.duygu for d in a.duygular),
                 [f"duygu: {d} (bu mesaj)" for d in a.duygular if d in self.duygu],
+            ),
+            "olasi_duygu": lambda: (
+                any(d in self.olasi_duygu for d in a.olasi_duygular),
+                [f"tahmin edilen duygu: {d}" for d in a.olasi_duygular if d in self.olasi_duygu],
             ),
             "etki": lambda: (
                 a.kisilerarasi_etki in self.etki,

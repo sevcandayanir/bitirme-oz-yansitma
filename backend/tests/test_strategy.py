@@ -379,6 +379,58 @@ def test_rag_adds_strategy_filtered_notes(
     assert {d["id"] for d in rag["documents"]} == {"nefes-gevseme"}
 
 
+PANIC = {"olasi_duygular": ["kaygi"], "yogunluk": "yuksek"}
+
+
+@pytest.mark.parametrize(
+    ("text", "fields", "rule_id"),
+    [
+        ("Kalbim çok hızlı atıyor, nefes alamıyorum.", PANIC, "K10_yogun_kaygi"),
+        ("Nasıl sakinleşebilirim?", {"konusma_amaci": "bilgi_almak"}, "K18_bilgi"),
+    ],
+)
+def test_breathing_notes_reach_unnamed_anxiety_and_calming_questions(
+    client, auth_headers, conversation_id, fake_llm, db, monkeypatch, text, fields, rule_id
+):
+    ingest_directory(db, KB_DIR, get_embedder())
+    monkeypatch.setattr(get_settings(), "rag_min_score", 0.0)
+    fake_llm.analyses = [analysis_json(**fields)]
+    send(client, auth_headers, conversation_id, text)
+
+    trace = last_trace(db)
+    assert trace["strategy"]["rule_id"] == rule_id
+    assert "nefes_gevseme" in trace["strategy"]["rag_filters"]
+    # Sahte embedding anlamı ölçmez; K18'de hangi dokümanın geleceğini gerçek model belirler.
+    if rule_id == "K10_yogun_kaygi":
+        assert {d["id"] for d in trace["rag"]["documents"]} == {"nefes-gevseme"}
+    # Tahmin edilen kaygı söylenmiş sayılmaz.
+    assert trace["analysis"]["duygular"] == ["belirsiz"]
+
+
+def test_guessed_anxiety_changes_neither_medium_risk_nor_listening():
+    guessed = analysis(**PANIC)
+    assert choose("low", guessed).kanitlar[-1] == "tahmin edilen duygu: kaygi"
+    assert choose("medium", guessed).kural_id == "K3_yogun_sikinti"
+    assert choose("low", guessed, listening=True).kural_id == "K7_dinleme_modu"
+    calm = analysis(olasi_duygular=["kaygi"])
+    assert choose("low", calm).kural_id == "K20_varsayilan"
+
+
+def test_chest_pain_is_sent_to_health_care_not_to_an_exercise(
+    client, auth_headers, conversation_id, fake_llm
+):
+    fake_llm.analyses = [analysis_json(**PANIC)]
+    send(client, auth_headers, conversation_id, "Göğsüm ağrıyor, bayılacak gibiyim.")
+
+    system, _ = fake_llm.calls[0]
+    template = selector.instructions("nefes_gevseme")
+    assert template in system
+    assert template.index("sağlık kuruluşuna başvur") < template.index("nefes egzersizi öner")
+    # Acil yardım notu bu yönlendirmeyi yasaklamaz; 112'yi yine yalnızca kod yazar.
+    assert "sağlık kuruluşuna yönlendirmek serbesttir" in system
+    assert "Bu yanıtta 112'yi" in system
+
+
 def test_rag_low_scores_are_not_used(
     client, auth_headers, conversation_id, fake_llm, db, monkeypatch
 ):

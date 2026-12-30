@@ -297,7 +297,8 @@ NO_EMERGENCY_INSTRUCTION = (
     "## Bu yanıt için güvenlik bilgisi\n\nAcil yardım (112) ve uzman desteği bilgisini sistem"
     " gerektiğinde kendisi ekler ya da son mesajlarda zaten verdi. Bu yanıtta 112'yi, acil"
     ' numarayı ya da "bir uzmana başvur" önerisini yazma; kullanıcının mesajına doğal ve'
-    " empatik biçimde yanıt ver."
+    " empatik biçimde yanıt ver. Göğüs ağrısı, bayılma ya da nefes darlığı gibi bedensel bir"
+    " şikâyette sağlık kuruluşuna yönlendirmek serbesttir."
 )
 
 

@@ -26,7 +26,7 @@ kural kimliğiyle açıklanır ve demo modunda süreç panelinde görünür.
 | 7 | K7_dinleme_modu | kullanıcı yalnızca dinlenmek istedi, henüz izin vermedi | destekleyici dinleme (dinleme modu şablonu) | — |
 | 8 | K8_kararsizlik | iki yönlü duygu | motivasyonel görüşme | motivasyonel_gorusme |
 | 9 | K9_karar_verme | amaç: karar vermek | değer / ihtiyaç / sorumluluk keşfi | deger_ihtiyac_kesfi |
-| 10 | K10_yogun_kaygi | söylenen kaygı veya korku + yoğunluk yüksek | nefes / gevşeme | nefes_gevseme |
+| 10 | K10_yogun_kaygi | söylenen ya da tahmin edilen kaygı/korku + yoğunluk yüksek | nefes / gevşeme | nefes_gevseme |
 | 11 | K11_yogun_duygu | yoğunluk yüksek | duygusal doğrulama | duygusal_dogrulama |
 | 12 | K12_oz_suclama | söylenen suçluluk/utanç VEYA dayanaklı öz suçlama VEYA etiketleme / koşullu öz değer | BDT + öz şefkat | oz_sefkat, duygusal_dogrulama |
 | 12b | K12b_celiskili_duygu | aynı kişiye karşı aynı anda iki zıt duygu (`celiskili_duygu`) | duygusal doğrulama (çelişkili duygu şablonu) | duygusal_dogrulama, duygu_kesfi |
@@ -35,7 +35,7 @@ kural kimliğiyle açıklanır ve demo modunda süreç panelinde görünür.
 | 14b | K14b_soylenen_ofke | kullanıcının kendi sözüyle söylediği öfke/sinir, BDT adımı açık değil | duygu keşfi (kelime keşfi şablonu, hipotez yok) | duygu_kesfi |
 | 15b | K15b_davranis_dogrulama | kasıtlı olumsuz davranış VE önceki yanıtı K15/K15b seçti | BDT + öz farkındalık (tek doğrulama sorusu) | oz_farkindalik |
 | 15 | K15_olumsuz_davranis | kasıtlı olumsuz davranış (dayanaklı mekanizma yok) | BDT + öz farkındalık (davranış keşfi şablonu, hipotez yok) | oz_farkindalik, deger_ihtiyac_kesfi |
-| 16 | K18_bilgi | amaç: bilgi almak | psikoeğitim | psikoegitim |
+| 16 | K18_bilgi | amaç: bilgi almak | psikoeğitim | psikoegitim, davranissal_aktivasyon, problem_cozme, nefes_gevseme |
 | 17 | K16_bdt | risk düşük + BDT adımı açık (düşünce, başka açı, küçük adım) | BDT + öz farkındalık (adımın cümlesi) | adıma göre: sokratik_sorgulama ve bilissel_yeniden_degerlendirme ya da davranissal_aktivasyon ve problem_cozme |
 | 18 | K17_duyguyu_anlamak | amaç: duyguyu anlamak | duygu keşfi | duygu_kesfi, oz_farkindalik |
 | 19 | K19_analiz_yok | analiz yapılamadı | destekleyici dinleme | — |

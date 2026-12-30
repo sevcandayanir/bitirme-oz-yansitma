@@ -105,7 +105,13 @@ kurallar:
     rag: [deger_ihtiyac_kesfi, problem_cozme]
 
   - id: K10_yogun_kaygi
-    kosul: {duygu: [kaygi, korku], yogunluk: [yuksek]}
+    # Tahmin edilen kaygı/korku da yeter ("kalbim çok hızlı atıyor, nefes alamıyorum"); duygu yine
+    # söylenmiş sayılmaz.
+    kosul:
+      yogunluk: [yuksek]
+      herhangi:
+        duygu: [kaygi, korku]
+        olasi_duygu: [kaygi, korku]
     strateji: nefes_gevseme
     gerekce: Yoğun kaygı ya da korku; önce bedeni sakinleştiren kısa bir egzersiz öner.
     rag: [nefes_gevseme]
@@ -185,7 +191,8 @@ kurallar:
     gerekce: Bilgi isteği; kaynaklı, sade ve tanı koymayan bilgi ver.
     # Ertelemek, isteksizlik ya da bir sorunla nasıl baş edileceği sorulursa bu iki doküman da
     # aranabilir; hangisinin getirileceğine anlam benzerliği karar verir.
-    rag: [psikoegitim, davranissal_aktivasyon, problem_cozme]
+    # "Nasıl sakinleşebilirim?" sorusunda nefes dokümanı da aranır.
+    rag: [psikoegitim, davranissal_aktivasyon, problem_cozme, nefes_gevseme]
 
   # BDT esinli adımlar: düşünceyi fark etme, başka açı, küçük adım. Hangi adımda olunduğunu ve
   # adımın talimatını kod belirler (app/strategy/bdt_flow.py). İzin sorusu yoktur (Sevcan,

@@ -16,7 +16,7 @@ from app.knowledge.ingest import ingest_directory
 from app.knowledge.models import KbChunk
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.models import PipelineTrace
-from app.orchestrator.pipeline import ECHO_SECTIONS, retrieve_for_strategy
+from app.orchestrator.pipeline import CHAT_SKIPPED_SECTIONS, retrieve_for_strategy
 from app.strategy import selector
 from app.strategy.selector import Condition, load_rules
 from app.strategy.selector import select as choose
@@ -151,7 +151,7 @@ def test_chat_searches_every_topic_except_reflection_documents(
     client, auth_headers, conversation_id, fake_llm, db, monkeypatch
 ):
     ingest_directory(db, KB_DIR, get_embedder())
-    monkeypatch.setattr(get_settings(), "rag_min_score", -1.0)
+    monkeypatch.setattr(get_settings(), "rag_chat_min_score", -1.0)
     monkeypatch.setattr(get_settings(), "rag_top_k", 1000)
     send(client, auth_headers, conversation_id, "Nasıl sakinleşebilirim?")
 
@@ -190,7 +190,7 @@ def test_rag_low_scores_are_not_used(
     client, auth_headers, conversation_id, fake_llm, db, monkeypatch
 ):
     ingest_directory(db, KB_DIR, get_embedder())
-    monkeypatch.setattr(get_settings(), "rag_min_score", 1.01)
+    monkeypatch.setattr(get_settings(), "rag_chat_min_score", 1.01)
     fake_llm.replies = ["Seni dinliyorum."]
 
     send(client, auth_headers, conversation_id, "Bugün biraz yorgunum.")
@@ -274,16 +274,16 @@ def test_template_2_requires_sections(tmp_path) -> None:
         parse_document(path)
 
 
-def test_echo_section_is_searched_only_outside_everyday_chat(db):
+def test_skipped_sections_are_searched_only_outside_everyday_chat(db):
     ingest_directory(db, KB_DIR, get_embedder())
     decision = choose("low", None)
-    settings = Settings(rag_top_k=500, rag_min_score=-1)
+    settings = Settings(rag_top_k=500, rag_min_score=-1, rag_chat_min_score=-1)
     chunks, _ = retrieve_for_strategy(db, "Duygumu anlamıyorum", decision, settings)
     assert "duygu-kesfi" in {c.document_id for c in chunks}
-    assert not {c.heading for c in chunks} & set(ECHO_SECTIONS)
+    assert not {c.heading for c in chunks} & set(CHAT_SKIPPED_SECTIONS)
     assert {c.document_id for c in chunks}.isdisjoint(
         {"destekleyici-dinleme", "duygusal-dogrulama"}
     )
     # Başlık değişirse süzgeç sessizce boşa düşmesin.
     known = set(db.scalars(select(KbChunk.heading)))
-    assert set(ECHO_SECTIONS) <= known
+    assert set(CHAT_SKIPPED_SECTIONS) <= known

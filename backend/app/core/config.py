@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     rag_enabled: bool = True
     rag_top_k: int = 2
     rag_min_score: float = 0.3
+    # Gündelik sohbette bütün etiketler arandığı için eşik daha yüksektir.
+    rag_chat_min_score: float = 0.3
 
     # LLM'e bağlam olarak gönderilecek en fazla geçmiş mesaj sayısı (veri minimizasyonu)
     chat_history_limit: int = 30

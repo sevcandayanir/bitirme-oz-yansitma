@@ -472,7 +472,7 @@ def emotion_instruction(analysis: MessageAnalysis | None) -> str:
         for e in (analysis.olasi_duygular if analysis else [])
         if e in EMOTION_LABELS and EMOTION_LABELS[e] not in stated
     ]
-    lines = ["## Duygu yansıtma kuralı"]
+    lines = ["## Kullanıcının duyguları"]
     lines.append(
         "Kullanıcının bu mesajda söylediği duygular: "
         + (", ".join(stated) if stated else "yok (açıkça bir duygu söylemedi)")

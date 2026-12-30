@@ -145,7 +145,7 @@ ve bilgi tabanı araması kapalıdır. Risk değerlendirmesi ve güvenlik akış
 
 ## Ölçüm araçları
 
-- `python -m scripts.eval_dialogue`: sabit sohbet seti (`eval/sohbet_seti_tr.yaml`, 14 uydurma
+- `python -m scripts.eval_dialogue`: sabit sohbet seti (`eval/sohbet_seti_tr.yaml`, 15 uydurma
   konuşma). Aynı mesajları BDT adımları kapalı ve açıkken çalıştırır, yanıtları kör puanlanacak bir
   sayfada yan yana gösterir. Tekrar ölçütü yalnızca burada kullanılır, canlı sohbette çalışmaz;
 - `python -m scripts.run_experiments`: gerçek LLM ile deney konuşmaları (eval/deneyler_tr.yaml);

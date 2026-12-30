@@ -94,7 +94,7 @@ kurallar:
   - id: K8_kararsizlik
     kosul: {kararsizlik: true}
     strateji: motivasyonel_gorusme
-    gerekce: Değişim konusunda iki yönlü duygu; iki tarafı da yargılamadan yansıt.
+    gerekce: Değişim konusunda iki yönlü duygu; iki tarafı da yargılamadan ciddiye al.
     rag: [motivasyonel_gorusme]
 
   - id: K9_karar_verme
@@ -219,5 +219,5 @@ kurallar:
   - id: K20_varsayilan
     kosul: {}
     strateji: destekleyici_dinleme
-    gerekce: Özel bir durum yok; dinle, yansıt ve konuşmaya alan bırak.
+    gerekce: Özel bir durum yok; dinle ve anlattığı olayı merak et.
     rag: [destekleyici_yansitma]

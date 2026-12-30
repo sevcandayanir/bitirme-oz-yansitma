@@ -109,7 +109,7 @@ def test_checks_are_separated_by_layer():
 
 def test_whole_set_runs_and_cleans_up(db):
     plan = yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8"))
-    assert len(plan["konusmalar"]) == 14
+    assert len(plan["konusmalar"]) == 15
     runs = {v.name: run_variant(db, FakeLLM(), plan, v) for v in VARIANTS}
     assert db.query(User).count() == 0
     # Güvenlik metinleri adımlardan etkilenmez; k1'de 112 kendine zarar ifadesinde yeniden verilir.
@@ -139,7 +139,7 @@ def example_replies():
 
 def test_examples_pass_the_reply_rules_and_are_not_in_the_set():
     context = ValidationContext(strategy="destekleyici_dinleme")
-    assert len(example_replies()) == 13
+    assert len(example_replies()) == 14
     for reply in example_replies():
         result = check_rules(reply, context)
         # Sevcan'ın ilk örneğinde iki soru var; sözleri değiştirilmez, bot yine tek soru sorar.

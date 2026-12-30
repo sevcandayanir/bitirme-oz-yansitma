@@ -397,7 +397,7 @@ export function TracePanel({ conversationId, messageId }: Props) {
                     {trace.llm.profile_context ? ', profil bilgisi kullanıldı' : ', profil yok'}
                     {trace.llm.support_reminder ? ', destek hatırlatması eklendi' : ''}
                     {trace.llm.safety_check ? ', nazik güvenlik sorusu istendi' : ''}
-                    {trace.llm.no_question_turn ? ', bu yanıtta soru sorulmadı (yansıtma)' : ''}
+                    {trace.llm.no_question_turn ? ', önceki yanıt soruyla bitti (gerekmedikçe yeni soru yok)' : ''}
                     {trace.llm.interpersonal_instruction ? ', başkasına yönelik davranış talimatı eklendi' : ''}
                   </dd>
                 </>

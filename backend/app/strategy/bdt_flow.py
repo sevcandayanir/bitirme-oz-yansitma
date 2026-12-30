@@ -42,8 +42,8 @@ STEPS = {
     ),
     "inceleme": Step(
         "Kullanıcı düşüncesini söyledi; ona başka bir açıdan bakılır.",
-        "Kullanıcı düşüncesini söyledi. Doğru ya da yanlış deme; o düşünceye özel ve henüz"
-        " sormadığın tek bir soruyla başka bir açıyı merak et.",
+        "Kullanıcı düşüncesini söyledi. Onu tartışma, savunmak zorunda bırakma ve anlattığını"
+        " yeniden sorma; o düşünceye özel tek bir soruyla başka bir açıyı merak et.",
         ("sokratik_sorgulama", "bilissel_yeniden_degerlendirme"),
     ),
     "adim": Step(

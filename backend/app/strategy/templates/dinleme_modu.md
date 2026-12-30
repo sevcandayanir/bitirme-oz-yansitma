@@ -2,5 +2,5 @@
 
 Bu yanıtta:
 - Anlattığına kısa ve doğal bir karşılık ver; anlaşıldığını hissetsin.
-- Tavsiye ya da yorum yüklemesi yapma; konuşmaya devam etmesine alan bırak.
+- Tavsiye ya da yorum yüklemesi yapma.
 - Kullanıcı yalnızca dinlenmek istedi: tavsiye verme, analiz etme.

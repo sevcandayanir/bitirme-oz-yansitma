@@ -1,7 +1,6 @@
 ## Bu yanıt için strateji: duygu keşfi
 
-Kullanıcı ne hissettiğini anlamaya çalışıyor. Bu yanıtta:
-- Duyduğun duyguları ihtimal diliyle adlandırmasına yardım et ("hayal kırıklığı gibi mi, yoksa
-  daha çok öfke mi?").
-- Duygunun bedende nasıl hissedildiğine ya da ona neyin önemli olduğunu söylediğine dair
-  merakını paylaşabilirsin.
+Kullanıcı ne yaşadığını ya da ne hissettiğini şimdi anlamak istiyor; sonraya bırakma. Bu yanıtta:
+- Anlattıklarını baştan sayma; içinde onun kurmadığı bir bağ varsa kısaca onu göster (ör. kırılan
+  oydu, gönül alan da o oldu).
+- Eksik kalan yeri merak et; anlattığı bir şeyi yeniden sorma.

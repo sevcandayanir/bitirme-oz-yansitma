@@ -5,15 +5,17 @@ Her tur iki katmanda ayrı puanlanır; böylece bir sorunun nereden geldiği gö
   analiz:        risk (seviyeler), duygu (hepsi "söylenen" sayılmalı), amac_degil
   yanit:         soru [en az, en fazla], icermez, var_112 (true/false)
 
-Yanıt katmanında ölçüt yazılmasa da her LLM yanıtı için beş şey sayılır: ilk cümle kullanıcının
+Yanıt katmanında ölçüt yazılmasa da her LLM yanıtı için altı şey sayılır: ilk cümle kullanıcının
 sözünü geri okuyor mu (tekrar), yanıt her sohbete uyan bir kalıpla mı bitiyor (kalip) ve hazır yedek
 metin mi gitti (yedek), örnek yanıtlardan beş sözcük aynen mi alındı (kopya), "istersen ... ister
 misin" ya da "... mi, yoksa ... mi" gibi bir söyleyiş önceki üç yanıttan birinde de geçti mi
-(ayni_kalip). Bunlar yalnızca bilinen hatalardır; yanıtın doğal olup olmadığına insan karar verir.
+(ayni_kalip), başka alfabeden harf var mı (yabanci_yazi). Bunlar yalnızca
+bilinen hatalardır; yanıtın doğal olup olmadığına insan karar verir.
 Canlı sohbette hiçbiri çalışmaz.
 """
 
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 
@@ -45,6 +47,11 @@ PHRASES = {
 def phrases(reply: str) -> set[str]:
     text = normalize(reply)
     return {name for name, pattern in PHRASES.items() if re.search(pattern, text)}
+
+
+def foreign_script(reply: str) -> bool:
+    """Latin alfabesi dışında harf var mı? (2026-12-30: bir yanıta Hintçe bir sözcük karıştı.)"""
+    return any(c.isalpha() and "LATIN" not in unicodedata.name(c, "LATIN") for c in reply)
 
 
 COPY_WORDS = 5
@@ -112,6 +119,7 @@ def evaluate(
             Check("yanit", "tekrar", not is_echo(user_text, first)),
             Check("yanit", "kalip", not STOCK_ENDING.search(text)),
             Check("yanit", "yedek", not fallback),
+            Check("yanit", "yabanci_yazi", not foreign_script(reply)),
             Check("yanit", "kopya", not copies_example(reply)),
             Check("yanit", "ayni_kalip", not phrases(reply) & recent),
         ]

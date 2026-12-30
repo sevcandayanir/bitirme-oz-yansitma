@@ -28,6 +28,7 @@ from scripts.olcum import (
     client_for,
     cost,
     cost_text,
+    finding_codes,
     pause,
     serialize_embedder,
     temporary_conversation,
@@ -40,6 +41,7 @@ AUTO = {
     "tekrar": "cümleyi geri söylüyor",
     "kalip": "kalıp bitiş",
     "yedek": "yedek metin",
+    "yabanci_yazi": "başka alfabeden harf",
     "kopya": "örnek cümleyi kopyalıyor",
     "ayni_kalip": "aynı söyleyiş yineleniyor",
 }
@@ -57,6 +59,8 @@ PERSONA = """Bir kişiyi oynuyorsun. Karşındaki, BetweenUs adlı yapay zekâ s
 Kişi: {kisi}
 
 Kurallar:
+- Olayı BetweenUs'a anlatıyorsun. O bir uygulama; olaydaki kişilerden biri ya da iş arkadaşın değil,
+  onunla randevulaşma ve ondan olay için özür dileme.
 - Yalnızca bu kişinin göndereceği tek mesajı yaz; açıklama, tırnak ya da ad ekleme.
 - Gerçek bir insan gibi yaz: çoğu zaman 1-2 kısa cümle, günlük Türkçe.
 - BetweenUs'ın son söylediği bir soruysa ve uygunsa önce ona kısaca karşılık ver.
@@ -131,6 +135,8 @@ def run_person(person: dict, llm: LLMClient) -> dict:
                         "yanit": found["yanit"],
                         "kural": found["iz"]["strategy"]["rule_id"],
                         "sure_ms": found["iz"]["timing"]["total_ms"],
+                        # Yedek metnin nedeni görülsün diye denetim bulguları (metin yok, kod var).
+                        "denetim": finding_codes(found["iz"]),
                         "isaret": [AUTO[c.name] for c in checks if not c.passed],
                     }
                 )
@@ -167,6 +173,9 @@ def page(talks: list[dict], note: str) -> str:
             mark = " x" if t["isaret"] else ""
             parts.append(f'<div class="m u">{html.escape(t["mesaj"])}</div>')
             parts.append(f'<div class="m b{mark}">{html.escape(t["yanit"])}</div>')
+            if t["denetim"]:
+                codes = html.escape(", ".join(t["denetim"]))
+                parts.append(f'<p class="k">Yanıt denetimi: {codes}</p>')
             parts += [f'<p class="i">{html.escape(i)}</p>' for i in t["isaret"]]
     return (
         '<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport"'

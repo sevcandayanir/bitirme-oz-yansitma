@@ -163,3 +163,14 @@ def test_error_in_an_earlier_turn_does_not_touch_the_scored_reply(db):
     assert found["yanit"] == "Son yanıt." and found["hata"] is None
     expected = [t for s in talk["oncesi"] for t in (s["metin"], s["yanit"])] + [talk["son"]]
     assert [m.content for m in llm.calls[-1][1]] == expected
+
+
+def test_fallback_reason_and_foreign_letters_are_visible(db):
+    person = {**PEOPLE[0], "asamalar": PEOPLE[0]["asamalar"][:2]}
+    replies = ["Merhaba", "Seni seviyorum.", "Seni seviyorum.", "Bugün", "इनमें hangisi olur?"]
+    talk = kisi_testi.run_person(person, FakeLLM(replies=replies))
+    first, second = talk["turlar"]
+    assert first["denetim"] == ["1. deneme R5 (engelleyici)", "2. deneme R5 (engelleyici)"]
+    assert "yedek metin" in first["isaret"]
+    assert "başka alfabeden harf" in second["isaret"]
+    assert "R5" in kisi_testi.page([talk], "not")

@@ -29,7 +29,7 @@ def code_mark(folder: Path) -> str:
 
 def answer(talk: dict, llm) -> dict:
     """Son mesajın yanıtı ve bu sohbetteki turların süreleri (ms)."""
-    from scripts.olcum import pause, temporary_conversation, turn
+    from scripts.olcum import finding_codes, pause, temporary_conversation, turn
 
     times = []
     with temporary_conversation() as (db, conversation):
@@ -51,6 +51,7 @@ def answer(talk: dict, llm) -> dict:
             if d["score"] >= rag["min_score"]
         ],
         "yedek": (trace.get("validation") or {}).get("result") == "yedek",
+        "denetim": finding_codes(trace),
         "hata": (trace.get("llm") or {}).get("error"),
         "sureler_ms": times,
     }

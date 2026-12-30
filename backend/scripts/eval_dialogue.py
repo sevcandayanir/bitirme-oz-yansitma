@@ -27,6 +27,7 @@ COUNTED = {
     "ayni_kalip": "Aynı söyleyişi yinelemeyen",
     "kalip": "Kalıp cümle içermeyen",
     "yedek": "Yedek metin olmayan",
+    "yabanci_yazi": "Başka alfabeden harf içermeyen",
     "kopya": "Örnek cümleyi kopyalamayan",
 }
 

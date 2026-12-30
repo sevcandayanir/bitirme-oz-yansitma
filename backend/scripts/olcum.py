@@ -123,3 +123,9 @@ def turn(db, conversation, text: str, llm: LLMClient, fixed: str | None = None) 
         message.content, message.kind = fixed, "normal"
         db.commit()
     return found
+
+
+def finding_codes(trace: dict) -> list[str]:
+    """Yanıt denetiminin bulguları: "1. deneme R2 (engelleyici)" gibi."""
+    findings = (trace.get("validation") or {}).get("findings") or []
+    return [f"{f['attempt']}. deneme {f['code']} ({f['action']})" for f in findings]

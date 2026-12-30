@@ -128,7 +128,7 @@ def main() -> None:
     script = SCRIPT % json.dumps(form, ensure_ascii=False, indent=1)
     (args.klasor / "form.gs").write_text(script, encoding="utf-8")
     key_file.write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"{args.klasor / 'form.gs'} hazır ({len(key)} puan, {len(script) // 1024} KB).")
+    print(f"backend/{args.klasor / 'form.gs'} hazır ({len(key)} puan, {len(script) // 1024} KB).")
 
 
 if __name__ == "__main__":

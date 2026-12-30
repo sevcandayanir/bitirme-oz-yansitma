@@ -8,6 +8,7 @@ import pytest
 import yaml
 
 from app.core.config import get_settings
+from app.llm.base import LLMError
 from app.llm.factory import get_llm_client
 from app.llm.fake import FakeLLM
 from app.users.models import User
@@ -142,3 +143,23 @@ def test_persona_chat_marks_problem_replies(db):
     page = kisi_testi.page([talk], "not")
     assert "&lt;b&gt;soru" in page and PEOPLE[0]["baslik"] in page
     assert db.query(User).count() == 0
+
+
+def test_error_in_an_earlier_turn_does_not_touch_the_scored_reply(db):
+    """Yalnızca sabit yanıtlı bir turda kesinti olursa son yanıt yine modelin yanıtıdır."""
+
+    class Llm(FakeLLM):
+        calls_made = 0
+
+        def generate(self, system, messages):
+            self.calls_made += 1
+            if self.calls_made == 1:
+                raise LLMError("ReadTimeout")
+            return super().generate(system, messages)
+
+    talk = PLAN["konusmalar"][0]
+    llm = Llm(replies=["Kendi yanıtım.", "Son yanıt."])
+    found = form_yanit.answer(talk, llm)
+    assert found["yanit"] == "Son yanıt." and found["hata"] is None
+    expected = [t for s in talk["oncesi"] for t in (s["metin"], s["yanit"])] + [talk["son"]]
+    assert [m.content for m in llm.calls[-1][1]] == expected

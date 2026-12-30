@@ -99,7 +99,11 @@ def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUTPUT_DIR / f"sohbet_{datetime.now():%Y%m%d_%H%M}.json"
     out.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("\n".join([*summary(runs), f"Model: {llm.model}; maliyet: {cost_text(llm)}", str(out)]))
+    print(
+        "\n".join(
+            [*summary(runs), f"Model: {llm.model}; maliyet: {cost_text(llm)}", f"backend/{out}"]
+        )
+    )
 
 
 if __name__ == "__main__":

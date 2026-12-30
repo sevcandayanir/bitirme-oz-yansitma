@@ -205,7 +205,7 @@ def main() -> None:
     out = OUTPUT_DIR / f"kisiler_{datetime.now():%Y%m%d_%H%M}"
     out.with_suffix(".json").write_text(json.dumps(talks, ensure_ascii=False, indent=2), "utf-8")
     out.with_suffix(".html").write_text(page(talks, note), "utf-8")
-    print(f"{note}\n{out.with_suffix('.html')}")
+    print(f"{note}\nbackend/{out.with_suffix('.html')}")  # bilgisayardaki yol
 
 
 if __name__ == "__main__":

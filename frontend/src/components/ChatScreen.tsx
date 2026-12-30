@@ -314,7 +314,7 @@ export function ChatScreen({ freshLogin, onStarted, onLogout, onOpenProfile }: P
             <div className="empty">
               <Scene shift={210}>
                 <p className={greeting ? 'greeting recall' : 'greeting'}>{greeting ?? 'Merhaba, bugün nasılsın?'}</p>
-                <p>Aklından geçenleri yazarak başlayabilirsin.</p>
+                {!greeting && <p>Aklından geçenleri yazarak başlayabilirsin.</p>}
               </Scene>
               <div className="starters">
                 {STARTERS.map((s) => (

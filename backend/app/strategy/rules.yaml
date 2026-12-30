@@ -153,7 +153,8 @@ kurallar:
     rag: [duygu_kesfi]
 
   - id: K14b_soylenen_ofke
-    kosul: {duygu: [ofke], carpitma_var: false}
+    # BDT adımı sürüyorsa söylenen öfke akışı kesmez.
+    kosul: {duygu: [ofke], carpitma_var: false, bdt_asama: [anlama]}
     strateji: duygu_kesfi
     gerekce: >-
       Kullanıcı öfke ya da sinirlenmeyi kendi sözüyle söyledi; onun kelimesi üzerinden keşfet,
@@ -178,18 +179,6 @@ kurallar:
     hipotez: false
     sablon: davranis_kesfi
 
-  - id: K16_carpitma
-    kosul: {carpitma_var: true, yogunluk_degil: [yuksek]}
-    strateji: sokratik_sorgulama
-    gerekce: Olası bilişsel çarpıtma var ve duygu yönetilebilir düzeyde; düşünceyi birlikte incele.
-    rag: [sokratik_sorgulama, bilissel_yeniden_degerlendirme, oz_sefkat]
-
-  - id: K17_duyguyu_anlamak
-    kosul: {amac: [duyguyu_anlamak]}
-    strateji: duygu_kesfi
-    gerekce: Kullanıcı ne hissettiğini anlamak istiyor; duyguyu adlandırmaya yardım et.
-    rag: [duygu_kesfi, oz_farkindalik]
-
   - id: K18_bilgi
     kosul: {amac: [bilgi_almak]}
     strateji: psikoegitim
@@ -198,47 +187,27 @@ kurallar:
     # aranabilir; hangisinin getirileceğine anlam benzerliği karar verir.
     rag: [psikoegitim, davranissal_aktivasyon, problem_cozme]
 
+  # BDT esinli adımlar: düşünceyi fark etme, başka açı, küçük adım. Hangi adımda olunduğunu ve
+  # adımın talimatını kod belirler (app/strategy/bdt_flow.py). İzin sorusu yoktur (Sevcan,
+  # 2026-12-30). Tanı, tedavi ve "terapist" rolü yok.
+  - id: K16_bdt
+    kosul: {risk: [low], bdt_asama: [dusunce, inceleme, adim], analiz_yok: false}
+    strateji: oz_farkindalik_bdt
+    gerekce: BDT esinli adım.
+    rag: []
+    hipotez: false
+
+  - id: K17_duyguyu_anlamak
+    kosul: {amac: [duyguyu_anlamak]}
+    strateji: duygu_kesfi
+    gerekce: Kullanıcı ne hissettiğini anlamak istiyor; duyguyu adlandırmaya yardım et.
+    rag: [duygu_kesfi, oz_farkindalik]
+
   - id: K19_analiz_yok
     kosul: {analiz_yok: true}
     strateji: destekleyici_dinleme
     gerekce: Mesaj analiz edilemedi; en güvenli varsayılan olan destekleyici dinleme.
     rag: []
-
-  # BDT esinli yansıtma (PR A, Sevcan 2026-12-18, danışman onayladı). Yalnızca düşük riskte ve
-  # daha özel bir kural tutmadığında. Adım geçişleri kodda (app/strategy/bdt_flow.py); kurallar
-  # yalnızca o adımın şablonunu seçer. Tanı, tedavi ve "terapist" rolü yok.
-  - id: K19b_bdt_onay
-    kosul: {risk: [low], bdt_asama: [onay], analiz_yok: false}
-    strateji: oz_farkindalik_bdt
-    sablon: bdt_onay
-    gerekce: Kullanıcı yeterince dinlendi; düşünceyi birlikte incelemek için izin istenir.
-    rag: []
-    hipotez: false
-
-  - id: K19c_bdt_dusunce
-    kosul: {risk: [low], bdt_asama: [dusunce], analiz_yok: false}
-    strateji: oz_farkindalik_bdt
-    sablon: bdt_dusunce
-    gerekce: İzin verildi; durumla duygu arasındaki düşünce merak edilir.
-    rag: [psikoegitim]
-    hipotez: false
-
-  - id: K19d_bdt_inceleme
-    kosul: {risk: [low], bdt_asama: [inceleme], analiz_yok: false}
-    strateji: sokratik_sorgulama
-    sablon: bdt_inceleme
-    gerekce: Düşünce söylendi; kanıtları ve başka açıklamaları birlikte incele.
-    rag: [sokratik_sorgulama, bilissel_yeniden_degerlendirme]
-    hipotez: false
-
-  - id: K19e_bdt_adim
-    kosul: {risk: [low], bdt_asama: [adim], analiz_yok: false}
-    strateji: oz_farkindalik_bdt
-    sablon: bdt_kucuk_adim
-    gerekce: Düşünce incelendi; kullanıcının seçeceği küçük bir deneme konuşulur.
-    # İki doküman da "Kullanım koşulu" bölümünde bu adımı (bdt_kucuk_adim) anıyor.
-    rag: [davranissal_aktivasyon, problem_cozme]
-    hipotez: false
 
   - id: K20_varsayilan
     kosul: {}

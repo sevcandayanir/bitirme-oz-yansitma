@@ -38,7 +38,6 @@ StrategyName = Literal[
     "duygusal_dogrulama",
     "oz_sefkat_bdt",
     "oz_farkindalik_bdt",
-    "sokratik_sorgulama",
     "duygu_kesfi",
     "destekleyici_dinleme",
 ]
@@ -65,7 +64,7 @@ class Facts:
     ) -> None:
         self.risk_level = risk_level
         self.victim = victim
-        self.bdt_phase = bdt_phase
+        self.bdt_phase = bdt_phase or "anlama"
         self.analysis = analysis
         self.evidence = {e.mechanism: e for e in evidence if e.basis is not None}
         self.listening_mode = listening_mode

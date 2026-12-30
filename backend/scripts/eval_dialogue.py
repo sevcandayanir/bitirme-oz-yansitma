@@ -2,14 +2,11 @@
 
 Kullanım (Docker):
   docker compose exec backend python -m scripts.eval_dialogue
-  docker compose exec backend python -m scripts.eval_dialogue --stages 0 1 2 3
+  docker compose exec backend python -m scripts.eval_dialogue --all
 
-Seçenek verilmezse kısa karşılaştırma çalışır: 1. ve 2. aşama ile onun üstüne Sevcan'ın örnek
-yanıtları, sette "puanla" işareti olan 10 yanıtta karşılaştırılır (20 puan); o yanıtlardan sonraki
-mesajlar çalışmaz.
-
---stages verilirse setin tamamı o aşamalarla çalışır. Aşamalar app/orchestrator/reply_stages.py
-başında açıklanır (0: bugünkü talimatlar). Risk katmanları ve cümleler hepsinde aynıdır.
+Sohbetin bugünkü hâli iki kez çalışır: BDT esinli adımlar kapalı ve açık (app/strategy/bdt_flow.py).
+Seçenek verilmezse yalnızca sette "puanla" işareti olan 10 yanıt karşılaştırılır (20 puan); o
+yanıtlardan sonraki mesajlar çalışmaz. --all setin tamamını çalıştırır.
 
 Rapor eval/sonuclar/sohbet_<tarih-saat>.html dosyasına yazılır ve tarayıcıda açılır. Yanıtlar her
 konuşmada farklı bir sırayla A, B... diye durur. Puanlar verildikten sonra sayfanın sonundaki düğme
@@ -44,18 +41,10 @@ from app.llm.base import LLMClient
 from app.llm.factory import get_llm
 from app.orchestrator.models import PipelineTrace
 from app.orchestrator.pipeline import handle_message
-from app.orchestrator.reply_stages import EXAMPLES, STAGES
 from app.users.models import User
 
 DEFAULT_FILE = Path("eval/sohbet_seti_tr.yaml")
 OUTPUT_DIR = Path("eval/sonuclar")
-STAGE_NAMES = {
-    0: "Bugünkü hâl",
-    1: "1. aşama",
-    2: "1. ve 2. aşama",
-    3: "1., 2. ve 3. aşama",
-    EXAMPLES: "Örnek yanıtlarla",
-}
 COUNTED = {
     "tekrar": "Tekrarla başlamayan",
     "ayni_kalip": "Aynı söyleyişi yinelemeyen",
@@ -76,7 +65,10 @@ PRICES = {
 @dataclass(frozen=True)
 class Variant:
     name: str
-    stage: int
+    bdt: bool
+
+
+VARIANTS = [Variant("BDT adımları kapalı", False), Variant("BDT adımlarıyla", True)]
 
 
 def shorten(plan: dict) -> dict:
@@ -138,7 +130,7 @@ def run_variant(
                     conversation,
                     step["metin"],
                     llm,
-                    reply_stage=variant.stage,
+                    bdt=variant.bdt,
                 ).assistant_message
                 trace = db.scalar(
                     select(PipelineTrace.data).where(PipelineTrace.message_id == message.id)
@@ -285,7 +277,7 @@ def main() -> None:
     parser.add_argument("--only", nargs="+", help="yalnızca bu konuşmalar (ör. t1 a1)")
     parser.add_argument("--max-usd", type=float, default=1.0)
     parser.add_argument("--sequential", action="store_true", help="kota sınırı varsa sırayla çalış")
-    parser.add_argument("--stages", nargs="+", type=int, choices=STAGES, help="setin tamamı")
+    parser.add_argument("--all", action="store_true", help="setin tamamı")
     args = parser.parse_args()
 
     plan = yaml.safe_load(args.file.read_text(encoding="utf-8"))
@@ -293,11 +285,8 @@ def main() -> None:
         plan["konusmalar"] = [t for t in plan["konusmalar"] if t["id"] in args.only]
     settings = get_settings()
     llm = get_llm()
-    if args.stages:
-        variants = [Variant(STAGE_NAMES[s], s) for s in args.stages]
-    else:
+    if not args.all:
         plan = shorten(plan)
-        variants = [Variant(STAGE_NAMES[s], s) for s in (2, EXAMPLES)]
 
     if settings.rag_enabled:
         serialize_embedder()
@@ -308,8 +297,8 @@ def main() -> None:
             return run_variant(db, llm, plan, variant, lambda: (cost(llm) or 0) < args.max_usd)
 
     print("Konuşmalar çalışıyor; birkaç dakika sürebilir...", flush=True)
-    with ThreadPoolExecutor(max_workers=1 if args.sequential else len(variants)) as pool:
-        runs = dict(zip((v.name for v in variants), pool.map(job, variants), strict=True))
+    with ThreadPoolExecutor(max_workers=1 if args.sequential else len(VARIANTS)) as pool:
+        runs = dict(zip((v.name for v in VARIANTS), pool.map(job, VARIANTS), strict=True))
 
     total = cost(llm)
     notes = [
@@ -321,7 +310,7 @@ def main() -> None:
     stamp = f"{datetime.now():%Y%m%d_%H%M}"
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUTPUT_DIR / f"sohbet_{stamp}.html"
-    page = report(plan, runs, notes, seed=random.randrange(10**6), short=not args.stages)
+    page = report(plan, runs, notes, seed=random.randrange(10**6), short=not args.all)
     out.write_text(page, encoding="utf-8")
     raw = {
         name: {

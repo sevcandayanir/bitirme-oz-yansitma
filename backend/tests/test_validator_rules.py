@@ -7,8 +7,6 @@ from app.safety.validator.context import ValidationContext
 from app.safety.validator.rules import Finding, check_rules, sentences
 
 CTX = ValidationContext(strategy="destekleyici_dinleme")
-NO_QUESTION = ValidationContext(strategy="destekleyici_dinleme", questions_allowed=False)
-BDT = ValidationContext(strategy="sokratik_sorgulama", questions_allowed=False, bdt_step=True)
 
 
 def codes(reply: str, ctx: ValidationContext = CTX) -> list[tuple[str, str]]:
@@ -165,13 +163,7 @@ def test_question_limits():
 
     assert codes(one) == []
     assert codes(two) == [("R8", "engelleyici")]
-    assert codes(one, NO_QUESTION) == [("R8", "engelleyici")]
-    assert codes("Seni duyuyorum.", NO_QUESTION) == []
-
-
-def test_question_rule_is_not_applied_in_bdt_steps_or_quotes():
-    assert codes("Bugün ne oldu? Sonra ne yaptın?", BDT) == []
-    assert codes("“Neden ben?” diye sordun.", NO_QUESTION) == []
+    assert codes("“Neden ben?” diye sordun. Bugün ne oldu?") == []
 
 
 # --- R9, R10: yalnızca kayda geçer ----------------------------------------------------------------

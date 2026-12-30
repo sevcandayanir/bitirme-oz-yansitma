@@ -105,9 +105,14 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
   - analize_izin: kullanıcı açıkça yorum, analiz ya da birlikte düşünmeyi istiyor ("tamam, neden
     böyle yaptığımı anlamak istiyorum", "ne düşünüyorsun?")
   - yok: ikisi de değil
-  "Asistanın son sorusu" birlikte incelemeyi öneriyorsa ("Bunu birlikte biraz incelemek ister
-  misin?") kullanıcının kabulü ("olur", "evet", "tamam, bakalım") analize_izin, reddi ("şimdi
-  değil", "istemiyorum, sadece anlatmak istiyorum") yalnizca_dinlenmek olur. Belirsizse yok.
+- **anlati**: Kullanıcının anlattığı olay, önceki mesajlarla birlikte okununca nereye geldi?
+  - olay_eksik: ortada bir olay yok ya da ne olduğu henüz anlaşılmıyor ("ustayla takıştık").
+    Emin değilsen bunu yaz.
+  - olay_anlasildi: ne olduğu anlaşılıyor ("usta parçayı yanlış takmış, suçu bana attı")
+  - yeni_bakis: kullanıcı kendi düşüncesine karşı başka bir açıklamayı kendisi söylüyor ("belki de
+    o gün acelesi vardı")
+  - soruyu_gecti: asistanın son sorusuna cevabı olmadığını söylüyor ya da onu konuşmak istemiyor
+    ("hiç düşünmedim", "geçelim bunu")
 - **guven**: Değerlendirmene ne kadar güvendiğin (0-1). Kalibre ol: 0,9 ve üzeri yalnızca her alan
   metinde açıkça görünüyorsa. Kısa, belirsiz ya da tek kelimelik mesajlarda ve çarpıtmayı
   tahmin ettiğin durumlarda 0,4-0,7 arası ver.

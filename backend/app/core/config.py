@@ -6,7 +6,7 @@ Gizli bilgiler (API anahtarları, parolalar) koda asla yazılmaz.
 
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "gelistirme-icin-guvensiz-anahtar-degistirin"
@@ -34,8 +34,6 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = "gemini-3.1-flash-lite"
     llm_temperature: float = 0.7
-    # GEÇİCİ: yanıt talimatını sadeleştirme aşaması (0-4; app/orchestrator/reply_stages.py).
-    reply_stage: int = Field(default=4, ge=0, le=4)
     llm_timeout_seconds: float = 30
     # "Düşünme" seviyesi. Gemini 3: minimal, low, medium, high. OpenAI: none, low, medium, high.
     # Desteklemeyen modelde boş bırakın.

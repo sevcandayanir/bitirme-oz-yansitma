@@ -59,7 +59,8 @@ def copies_example(reply: str) -> bool:
         words = re.findall(r"\w+", normalize(text))
         return {tuple(words[i : i + COPY_WORDS]) for i in range(len(words) - COPY_WORDS + 1)}
 
-    lines = load_prompt("ornek_yanitlar_tr").splitlines()
+    names = ("ornek_yanitlar_tr", "ornek_bdt_sohbeti_tr")
+    lines = [line for name in names for line in load_prompt(name).splitlines()]
     examples = [x.split(": ", 1)[1] for x in lines if x.startswith(("Yanıt: ", "Devamında: "))]
     return bool(runs(reply) & set().union(*map(runs, examples)))
 

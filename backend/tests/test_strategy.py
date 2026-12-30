@@ -61,10 +61,7 @@ def analysis(**fields) -> MessageAnalysis:
 # --- Her kural kendi stratejisini seçer ---------------------------------------------------
 
 BDT_CASE_PHASES = {
-    "K19b_bdt_onay": "onay",
-    "K19c_bdt_dusunce": "dusunce",
-    "K19d_bdt_inceleme": "inceleme",
-    "K19e_bdt_adim": "adim",
+    "K16_bdt": "dusunce",
 }
 
 RULE_CASES = [
@@ -113,14 +110,10 @@ RULE_CASES = [
         analysis(kisilerarasi_etki="olumsuz_davranis"),
         "oz_farkindalik_bdt",
     ),
-    ("K16_carpitma", "low", analysis(carpitma="asiri_genelleme"), "sokratik_sorgulama"),
+    ("K16_bdt", "low", analysis(carpitma="asiri_genelleme"), "oz_farkindalik_bdt"),
     ("K17_duyguyu_anlamak", "low", analysis(konusma_amaci="duyguyu_anlamak"), "duygu_kesfi"),
     ("K18_bilgi", "low", analysis(konusma_amaci="bilgi_almak"), "psikoegitim"),
     ("K19_analiz_yok", "low", None, "destekleyici_dinleme"),
-    ("K19b_bdt_onay", "low", analysis(), "oz_farkindalik_bdt"),
-    ("K19c_bdt_dusunce", "low", analysis(), "oz_farkindalik_bdt"),
-    ("K19d_bdt_inceleme", "low", analysis(), "sokratik_sorgulama"),
-    ("K19e_bdt_adim", "low", analysis(), "oz_farkindalik_bdt"),
     ("K20_varsayilan", "low", analysis(), "destekleyici_dinleme"),
     (
         "K20_varsayilan",
@@ -206,8 +199,8 @@ PRIORITY_CASES = [
         analysis(kisilerarasi_etki="olumsuz_davranis", carpitma="zihin_okuma"),
         "K15_olumsuz_davranis",
     ),
-    # Çarpıtma, bilgi isteğinden önce gelir.
-    ("low", analysis(carpitma="hep_ya_da_hic", konusma_amaci="bilgi_almak"), "K16_carpitma"),
+    # Soru soran kullanıcıya önce cevap verilir.
+    ("low", analysis(carpitma="hep_ya_da_hic", konusma_amaci="bilgi_almak"), "K18_bilgi"),
 ]
 
 
@@ -328,16 +321,15 @@ def analysis_json(**fields) -> str:
 def test_strategy_template_reaches_system_prompt(
     client, auth_headers, conversation_id, fake_llm, db
 ):
-    fake_llm.analyses = [analysis_json(carpitma="asiri_genelleme")]
-    fake_llm.replies = ["Bu düşünceyi birlikte inceleyebiliriz."]
+    fake_llm.analyses = [analysis_json(kararsizlik=True)]
 
-    send(client, auth_headers, conversation_id, "Hiçbir zaman iş bulamayacağım.")
+    send(client, auth_headers, conversation_id, "Kalsam mı gitsem mi bilemiyorum.")
 
     system, _ = fake_llm.calls[0]
-    assert "Bu yanıt için strateji: Sokratik sorgulama" in system
+    assert selector.instructions("motivasyonel_gorusme") in system
     trace = last_trace(db)
-    assert trace["strategy"]["strategy"] == "sokratik_sorgulama"
-    assert trace["strategy"]["rule_id"] == "K16_carpitma"
+    assert trace["strategy"]["strategy"] == "motivasyonel_gorusme"
+    assert trace["strategy"]["rule_id"] == "K8_kararsizlik"
 
 
 def test_crisis_trace_records_safety_strategy(client, auth_headers, conversation_id, fake_llm, db):
@@ -713,7 +705,6 @@ def test_rejected_hypothesis_is_not_evidence_again(
     assert hypotheses_rows(db)["kiskanclik"].status == "reddedildi"
 
 
-@pytest.mark.usefixtures("old_instructions")
 def test_unverified_hypothesis_expires_after_window(
     client, auth_headers, conversation_id, fake_llm, db
 ):
@@ -734,7 +725,6 @@ def test_fit_note_explains_change():
     assert "duygu: kiskanclik (bu mesaj)" in changed.kanitlar
 
 
-@pytest.mark.usefixtures("old_instructions")
 def test_old_hypothesis_does_not_override_question_skipping(
     client, auth_headers, conversation_id, fake_llm, db
 ):
@@ -745,7 +735,7 @@ def test_old_hypothesis_does_not_override_question_skipping(
     send(client, auth_headers, conversation_id, "Bilmiyorum.")
 
     system, _ = fake_llm.calls[1]
-    assert "Bu yanıtta soru sorma" in system
+    assert "Önceki yanıtın soruyla bitti" in system
     assert "tek bir soru sorabilirsin" not in system
 
 

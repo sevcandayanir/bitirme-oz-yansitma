@@ -1,8 +1,7 @@
 # Yedek yanıtlar (Aşama 7, PR 7b). İki aday da denetimden kalırsa LLM yanıtı yerine gönderilir.
 # TASLAK: metinler danışman onayından geçmelidir.
 #
-# metin: her zaman gönderilir ve soru içermez.
-# soru:  yalnızca o turda soru sorulabiliyorsa metnin sonuna eklenir.
+# metin soru içermez; soru metnin sonuna eklenir.
 # 112 yazılmaz; destek hatırlatmasını gerektiğinde kod ekler. Metinler kullanıcı adına duygu
 # tahmin etmez ve R1-R10 kurallarından geçer (tests/test_validation_flow.py denetler).
 
@@ -44,7 +43,6 @@ stratejiler:
   duygu_kesfi: kesif
   oz_farkindalik_bdt: kesif
   oz_sefkat_bdt: kesif
-  sokratik_sorgulama: kesif
   deger_ihtiyac_kesfi: karar
   motivasyonel_gorusme: karar
   sinir_yaniti: sinir

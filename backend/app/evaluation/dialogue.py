@@ -61,7 +61,7 @@ def copies_example(reply: str) -> bool:
 
     names = ("ornek_yanitlar_tr", "ornek_bdt_sohbeti_tr")
     lines = [line for name in names for line in load_prompt(name).splitlines()]
-    examples = [x.split(": ", 1)[1] for x in lines if x.startswith(("Yanıt: ", "Devamında: "))]
+    examples = [x.split(": ", 1)[1] for x in lines if x.startswith("Yanıt: ")]
     return bool(runs(reply) & set().union(*map(runs, examples)))
 
 

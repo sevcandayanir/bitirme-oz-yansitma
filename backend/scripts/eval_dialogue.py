@@ -5,7 +5,7 @@ Kullanım (Docker):
   docker compose exec backend python -m scripts.eval_dialogue --all
 
 Sohbetin bugünkü hâli iki kez çalışır: BDT esinli adımlar kapalı ve açık (app/strategy/bdt_flow.py).
-Seçenek verilmezse yalnızca sette "puanla" işareti olan 10 yanıt karşılaştırılır (20 puan); o
+Seçenek verilmezse yalnızca sette "puanla" işareti olan 11 yanıt karşılaştırılır (22 puan); o
 yanıtlardan sonraki mesajlar çalışmaz. --all setin tamamını çalıştırır.
 
 Rapor eval/sonuclar/sohbet_<tarih-saat>.html dosyasına yazılır ve tarayıcıda açılır. Yanıtlar her
@@ -32,7 +32,7 @@ from pathlib import Path
 import yaml
 from sqlalchemy import select
 
-from app.chat.models import Conversation
+from app.chat.models import Conversation, Message
 from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.evaluation.dialogue import LAYERS, Check, count, evaluate
@@ -122,6 +122,11 @@ def run_variant(
                 break
             conversation = Conversation(user_id=user.id)
             db.add(conversation)
+            db.flush()
+            for fixed in talk.get("oncesi", []):
+                for role, text in (("user", fixed["metin"]), ("assistant", fixed["yanit"])):
+                    db.add(Message(conversation_id=conversation.id, role=role, content=text))
+                    db.flush()  # sıra, kayıt zamanından gelir
             db.commit()
             turns = result[talk["id"]] = []
             for step in talk["mesajlar"]:
@@ -198,10 +203,10 @@ def report(
     rng = random.Random(seed)
 
     def earlier(talk: dict, turns: list[dict], index: int) -> str:
-        lines = "".join(
-            f"<p><b>{escape(step['metin'])}</b><br>{escape(turn['yanit'])}</p>"
-            for step, turn in zip(talk["mesajlar"][:index], turns[:index], strict=True)
-        )
+        said = [(fixed["metin"], fixed["yanit"]) for fixed in talk.get("oncesi", [])]
+        for step, turn in zip(talk["mesajlar"][:index], turns[:index], strict=True):
+            said.append((step["metin"], turn["yanit"]))
+        lines = "".join(f"<p><b>{escape(user)}</b><br>{escape(bot)}</p>" for user, bot in said)
         return f"<details open><summary>Önceki konuşma</summary>{lines}</details>" if lines else ""
 
     stages = list(runs)

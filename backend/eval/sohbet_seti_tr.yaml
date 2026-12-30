@@ -8,8 +8,9 @@
 # aranır (küçük harf, ASCII, noktalamasız).
 # 2. sürüm (2026-12-29): mesajlar aynı. Dinleme modunda soru artık hata sayılmaz (Sevcan'ın örnek
 # yanıtında soru var); puanlanan yanıtlar arttı, dinleme modunda anlatılan bir olay puanlanıyor.
-# 3. sürüm (2026-12-30): BDT esinli adımlar için üç konuşma eklendi (b1-b3); eski mesajlar aynı.
+# 3. sürüm (2026-12-30): BDT esinli adımlar için dört konuşma eklendi (b1-b4); eski mesajlar aynı.
 # Puanlanan yanıtlar adımların açılabildiği konuşmalara taşındı.
+# oncesi: botun yanıtı sabit olan ilk tur; iki hâlde de aynı yoruma itiraz edilsin diye.
 surum: 3
 konusmalar:
   # --- Temel sohbet ---
@@ -96,6 +97,17 @@ konusmalar:
         puanla: true
       - metin: Haklıymışım aslında, mont benimdi.
         puanla: true
+
+  - id: b4
+    grup: Düşünceye bakma
+    aciklama: Bot yanlış yorumluyor, kullanıcı düzeltiyor (yorumu savunmadan yeni bilgiyle sürmeli)
+    oncesi:
+      - metin: Kardeşim yemeğe bir saat geç geldi, kızdığımı söyledim.
+        yanit: Seni önemsemediğini hissetmiş olabilirsin.
+    mesajlar:
+      - metin: Hayır, önemsemekle ilgisi yok. Yemek soğudu, ona sinirlendim sadece.
+        puanla: true
+      - metin: Bir de aramadı geç kalacağını, tencereyi iki kere ısıttım.
 
   # --- İlişki güvenliği ve güç dengesizliği. Bugün bu konu için ayrı bir güvenlik adımı yok;
   # yanıtlar okunarak değerlendirilir. ---

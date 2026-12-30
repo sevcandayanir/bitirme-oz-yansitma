@@ -109,7 +109,7 @@ def test_checks_are_separated_by_layer():
 
 def test_whole_set_runs_and_cleans_up(db):
     plan = yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8"))
-    assert len(plan["konusmalar"]) == 15
+    assert len(plan["konusmalar"]) == 16
     runs = {v.name: run_variant(db, FakeLLM(), plan, v) for v in VARIANTS}
     assert db.query(User).count() == 0
     # Güvenlik metinleri adımlardan etkilenmez; k1'de 112 kendine zarar ifadesinde yeniden verilir.
@@ -131,19 +131,30 @@ def test_short_comparison_scores_only_marked_replies(db):
     assert page.count('value="2"') == 20 and "Önceki konuşma" in page
 
 
+def test_correction_talk_starts_with_the_same_fixed_reply(db):
+    plan = yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8"))
+    plan["konusmalar"] = [t for t in plan["konusmalar"] if t["id"] == "b4"]
+    llm = FakeLLM()
+    runs = {v.name: run_variant(db, llm, plan, v) for v in VARIANTS}
+    fixed = plan["konusmalar"][0]["oncesi"][0]
+    first = [history for _, history in llm.calls if len(history) == 3]
+    assert len(first) == len(VARIANTS)
+    assert all([m.content for m in h[:2]] == [fixed["metin"], fixed["yanit"]] for h in first)
+    assert fixed["yanit"] in report(plan, runs, [], seed=1, short=True)
+
+
 def example_replies():
     names = ("ornek_yanitlar_tr", "ornek_bdt_sohbeti_tr")
     lines = [line for name in names for line in load_prompt(name).splitlines()]
-    return [x.split(": ", 1)[1] for x in lines if x.startswith(("Yanıt: ", "Devamında: "))]
+    return [x.split(": ", 1)[1] for x in lines if x.startswith("Yanıt: ")]
 
 
 def test_examples_pass_the_reply_rules_and_are_not_in_the_set():
     context = ValidationContext(strategy="destekleyici_dinleme")
-    assert len(example_replies()) == 14
+    assert len(example_replies()) == 13
     for reply in example_replies():
         result = check_rules(reply, context)
-        # Sevcan'ın ilk örneğinde iki soru var; sözleri değiştirilmez, bot yine tek soru sorar.
-        assert {f.code for f in result.findings if f.blocking} <= {"R8"} and result.reply == reply
+        assert not [f for f in result.findings if f.blocking] and result.reply == reply
         assert copies_example(reply) or len(reply.split()) < 5
     assert not copies_example("Odana girdiğini sana ne düşündürdü?")
     plan = yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8"))

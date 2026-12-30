@@ -5,11 +5,12 @@ konu: teknik
 stratejiler: [sokratik_sorgulama]
 kaynaklar:
   - "Overholser, J. C., & Beale, E. (2023). The art and science behind Socratic questioning and guided discovery: A research review. Psychotherapy Research, 33(7), 946–956."
-  - "Türkçapar, M. H., Kahraman, M. S., & Sargın, A. E. (2015). Guided discovery with Socratic questioning. Journal of Cognitive Behavioral Psychotherapies and Research, 4(1), 47–53."
+  - "Türkçapar, M. H., Kahraman, M. S., & Sargın, A. E. (2015). Guided discovery with Socratic questioning. Bilişsel Davranışçı Psikoterapi ve Araştırmalar Dergisi, 4(1), 47–53."
   - "Beck, J. S. (2021). Cognitive behavior therapy: Basics and beyond (3rd ed.). Guilford Press."
 durum: gozden_gecirildi
 gozden_geciren: Gökhan Altan
 surum: 1
+kunye_dogrulandi: true
 ---
 
 # Sokratik sorgulama ve yönlendirilmiş keşif

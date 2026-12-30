@@ -11,7 +11,7 @@ durum: gozden_gecirildi
 gozden_geciren: Gökhan Altan
 surum: 1
 sablon: 2
-kunye_dogrulandi: false
+kunye_dogrulandi: true
 ---
 
 # Davranışsal aktivasyon (etkinlik ve ruh hali)

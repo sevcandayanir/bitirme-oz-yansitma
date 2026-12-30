@@ -26,7 +26,7 @@ verisi bulunan kısa bir Markdown dosyasıdır. İçe aktarma: `python -m script
 | `gozden_geciren` | hayır | Gözden geçiren kişinin adı |
 | `surum` | evet | Tam sayı; içerik değişince artırılır |
 | `sablon` | hayır | `1` (varsayılan) veya `2`. Şablon 2'de aşağıdaki bölümler zorunludur |
-| `kunye_dogrulandi` | hayır | Künyeler asıl kaynaktan kontrol edilince `true` yapılır |
+| `kunye_dogrulandi` | hayır | Künyeler (yazar, yıl, dergi, cilt, sayfa, yayınevi) yayın kayıtlarıyla karşılaştırılınca `true` yapılır. Metnin kaynağa uygunluğunu göstermez |
 
 ## Doküman şablonu 2 (Aşama 6 revizyonu)
 Yeni dokümanlar şu bölümleri içerir (ek bölümler serbesttir):

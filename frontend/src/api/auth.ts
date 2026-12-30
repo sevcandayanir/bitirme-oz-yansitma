@@ -35,7 +35,8 @@ export function privacyNotice(info: PrivacyInfo): { title: string; text: string 
     {
       title: 'Hangi veriler',
       text:
-        'Takma adın, şifrelenmiş parolan, isteğe bağlı doldurduğun profil bilgileri, sohbet ' +
+        'Takma adın, şifrelenmiş parolan, isteğe bağlı doldurduğun profil bilgileri ve ' +
+        'yaptıysan kısa tanışma testi yanıtların, sohbet ' +
         'mesajların, açarsan önceki sohbetlerinden tutulan kısa not, sistemin risk ' +
         'değerlendirmesi, günlük kullanım süren ve verdiğin onayların kaydı. Gerçek adını, ' +
         'e-postanı ve telefonunu istemiyoruz. Yazdıkların ruh sağlığınla ilgili bilgi içerebilir.',
@@ -49,7 +50,8 @@ export function privacyNotice(info: PrivacyInfo): { title: string; text: string 
     {
       title: 'Kime gidiyor',
       text:
-        'Yanıtın üretilebilmesi için mesajların ve doldurduysan profil bilgilerin yurt dışındaki ' +
+        'Yanıtın üretilebilmesi için mesajların ve doldurduysan profil bilgilerin ve ' +
+        'tanışma testi yanıtların yurt dışındaki ' +
         `${name} yapay zekâ hizmetine gönderilir. Sistemin kriz ifadesi olarak tanıdığı bazı ` +
         'mesajlar gönderilmez, ama bunun her mesajda çalışacağı garanti edilemez.',
     },

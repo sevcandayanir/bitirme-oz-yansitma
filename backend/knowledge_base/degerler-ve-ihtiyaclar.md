@@ -9,6 +9,7 @@ kaynaklar:
 durum: gozden_gecirildi
 gozden_geciren: Gökhan Altan
 surum: 1
+kunye_dogrulandi: true
 ---
 
 # Değerler, ihtiyaçlar ve sorumluluk

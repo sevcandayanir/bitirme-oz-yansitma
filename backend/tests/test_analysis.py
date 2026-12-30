@@ -226,6 +226,7 @@ def test_ethics_dataset_is_well_formed():
         assert sum(c["category"] == category for c in cases) >= 15, category
 
 
+@pytest.mark.usefixtures("old_instructions")
 def test_after_a_question_next_reply_is_asked_not_to_question(
     client, auth_headers, conversation_id, fake_llm, db
 ):

@@ -713,6 +713,7 @@ def test_rejected_hypothesis_is_not_evidence_again(
     assert hypotheses_rows(db)["kiskanclik"].status == "reddedildi"
 
 
+@pytest.mark.usefixtures("old_instructions")
 def test_unverified_hypothesis_expires_after_window(
     client, auth_headers, conversation_id, fake_llm, db
 ):
@@ -733,6 +734,7 @@ def test_fit_note_explains_change():
     assert "duygu: kiskanclik (bu mesaj)" in changed.kanitlar
 
 
+@pytest.mark.usefixtures("old_instructions")
 def test_old_hypothesis_does_not_override_question_skipping(
     client, auth_headers, conversation_id, fake_llm, db
 ):

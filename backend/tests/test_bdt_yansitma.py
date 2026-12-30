@@ -138,6 +138,7 @@ def traces(db) -> list[dict]:
     return [t.data for t in db.scalars(select(PipelineTrace).order_by(PipelineTrace.created_at))]
 
 
+@pytest.mark.usefixtures("old_instructions")
 def test_conversation_walks_through_the_bdt_steps(say, fake_llm, db):
     fake_llm.analyses = [
         analysis_json(),
@@ -181,6 +182,7 @@ def test_conversation_walks_through_the_bdt_steps(say, fake_llm, db):
     assert all("Bu yanıtta soru sorma" not in s for s in systems[2:7])
 
 
+@pytest.mark.usefixtures("old_instructions")
 def test_small_step_searches_activation_and_problem_solving_notes(say, fake_llm, db, monkeypatch):
     """Küçük adım aşaması davranışsal aktivasyon ve problem çözme etiketli dokümanlarda arar."""
     ingest_directory(db, KB_DIR, get_embedder())

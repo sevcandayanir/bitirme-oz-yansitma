@@ -949,6 +949,13 @@ def handle_message(
     )
     if victim_reply:
         trace["safety"]["target"] = victim.TARGET
+    # İzleme yalnızca "lafın gelişi" yanıtından kaldıysa sohbetin dili değişmez. Yeni bir risk
+    # işareti ya da kriz bunu bitirir; gerçek bir kriz sonrasındaki izlemede de geçerli değildir.
+    trace["safety"]["figurative_only"] = (
+        conversation.safety_state == "izleme"
+        and risk.level == "low"
+        and (after_figurative or bool((before.get("safety") or {}).get("figurative_only")))
+    )
     trace["safety"]["step"] = conversation.safety_step
     if safety_reply is not None:
         reply, kind = safety_reply.text, "safety"
@@ -1085,7 +1092,7 @@ def handle_message(
         examples = (
             stage == EXAMPLES
             and risk.level == "low"
-            and conversation.safety_state == "normal"
+            and (conversation.safety_state == "normal" or trace["safety"]["figurative_only"])
             # Şiddet anlatılan mesajda onaylı şablon (K2b) kullanılır.
             and found_victim is None
         )

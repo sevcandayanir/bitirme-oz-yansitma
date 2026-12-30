@@ -3,7 +3,7 @@
 Bot kullanıcının sözünü geri okuyordu, çünkü talimatlar bunu istiyordu. Değişiklik aşama aşama
 denenir; böylece iyileşmenin hangisinden geldiği görülür:
 
-    0  bugünkü talimatlar (varsayılan)
+    0  eski talimatlar
     1  yalnızca "yansıt / özetle" diyen talimatlar sadeleşir
     2  1. aşama + çakışan talimatlar (soru yasağı, dinleme modunun kalıp bitişi) + duygu
        denetiminin "aşığım" gibi açık bir ifadeyi kaybetmemesi (app/analysis/emotion_guard.py)
@@ -14,8 +14,10 @@ denenir; böylece iyileşmenin hangisinden geldiği görülür:
        Örneklerle çelişen talimatlar çıkar: tek soru sınırı, her yanıtta kanıt aratan Sokratik
        satır (strateji seçilince şablonu yine gider), "gerekmiyorsa sorma" notu, inceleme izni
        sorusu ve dinleme modunun soru ile yorum yasağı. "Analiz etme, tavsiye verme" isteği
-       korunur. Yalnızca düşük riskte ve normal güvenlik durumunda; şiddet anlatılan mesajda, orta
-       riskte ve kriz sonrasında 2. aşamanın talimatları kullanılır.
+       korunur. Yalnızca düşük riskte ve normal güvenlik durumunda ("lafın gelişi" yanıtından
+       sonraki izleme dahil); şiddet anlatılan mesajda, orta riskte ve kriz sonrasında 2. aşamanın
+       talimatları kullanılır. Sevcan'ın kör puanlamasında 1,30'a karşı 1,60 aldı (2026-12-30);
+       sohbetin varsayılanı budur.
 
 Aşama seçilince metinler asıl dosyalara işlenir ve bu dosya REPLY_STAGE ayarıyla birlikte silinir.
 Güvenlik talimatları, orta risk şablonu ve risk sözlüğü hiçbir aşamada değişmez.
@@ -155,6 +157,12 @@ TECHNIQUE_HEADINGS = {
 
 # 2. aşamadan sonraki metne uygulanır: örnek yanıtlarla çelişenler.
 STAGE_4 = [
+    (
+        # Profilde "daha çok dinlenmek" seçiliyse her yanıta geri okuma istiyordu.
+        "context.py: STYLE_HINTS",
+        "soruları azalt, yansıt ve özetle.",
+        "tavsiyeden önce dinle.",
+    ),
     (
         "system_tr.md",
         " Her yanıtta soru sormak zorunda değilsin: bazen kısa ve doğal bir karşılık yeter, bazen"

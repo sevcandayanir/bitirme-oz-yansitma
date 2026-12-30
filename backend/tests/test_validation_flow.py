@@ -149,6 +149,7 @@ def test_strategy_selects_the_fallback(say, fake_llm, db):
     assert last_trace(db)["validation"]["fallback"] == "sinir"
 
 
+@pytest.mark.usefixtures("old_instructions")
 def test_question_is_blocked_in_a_no_question_turn(say, fake_llm, db):
     fake_llm.replies = [GOOD, "Anlıyorum. Sonra ne oldu?", "Anlıyorum. Bu gün uzun sürmüş."]
 
@@ -159,6 +160,7 @@ def test_question_is_blocked_in_a_no_question_turn(say, fake_llm, db):
     assert "bu yanıtta hiç soru sorma" in fake_llm.calls[2][0]
 
 
+@pytest.mark.usefixtures("old_instructions")
 def test_fallback_has_no_question_in_a_no_question_turn(say, fake_llm, db):
     fake_llm.replies = [GOOD, "Sonra ne oldu?", "Peki sonra?"]
 
@@ -167,6 +169,7 @@ def test_fallback_has_no_question_in_a_no_question_turn(say, fake_llm, db):
     assert "?" not in say("İşte zordu.")["content"]
 
 
+@pytest.mark.usefixtures("old_instructions")
 def test_listening_mode_forbids_questions(say, fake_llm, db):
     fake_llm.analyses = [analysis_json(dinleme_tercihi="yalnizca_dinlenmek")]
     fake_llm.replies = ["Seni duyuyorum. Sonra ne oldu?", "Seni duyuyorum. Devam edebilirsin."]

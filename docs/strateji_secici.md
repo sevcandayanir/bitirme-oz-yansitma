@@ -32,7 +32,7 @@ kural kimliğiyle açıklanır ve demo modunda süreç panelinde görünür.
 | 12b | K12b_celiskili_duygu | aynı kişiye karşı aynı anda iki zıt duygu (`celiskili_duygu`) | duygusal doğrulama (çelişkili duygu şablonu) | duygusal_dogrulama, duygu_kesfi |
 | 13 | K13_kiskanclik_karsilastirma | söylenen kıskançlık/haset/yetersizlik VEYA dayanaklı kıskançlık, haset, sosyal karşılaştırma, öz değer tehdidi, rekabet | BDT + öz farkındalık | oz_farkindalik |
 | 14 | K14_kizginlik | dayanaklı birikmiş kızgınlık | duygu keşfi | duygu_kesfi |
-| 14b | K14b_soylenen_ofke | kullanıcının kendi sözüyle söylediği öfke/sinir, BDT adımı açık değil | duygu keşfi (kelime keşfi şablonu, hipotez yok) | duygu_kesfi |
+| 14b | K14b_soylenen_ofke | kullanıcının kendi sözüyle söylediği öfke/sinir, BDT adımı açık değil | duygu keşfi (hipotez yok) | duygu_kesfi |
 | 15b | K15b_davranis_dogrulama | kasıtlı olumsuz davranış VE önceki yanıtı K15/K15b seçti | BDT + öz farkındalık (tek doğrulama sorusu) | oz_farkindalik |
 | 15 | K15_olumsuz_davranis | kasıtlı olumsuz davranış (dayanaklı mekanizma yok) | BDT + öz farkındalık (davranış keşfi şablonu, hipotez yok) | oz_farkindalik, deger_ihtiyac_kesfi |
 | 16 | K18_bilgi | amaç: bilgi almak | psikoeğitim | psikoegitim, davranissal_aktivasyon, problem_cozme, nefes_gevseme |

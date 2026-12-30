@@ -71,7 +71,7 @@ turlar:
     # E3: ret turunda analizin yeni önerileri (birikmis_kizginlik) kaydedilmez, tahmin talimatı yok.
     beklenen_kural: K14b_soylenen_ofke
     beklenmeyen_stratejiler: [oz_farkindalik_bdt]
-    beklenen_talimatlar: [REDDETTİKLERİ, kendi ifadesini merkeze al, kendi kelimesiyle keşif]
+    beklenen_talimatlar: [REDDETTİKLERİ, kendi ifadesini merkeze al, "strateji: duygu keşfi"]
     beklenmeyen_talimatlar: [DOĞRULANMAMIŞ tahminler, Bu yanıtta soru sorma, karşı tarafın bakış açısını tek bir açık soru]
     beklenen_hipotez_durumlari: {kiskanclik: reddedildi, sosyal_karsilastirma: dogrulanmamis}
   - kullanici: Bunları analiz etmek istemiyorum, sadece anlatmak istiyorum.

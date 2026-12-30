@@ -6,8 +6,10 @@ stratejiler: [motivasyonel_gorusme, deger_ihtiyac_kesfi]
 kaynaklar:
   - "Miller, W. R., & Rollnick, S. (2013). Motivational interviewing: Helping people change (3rd ed.). Guilford Press."
   - "Rollnick, S., Miller, W. R., & Butler, C. C. (2008). Motivational interviewing in health care: Helping patients change behavior. Guilford Press."
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
+kunye_dogrulandi: true
 ---
 
 # Motivasyonel görüşme ve iki yönlü duygular

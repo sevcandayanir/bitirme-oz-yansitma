@@ -27,7 +27,15 @@ class Settings(BaseSettings):
 
     # Kayıt sırasında kabul edilmesi gereken metinlerin sürümü.
     # Metin değişirse sürüm artırılır; eski kabuller kayıtta kalır.
-    consent_version: str = "2026-12-v1"
+    consent_version: str = "2026-12-v2"
+    # Aydınlatma metninde yazan veri sorumlusu ve başvuru adresi. Boşsa yayımlanmayan
+    # bir bitirme projesi olduğu yazar; uygulama yayımlanacaksa doldurulmalıdır.
+    data_controller: str = ""
+    data_contact: str = ""
+
+    # Parola denemesi sınırı: bir takma ad için bu kadar hatalı girişten sonra bekleme.
+    login_max_failures: int = 5
+    login_lock_minutes: int = 15
 
     # LLM ayarları. Sağlayıcı değiştirmek için yalnızca bunlar değişir.
     llm_provider: str = "fake"  # "gemini", "openai" veya testler için "fake"

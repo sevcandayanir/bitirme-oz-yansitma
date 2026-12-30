@@ -7,10 +7,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.db import utc_now
 from app.core.security import hash_password, verify_password
 from app.memory.greeting import forget_topics
 from app.users.models import Consent, Profile, User
-from app.users.schemas import ConsentType, MemoryData, ProfileData
+from app.users.profile_text import profile_sections
+from app.users.schemas import ConsentType, MemoryData, ProfileData, ProfileSection
 
 
 class NicknameTakenError(Exception):
@@ -49,9 +51,15 @@ def get_profile(db: Session, user_id: uuid.UUID) -> ProfileData:
     return ProfileData.model_validate(profile) if profile else ProfileData()
 
 
+def get_profile_text(db: Session, user_id: uuid.UUID) -> list[ProfileSection]:
+    return profile_sections(db.get(Profile, user_id))
+
+
 def update_profile(db: Session, user_id: uuid.UUID, data: ProfileData) -> ProfileData:
     """Profili gönderilen verilerle tamamen değiştirir. Boş alanlar silinir."""
     profile = db.get(Profile, user_id) or Profile(user_id=user_id)
+    if data.important_events != profile.important_events:
+        profile.important_events_at = utc_now() if data.important_events else None
     for field, value in data.model_dump().items():
         setattr(profile, field, value)
     db.add(profile)

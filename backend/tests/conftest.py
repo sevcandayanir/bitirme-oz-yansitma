@@ -31,8 +31,9 @@ from app.knowledge.embeddings import get_embedder  # noqa: E402
 from app.llm.factory import get_llm  # noqa: E402
 from app.llm.fake import FakeLLM  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.users.router import get_login_limiter  # noqa: E402
 
-VALID_CONSENTS = ["bilgilendirme", "veri_isleme", "yas_beyani"]
+VALID_CONSENTS = ["bilgilendirme", "aydinlatma", "veri_isleme", "yurtdisi_aktarim", "yas_beyani"]
 
 
 def ensure_database(url: str) -> None:
@@ -68,6 +69,7 @@ def database() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def clean_tables() -> Iterator[None]:
+    get_login_limiter.cache_clear()
     yield
     tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
     with get_engine().begin() as conn:

@@ -6,14 +6,14 @@ stratejiler: [davranissal_aktivasyon, psikoegitim]
 kaynaklar:
   - "Sirois, F., & Pychyl, T. (2013). Procrastination and the priority of short-term mood regulation: Consequences for future self. Social and Personality Psychology Compass, 7(2), 115-127. https://doi.org/10.1111/spc3.12011"
   - "Rozental, A., Bennett, S., Forsström, D., Ebert, D. D., Shafran, R., Andersson, G., & Carlbring, P. (2018). Targeting procrastination using psychological treatments: A systematic review and meta-analysis. Frontiers in Psychology, 9, 1588. https://doi.org/10.3389/fpsyg.2018.01588"
-  - "Centre for Clinical Interventions. (t.y.). Procrastination information sheet 04: Practical strategies to stop procrastinating. Government of Western Australia, Department of Health. https://www.cci.health.wa.gov.au"
+  - "Centre for Clinical Interventions. (t.y.). Procrastination information sheet 04: Practical strategies to stop procrastination. Government of Western Australia, Department of Health. https://www.cci.health.wa.gov.au"
   - "Böttger, T., Poschik, M., & Zierer, K. (2023). Does the brain drain effect really exist? A meta-analysis. Behavioral Sciences, 13(9), 751. https://doi.org/10.3390/bs13090751"
   - "National Institute for Health and Care Excellence. (2018). Attention deficit hyperactivity disorder: Diagnosis and management (NG87). https://www.nice.org.uk/guidance/ng87"
 durum: gozden_gecirildi
 gozden_geciren: Gökhan Altan
 surum: 1
 sablon: 2
-kunye_dogrulandi: false
+kunye_dogrulandi: true
 ---
 
 # İşe başlayamama ve erteleme

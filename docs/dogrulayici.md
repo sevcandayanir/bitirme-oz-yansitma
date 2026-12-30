@@ -12,7 +12,7 @@ onaylı metindir; izde `validation.checked = false` ve nedeni (`safety_flow`, `l
 | Adım | İçerik | Durum |
 |------|--------|-------|
 | 7a | Mevcut süzgeçler `app/safety/validator/rules.py`'a taşınır; `trace["validation"]` ve adım süreleri (`trace["timing"]`) eklenir. Davranış değişmez. | Tamam |
-| 7b | Yeni kurallar R4-R10, duygu yeniden üretiminin genel yeniden üretim yoluna katılması, yedek yanıt dosyası (danışman onayıyla) | Bu PR |
+| 7b | Yeni kurallar R4-R10, duygu yeniden üretiminin genel yeniden üretim yoluna katılması, yedek yanıt dosyası (danışman onayıyla) | Tamam |
 | 7c | LLM hakemi (H1-H9), ayarla kapalı başlar (`VALIDATOR_LLM_ENABLED`); hakem istemi, şema, demo paneli satırı | Sonra |
 | Ölçüm | Sevcan'ın etiketlediği setle hakem uyumu (precision, recall, kappa), üçüncü deney turu, ortalama yanıt süresi | Sonra |
 
@@ -53,7 +53,7 @@ Yedek yanıt gittiğinde BDT adımı, güvenlik sorusu ve tahmin doğrulama soru
 sonraki turda yeniden denenir. Soru yasak olan turda yedek yanıtın sorusu eklenmez. Destek
 hatırlatması kuralı yedek yanıttan sonra da aynen uygulanır.
 
-**Yedek metinler taslaktır; danışman onayından geçmelidir.**
+Yedek metinleri danışman onayladı (28 Aralık 2026, karar 1.6).
 
 ## Karar izi
 

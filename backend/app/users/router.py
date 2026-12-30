@@ -1,16 +1,22 @@
 """Kullanıcı, profil ve rıza uç noktaları."""
 
+from functools import lru_cache
+
 from fastapi import APIRouter, HTTPException, status
 
+from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.users import service
 from app.users.deps import CurrentUser, DbSession
+from app.users.login_limit import LoginLimiter
 from app.users.schemas import (
     ConsentRequest,
     ConsentResponse,
     LoginRequest,
     MemoryData,
+    PrivacyInfo,
     ProfileData,
+    ProfileSection,
     RegisterRequest,
     TokenResponse,
     UserResponse,
@@ -18,6 +24,23 @@ from app.users.schemas import (
 
 auth_router = APIRouter(prefix="/auth", tags=["kimlik"])
 me_router = APIRouter(prefix="/me", tags=["hesabım"])
+
+
+@lru_cache
+def get_login_limiter() -> LoginLimiter:
+    settings = get_settings()
+    return LoginLimiter(settings.login_max_failures, settings.login_lock_minutes * 60)
+
+
+@auth_router.get("/privacy")
+def read_privacy() -> PrivacyInfo:
+    """Kayıt ekranındaki aydınlatma metni için: hangi hizmet, veri sorumlusu, başvuru adresi."""
+    settings = get_settings()
+    return PrivacyInfo(
+        provider=settings.llm_provider,
+        controller=settings.data_controller,
+        contact=settings.data_contact,
+    )
 
 
 @auth_router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -32,10 +55,18 @@ def register(body: RegisterRequest, db: DbSession) -> TokenResponse:
 
 @auth_router.post("/login")
 def login(body: LoginRequest, db: DbSession) -> TokenResponse:
-    user = service.authenticate(db, body.nickname.strip(), body.password)
+    nickname, limiter = body.nickname.strip(), get_login_limiter()
+    if not limiter.try_acquire(nickname):
+        minutes = get_settings().login_lock_minutes
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"Çok fazla hatalı deneme yapıldı. Lütfen {minutes} dakika sonra yeniden dene.",
+        )
+    user = service.authenticate(db, nickname, body.password)
     if user is None:
         # Hangi bilginin yanlış olduğunu söylemeyiz.
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Takma ad veya parola hatalı.")
+    limiter.reset(nickname)
     return TokenResponse(access_token=create_access_token(user.id))
 
 
@@ -53,6 +84,12 @@ def delete_me(user: CurrentUser, db: DbSession) -> None:
 @me_router.get("/profile")
 def read_profile(user: CurrentUser, db: DbSession) -> ProfileData:
     return service.get_profile(db, user.id)
+
+
+@me_router.get("/profile/text")
+def read_profile_text(user: CurrentUser, db: DbSession) -> list[ProfileSection]:
+    """Yanıtlardan kurulan okunur profil. Yanıtsız bölümler listede yer almaz."""
+    return service.get_profile_text(db, user.id)
 
 
 @me_router.put("/profile")

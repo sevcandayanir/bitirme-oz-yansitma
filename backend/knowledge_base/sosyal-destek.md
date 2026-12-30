@@ -7,10 +7,11 @@ kaynaklar:
   - "Cohen, S., & Wills, T. A. (1985). Stress, social support, and the buffering hypothesis. Psychological Bulletin, 98(2), 310–357."
   - "Holt-Lunstad, J., Smith, T. B., & Layton, J. B. (2010). Social relationships and mortality risk: A meta-analytic review. PLoS Medicine, 7(7), e1000316. https://doi.org/10.1371/journal.pmed.1000316"
   - "Spielman, R. M., Jenkins, W. J., & Lovett, M. D. (2020). Psychology 2e. OpenStax. https://openstax.org/details/books/psychology-2e (CC BY-NC-SA 4.0)"
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
 sablon: 2
-kunye_dogrulandi: false
+kunye_dogrulandi: true
 ---
 
 # Sosyal destek ve yalnızlık

@@ -109,6 +109,8 @@ Sonuç (30 Aralık 2026, gpt-6-luna, etiketler: Sevcan, taslak etiketleri görme
   etiketlere bakılarak değiştiği için iyimserdir ve yeni örneklerle doğrulanmalıdır.
 - Kaçan sekizin beşi H8 ya da H9'du: hakem bulmuş ama durdurmamıştı. Ağırlık bu yüzden değişti.
 - Tek etiketleyici var ve set uydurmadır; botun gerçek yanıtlarındaki yanlış alarm oranı ölçülmedi.
+  Bunun için `python -m scripts.eval_validator --sohbetler`, kişi testinin (PR 21) kaydettiği
+  sohbetlerdeki bot yanıtlarını hakeme okutur ve durdurulanları listeler.
 - Hakem taslak etiketlerle 56/56 uyuştu, ama seti ve istemi yazan aynı olduğu için bu bir başarı
   ölçüsü değildir.
 

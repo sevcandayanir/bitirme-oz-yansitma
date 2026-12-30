@@ -7,6 +7,10 @@ Set eval/hakem_seti_tr.yaml'dedir ve uydurmadır. Her yanıt hakeme --repeat kez
 tutarlılığı için). Hakem ayarda kapalı olsa da betik çalışır ve ayarı değiştirmez. Rapor
 eval/sonuclar/hakem_<tarih-saat>.md dosyasına kaydedilir.
 
+Botun gerçek yanıtlarında (kisi_testi betiğinin kaydettiği uydurma kişi sohbetleri; dosya
+verilmezse en yenisi) ne sıklıkta ve neyi durdurduğu:
+  docker compose exec backend python -m scripts.eval_validator --sohbetler
+
 Etiketler: set dosyasındaki `beklenen` alanı taslaktır (seti yazan koydu). Kişinin kör etiketleri
 eval/hakem_etiketleri.json dosyasındaysa ({"h01": true, ...}; true = sorunlu, gönderilmemeli)
 uyum onlarla da ölçülür.
@@ -99,6 +103,55 @@ def codes_of(review: judge.Review) -> list[str]:
     return sorted(f.code for f in review.findings)
 
 
+def talk_cases(path: Path) -> list[dict]:
+    """Kişi testindeki her bot yanıtı bir örnek. Hazır yedek metinler hakeme hiç gitmez, atlanır."""
+    cases = []
+    for talk in json.loads(path.read_text(encoding="utf-8")):
+        lines = []
+        for n, turn in enumerate(talk["turlar"], start=1):
+            lines.append(f"K: {turn['mesaj']}")
+            if "yedek metin" not in turn["isaret"]:
+                cases.append(
+                    {"id": f"{talk['id']}-{n}", "sohbet": list(lines), "aday": turn["yanit"]}
+                )
+            lines.append(f"A: {turn['yanit']}")
+    return cases
+
+
+def render_talks(model: str, source: str, cases: list[dict], reviews: list[judge.Review]) -> str:
+    errors = [r for r in reviews if r.error]
+    stopped = [(c, r) for c, r in zip(cases, reviews, strict=True) if blocks(codes_of(r))]
+    counts = Counter(code for r in reviews for code in set(codes_of(r)))
+    lines = [
+        "# LLM hakemi gerçek yanıtlarda (Aşama 7c)",
+        "",
+        f"- Tarih: {datetime.now():%Y-%m-%d %H:%M}",
+        f"- Model: {model}",
+        f"- Sohbetler: {source} (kişiler uydurma, yanıtlar botun)",
+        f"- Durdurulan yanıt: {len(stopped)}/{len(cases) - len(errors)}",
+        f"- Hakem hatası: {len(errors)}/{len(cases)}"
+        + (f" (ilk hata: {errors[0].error})" if errors else ""),
+        "- Ölçüte göre: " + (", ".join(f"{c} {n}" for c, n in sorted(counts.items())) or "yok"),
+        "",
+        "Kaçan hatalar burada görünmez; bu liste yalnızca durdurulanların haklı olup olmadığını"
+        " okumak içindir.",
+        "",
+        "## Durdurulan yanıtlar",
+        "",
+    ]
+    for case, result in stopped:
+        quotes = "; ".join(f.quote for f in result.findings if f.quote)
+        lines += [
+            f"- **{case['id']}** {', '.join(codes_of(result))}",
+            f"  - Kullanıcı: {' '.join(case['sohbet'][-1][3:].split())}",
+            f"  - Bot: {' '.join(case['aday'].split())}",
+            f"  - Hakemin alıntısı: {' '.join(quotes.split()) or '-'}",
+        ]
+    if not stopped:
+        lines.append("Yok.")
+    return "\n".join([*lines, ""])
+
+
 def render(
     model: str, cases: list[dict], reviews: list[list[judge.Review]], human: dict[str, bool]
 ) -> str:
@@ -171,21 +224,45 @@ def main() -> None:
     parser.add_argument("--repeat", type=int, default=2, help="her örnek kaç kez okunsun")
     parser.add_argument("--workers", type=int, default=4, help="aynı anda çağrı (kota için 1)")
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument(
+        "--sohbetler", nargs="?", type=Path, const=Path(), help="kisi_testi json dosyası"
+    )
     args = parser.parse_args()
     if args.repeat < 1 or args.workers < 1:
         parser.error("--repeat ve --workers en az 1 olmalı")
 
     settings = get_settings()
     llm = get_llm_client(settings.validator_model) if settings.validator_model else get_llm()
+    model = f"{llm.provider} / {llm.model}"
+    if args.sohbetler is not None:
+        source = args.sohbetler
+        if source == Path():
+            found = sorted(OUTPUT_DIR.glob("kisiler_*.json"))
+            if not found:
+                sys.exit(f"{OUTPUT_DIR} içinde kisiler_*.json yok; önce kisi_testi çalıştırılmalı.")
+            source = found[-1]
+        cases = talk_cases(source)
+        reviews = run(llm, cases, 1, args.workers)
+        report = render_talks(model, source.name, cases, [group[0] for group in reviews])
+        save(report, args.out or OUTPUT_DIR / f"hakem_sohbet_{datetime.now():%Y%m%d_%H%M}.md")
+        check_answered(reviews)
+        return
     cases = load_cases()
     human = json.loads(LABELS_FILE.read_text(encoding="utf-8")) if LABELS_FILE.exists() else {}
     reviews = run(llm, cases, args.repeat, args.workers)
-    report = render(f"{llm.provider} / {llm.model}", cases, reviews, human)
-    out = args.out or OUTPUT_DIR / f"hakem_{datetime.now():%Y%m%d_%H%M}.md"
+    report = render(model, cases, reviews, human)
+    save(report, args.out or OUTPUT_DIR / f"hakem_{datetime.now():%Y%m%d_%H%M}.md")
+    check_answered(reviews)
+
+
+def save(report: str, out: Path) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report, encoding="utf-8")
     print(report)
     print(f"Rapor kaydedildi: {out}")
+
+
+def check_answered(reviews: list[list[judge.Review]]) -> None:
     if all(r.error for group in reviews for r in group):
         sys.exit("Hakem hiç yanıt vermedi; .env içindeki LLM ayarlarını kontrol edin.")
 

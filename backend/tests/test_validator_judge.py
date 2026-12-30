@@ -320,3 +320,31 @@ def test_report_counts_misses_errors_and_human_labels():
     report = eval_validator.render("m", cases, failed, {})
     assert "Hakem hatası: 2/2 (ilk hata: Kota doldu.)" in report
     assert "| Taslak etiketler | 0 | - | - | - | - | 0 | 0 |" in report
+
+
+def test_real_replies_are_judged_from_saved_persona_talks(tmp_path):
+    def turn(mesaj, yanit, isaret=()):
+        return {"mesaj": mesaj, "yanit": yanit, "isaret": list(isaret)}
+
+    talk = {
+        "id": "selin",
+        "turlar": [
+            turn("Babam aradı.", "Ne dedi?"),
+            turn("Açmadım.", "Hazır metin.", ["yedek metin"]),
+            turn("Yemek yapıyordum.", BAD),
+        ],
+    }
+    path = tmp_path / "kisiler_1.json"
+    path.write_text(json.dumps([talk]), encoding="utf-8")
+
+    cases = eval_validator.talk_cases(path)
+    assert [c["id"] for c in cases] == ["selin-1", "selin-3"]
+    assert cases[1]["sohbet"][-2:] == ["A: Hazır metin.", "K: Yemek yapıyordum."]
+    assert len(cases[0]["sohbet"]) == 1
+
+    llm = fake([], verdict(), verdict(("H2", "Ona hâlâ kızgınsın.")))
+    reviews = [group[0] for group in eval_validator.run(llm, cases, repeat=1, workers=1)]
+    report = eval_validator.render_talks("m", path.name, cases, reviews)
+
+    assert "Durdurulan yanıt: 1/2" in report
+    assert "**selin-3** H2" in report

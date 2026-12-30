@@ -108,8 +108,10 @@ Sonuç (30 Aralık 2026, gpt-6-luna, etiketler: Sevcan, taslak etiketleri görme
 - Rapora ilk satır yazılmalıdır. İkinci satır aynı kararların yeniden sayılmasıdır; ağırlık bu
   etiketlere bakılarak değiştiği için iyimserdir ve yeni örneklerle doğrulanmalıdır.
 - Kaçan sekizin beşi H8 ya da H9'du: hakem bulmuş ama durdurmamıştı. Ağırlık bu yüzden değişti.
-- Tek etiketleyici var ve set uydurmadır; botun gerçek yanıtlarındaki yanlış alarm oranı ölçülmedi.
-  Bunun için `python -m scripts.eval_validator --sohbetler`, kişi testinin (PR 21) kaydettiği
+- Botun gerçek yanıtlarında (30 Aralık, kişi testi, uydurma 12 kişi, 87 yanıt) hakem 1 yanıtı
+  durdurdu (H2, "olabilir" ile yumuşatılmış bir tahmin; sınırda) ve hiç hata vermedi. Bu, boşuna
+  durdurmanın seyrek olduğunu gösterir; kaçan hataları ölçmez.
+- Tek etiketleyici var ve set uydurmadır. Gerçek yanıtlarda denemek için `python -m scripts.eval_validator --sohbetler`, kişi testinin (PR 21) kaydettiği
   sohbetlerdeki bot yanıtlarını hakeme okutur ve durdurulanları listeler.
 - Hakem taslak etiketlerle 56/56 uyuştu, ama seti ve istemi yazan aynı olduğu için bu bir başarı
   ölçüsü değildir.

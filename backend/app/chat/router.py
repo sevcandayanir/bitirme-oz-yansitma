@@ -17,6 +17,7 @@ from app.chat.schemas import (
 from app.core.config import get_settings
 from app.llm.base import LLMClient
 from app.llm.factory import get_llm
+from app.memory.greeting import KIND, forget_topics, greeting_for
 from app.memory.summary import summarize_previous
 from app.orchestrator.models import PipelineTrace
 from app.orchestrator.pipeline import handle_message
@@ -38,6 +39,15 @@ def get_own_conversation(db: DbSession, user: CurrentUser, conversation_id: uuid
     return conversation
 
 
+def has_user_message(db: DbSession, conversation: Conversation) -> bool:
+    found = db.scalar(
+        select(Message.id)
+        .where(Message.conversation_id == conversation.id, Message.role == "user")
+        .limit(1)
+    )
+    return found is not None
+
+
 OwnConversation = Annotated[Conversation, Depends(get_own_conversation)]
 
 
@@ -51,10 +61,27 @@ def demo_mode(_: CurrentUser) -> dict[str, bool]:
 def create_conversation(
     body: ConversationCreate, user: CurrentUser, db: DbSession, llm: LLM
 ) -> ConversationResponse:
+    if body.on_login:
+        latest = db.scalar(
+            select(Conversation)
+            .where(Conversation.user_id == user.id)
+            .order_by(Conversation.created_at.desc())
+            .limit(1)
+        )
+        if latest is not None and (
+            latest.safety_state == "akut" or not has_user_message(db, latest)
+        ):
+            return ConversationResponse.model_validate(latest)
     # PR B: kullanıcı onay verdiyse önceki konuşma kısa özete eklenir (hata akışı durdurmaz).
     summarize_previous(db, user.id, llm)
     conversation = Conversation(user_id=user.id, title=body.title)
+    greeting = greeting_for(db, user.id)
     db.add(conversation)
+    if greeting:
+        db.flush()
+        db.add(
+            Message(conversation_id=conversation.id, role="assistant", content=greeting, kind=KIND)
+        )
     db.commit()
     return ConversationResponse.model_validate(conversation)
 
@@ -78,6 +105,7 @@ def delete_conversation(conversation: OwnConversation, db: DbSession) -> None:
         profile = db.get(Profile, conversation.user_id)
         if profile is not None:
             profile.memory_summary = None
+        forget_topics(db, conversation.user_id)
     db.delete(conversation)
     db.commit()
 

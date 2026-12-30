@@ -200,7 +200,7 @@ export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
           <h2 id="memory-title">Önceki sohbetlerden kısa not</h2>
           <p className="hint">
             İstersen yeni bir sohbet başlattığında önceki sohbetinden en fazla üç cümlelik kısa bir
-            not çıkarılır, böylece seni daha iyi takip edebilirim. Kriz, sağlık, travma ve isim
+            not çıkarılır; yeni sohbetin başında o konunun adı da anılır. Kriz, sağlık, travma ve isim
             bilgileri nota girmez. Varsayılan olarak kapalıdır. Notu buradan görebilir,
             düzeltebilir ya da silebilirsin. Kapatırsan not silinir.
           </p>

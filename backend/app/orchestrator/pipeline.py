@@ -104,7 +104,7 @@ def recent_history(db: Session, conversation_id, limit: int) -> list[LLMMessage]
         select(Message)
         .where(
             Message.conversation_id == conversation_id,
-            Message.kind.in_(("normal", "safety")),
+            Message.kind.in_(("normal", "safety", "greeting")),
         )
         .order_by(Message.created_at.desc())
         .limit(limit)

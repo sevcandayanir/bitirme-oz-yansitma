@@ -16,3 +16,9 @@ Sana bir sohbetin dökümü verilecek. En fazla 3 kısa ve nötr cümle yaz:
 Kullanıcıdan "kullanıcı" diye değil, "sen" diye değil, öznesiz söz et (ör. "Sunum kaygısı
 konuşuldu; notları önceden okumak denenmek istendi."). Yazılabilecek uygun bir şey yoksa yalnızca
 "YOK" yaz.
+
+Notu yazdıysan en sona ayrı bir satır ekle: "KONU: " ve sohbetin ana konusunun 2-6 sözcüklük adı.
+Bu ad "Geçen sefer ... hakkında konuşmuştuk." cümlesine doğrudan girecek: küçük harfle başlasın,
+yalın bir isim öbeği olsun ve kullanıcıya "sen" diye seslensin (ör. "KONU: iş yerindeki
+sunumların", "KONU: babanla yaşadığın tartışma"). Yukarıdaki yasaklar konu adı için de geçerlidir;
+uygun bir konu yoksa bu satırı yazma.

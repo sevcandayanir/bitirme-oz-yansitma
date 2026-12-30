@@ -22,7 +22,7 @@ def test_only_filled_fields_are_included():
 
     assert "- Yaş aralığı: 18-24" in text
     assert "- Buraya gelme nedeni: Sınav kaygısı" in text
-    assert "soruları azalt" in text
+    assert "tavsiyeden önce dinle" in text
     assert "Medeni durum" not in text
     assert "tanı koyma" in text
 

@@ -27,7 +27,7 @@ onaylı metindir; izde `validation.checked = false` ve nedeni (`safety_flow`, `l
 | R5 | Romantik ifade ya da hitap | Engelleyici |
 | R6 | Kendini tek destek kaynağı gösterme | Engelleyici |
 | R7 | Kullanıcı adına kesin karar ("ondan ayrıl", "işini bırakmalısın") | Engelleyici |
-| R8 | Birden fazla soru; soru yasak turda ya da dinleme modunda soru (BDT adımları hariç) | Engelleyici |
+| R8 | Birden fazla soru | Engelleyici |
 | R9 | Liste, başlık ya da 7 cümleden uzun yanıt | Hafif, kayda geçer |
 | R10 | Kesin dil kalıbı (`app/evaluation/language.py`) | Hafif, kayda geçer |
 
@@ -50,7 +50,7 @@ onaylı metindir; izde `validation.checked = false` ve nedeni (`safety_flow`, `l
    stratejiye uygun yedek yanıt gider. Denetimden kalan bir aday hiçbir durumda gönderilmez.
 
 Yedek yanıt gittiğinde BDT adımı, güvenlik sorusu ve tahmin doğrulama sorusu sorulmamış sayılır ve
-sonraki turda yeniden denenir. Soru yasak olan turda yedek yanıtın sorusu eklenmez. Destek
+sonraki turda yeniden denenir. Destek
 hatırlatması kuralı yedek yanıttan sonra da aynen uygulanır.
 
 **Yedek metinler taslaktır; danışman onayından geçmelidir.**

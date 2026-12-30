@@ -683,7 +683,7 @@ def handle_message(
         aynen çalışır, ama LLM hiç yanıt yazmaz: kriz ifadesi sohbeti yeniden açmanın yolu olamaz
         (Sevcan, 2026-12-23).
         closing_soon: hak bitmek üzere; LLM'den konuşmayı toparlaması istenir.
-    bdt: False ise BDT esinli adımlar açılmaz (yalnızca scripts/eval_dialogue.py karşılaştırması)."""
+    bdt: False ise BDT esinli adımlar açılmaz (yalnızca scripts/eval_dialogue.py için)."""
     settings = get_settings()
     turn_started = time.perf_counter()
     trace: dict[str, Any] = {"pipeline_version": "asama-7"}

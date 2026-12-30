@@ -14,7 +14,7 @@ from app.knowledge.documents import find_documents, parse_document
 from app.knowledge.embeddings import get_embedder
 from app.knowledge.ingest import ingest_directory
 from app.orchestrator.models import PipelineTrace
-from app.strategy import selector
+from app.strategy import bdt_flow, selector
 from app.strategy.hypotheses import Evidence
 from app.strategy.selector import Condition, StrategyName, load_rules
 from app.strategy.selector import select as _select
@@ -248,7 +248,6 @@ def test_rag_filters_are_known_kb_strategies_with_documents() -> None:
 # Yeni BDT dokümanları (PR #10): hangi kural hangi etiketi arar. Etiket listesi geniş tutulmaz;
 # kriz, yoğun duygu, dinleme ve sınır kuralları bu dokümanları aramaz.
 NEW_KB_TAGS = {
-    "K19e_bdt_adim": {"davranissal_aktivasyon", "problem_cozme"},
     "K18_bilgi": {"davranissal_aktivasyon", "problem_cozme"},
     "K9_karar_verme": {"problem_cozme"},
     "K6_karar_talebi": {"problem_cozme"},
@@ -261,6 +260,11 @@ def test_rules_search_new_bdt_documents(rule_id) -> None:
     assert NEW_KB_TAGS[rule_id] <= set(rule.rag)
 
 
+def test_only_the_small_step_searches_action_documents() -> None:
+    action = {"davranissal_aktivasyon", "problem_cozme"}
+    assert {name for name, step in bdt_flow.STEPS.items() if action & set(step.rag)} == {"adim"}
+
+
 def test_action_documents_are_not_searched_in_safety_or_listening_rules() -> None:
     action_tags = {"davranissal_aktivasyon", "problem_cozme"}
     allowed = set(NEW_KB_TAGS)
@@ -271,7 +275,8 @@ def test_action_documents_are_not_searched_in_safety_or_listening_rules() -> Non
 
 def test_every_kb_document_is_searched_by_some_rule() -> None:
     """Hiçbir kuralın aramadığı doküman sohbette hiç kullanılmaz."""
-    searched = {tag for rule in load_rules() for tag in rule.rag}
+    # BDT adımlarının etiketleri kuralda değil adımın kendisindedir.
+    searched = {tag for source in (*load_rules(), *bdt_flow.STEPS.values()) for tag in source.rag}
     for path in find_documents(KB_DIR):
         meta = parse_document(path).meta
         assert searched & set(meta.stratejiler), f"{meta.id}: hiçbir kural bu dokümanı aramıyor"
@@ -587,9 +592,8 @@ def test_reproposed_hypothesis_is_not_evidence(client, auth_headers, conversatio
     send(client, auth_headers, conversation_id, "Hep onu izliyorlar.")
 
     trace = last_trace(db)
-    # PR A: 3. mesajda BDT izin sorusu gelir; tahmin kanıt sayılmadığı için K13 seçilmez.
-    assert trace["strategy"]["rule_id"] == "K19b_bdt_onay"
-    assert trace["strategy"]["evidence"] == ["risk: low", "BDT adımı: onay", "analiz yapıldı"]
+    # Tahmin kanıt sayılmadığı için K13 seçilmez.
+    assert trace["strategy"]["rule_id"] == "K20_varsayilan"
     assert [h["basis"] for h in trace["hypotheses"]["active"]] == [None]
 
 

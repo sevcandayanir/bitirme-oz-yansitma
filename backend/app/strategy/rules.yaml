@@ -154,7 +154,7 @@ kurallar:
 
   - id: K14b_soylenen_ofke
     # BDT adımı sürüyorsa söylenen öfke akışı kesmez.
-    kosul: {duygu: [ofke], carpitma_var: false, bdt_asama: [anlama]}
+    kosul: {duygu: [ofke], bdt_asama: [anlama]}
     strateji: duygu_kesfi
     gerekce: >-
       Kullanıcı öfke ya da sinirlenmeyi kendi sözüyle söyledi; onun kelimesi üzerinden keşfet,

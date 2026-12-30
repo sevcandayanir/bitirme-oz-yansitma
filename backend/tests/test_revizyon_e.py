@@ -205,7 +205,7 @@ def test_e3_existing_guess_is_left_out_of_rejection_instruction() -> None:
 
 def test_e3_no_question_instruction_does_not_invite_new_interpretation() -> None:
     assert "gözlem" not in NO_QUESTION_INSTRUCTION
-    assert "yeni bir açıklama, neden ya da tahmin ekleme" in NO_QUESTION_INSTRUCTION
+    assert "Gerekmiyorsa yeni bir soru sorma" in NO_QUESTION_INSTRUCTION
 
 
 # --- E4: karşı tarafın bakış açısı bağlama göre; tekrar, uyarı ve nasihat yok -----------------

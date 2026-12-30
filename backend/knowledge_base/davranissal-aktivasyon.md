@@ -50,7 +50,7 @@ değil, "birçok kişide ruh halini iyileştirdiği görülmüş bir yol" diye a
 Kullanıcı isteksizlikten, hiçbir şey yapmak istememekten, gün boyu yatakta kalmaktan,
 eskiden sevdiği şeylerden zevk alamamaktan ya da sürekli ertelemekten söz ettiğinde
 `davranissal_aktivasyon` stratejisiyle kullanılır. Özellikle düşünce incelendikten sonra
-"küçük bir adım" konuşulan aşamada (bdt_kucuk_adim) dayanak sağlar. Etkinliği her zaman
+"küçük bir adım" konuşulan aşamada (adim) dayanak sağlar. Etkinliği her zaman
 kullanıcı seçer; yardımcı soru örnekleri: "Eskiden sana iyi gelen küçük bir şey var mı?",
 "Bu hafta yapabileceğin en küçük adım ne olabilir?", "Bunu ne zaman denemek istersin?"
 

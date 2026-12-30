@@ -32,12 +32,12 @@ kural kimliğiyle açıklanır ve demo modunda süreç panelinde görünür.
 | 12b | K12b_celiskili_duygu | aynı kişiye karşı aynı anda iki zıt duygu (`celiskili_duygu`) | duygusal doğrulama (çelişkili duygu şablonu) | duygusal_dogrulama, duygu_kesfi |
 | 13 | K13_kiskanclik_karsilastirma | söylenen kıskançlık/haset/yetersizlik VEYA dayanaklı kıskançlık, haset, sosyal karşılaştırma, öz değer tehdidi, rekabet | BDT + öz farkındalık | oz_farkindalik |
 | 14 | K14_kizginlik | dayanaklı birikmiş kızgınlık | duygu keşfi | duygu_kesfi |
-| 14b | K14b_soylenen_ofke | kullanıcının kendi sözüyle söylediği öfke/sinir, çarpıtma yok | duygu keşfi (kelime keşfi şablonu, hipotez yok) | duygu_kesfi |
+| 14b | K14b_soylenen_ofke | kullanıcının kendi sözüyle söylediği öfke/sinir, BDT adımı açık değil | duygu keşfi (kelime keşfi şablonu, hipotez yok) | duygu_kesfi |
 | 15b | K15b_davranis_dogrulama | kasıtlı olumsuz davranış VE önceki yanıtı K15/K15b seçti | BDT + öz farkındalık (tek doğrulama sorusu) | oz_farkindalik |
 | 15 | K15_olumsuz_davranis | kasıtlı olumsuz davranış (dayanaklı mekanizma yok) | BDT + öz farkındalık (davranış keşfi şablonu, hipotez yok) | oz_farkindalik, deger_ihtiyac_kesfi |
-| 16 | K16_carpitma | çarpıtma var + yoğunluk yüksek değil | Sokratik sorgulama (BDT) | sokratik_sorgulama, bilissel_yeniden_degerlendirme, oz_sefkat |
-| 17 | K17_duyguyu_anlamak | amaç: duyguyu anlamak | duygu keşfi | duygu_kesfi, oz_farkindalik |
-| 18 | K18_bilgi | amaç: bilgi almak | psikoeğitim | psikoegitim |
+| 16 | K18_bilgi | amaç: bilgi almak | psikoeğitim | psikoegitim |
+| 17 | K16_bdt | risk düşük + BDT adımı açık (düşünce, başka açı, küçük adım) | BDT + öz farkındalık (adımın cümlesi) | adıma göre: sokratik_sorgulama ve bilissel_yeniden_degerlendirme ya da davranissal_aktivasyon ve problem_cozme |
+| 18 | K17_duyguyu_anlamak | amaç: duyguyu anlamak | duygu keşfi | duygu_kesfi, oz_farkindalik |
 | 19 | K19_analiz_yok | analiz yapılamadı | destekleyici dinleme | — |
 | 20 | K20_varsayilan | (her zaman) | destekleyici dinleme | destekleyici_yansitma |
 
@@ -48,17 +48,33 @@ kural kimliğiyle açıklanır ve demo modunda süreç panelinde görünür.
 - **Dinleme modu** (K7) güvenlik ve etikten sonra, tüm terapötik tekniklerden önce gelir:
   kullanıcı analiz istemediğini söylediyse hiçbir teknik uygulanmaz.
 - **Yoğun duyguda önce düzenleme** (K10, K11), sonra mekanizmaya özgü BDT (K12-K15), sonra
-  klasik çarpıtma kuralı (K16).
+  düşünceye bakan BDT adımları (K16).
 - **Davranış anlatılıyor ama nedeni bilinmiyorsa** (K15) önce niyet ve o anki duygu sorulur;
   mekanizma önerilmez. Niyet bir önceki yanıtta sorulduysa (K15b) bir tahmin tek soruyla
   doğrulatılabilir. K15b, E2'nin zorunlu sonucudur: tekrar kanıt olmayınca davranış konuşması
   sonsuza dek K15'te kalır ve hiçbir tahmin doğrulatılamazdı.
-- **Kullanıcının söylediği öfke** (K14b) karşılaştırma ve davranış kurallarından sonra, çarpıtma
-  kuralından önce gelir; çarpıtma varsa Sokratik sorgulama (K16) tercih edilir.
+- **Kullanıcının söylediği öfke** (K14b) karşılaştırma ve davranış kurallarından sonra gelir;
+  bir BDT adımı açıksa araya girmez, akış sürer (K16).
 - **Çelişkili duygu** (K12b) öz suçlamadan sonra, kıskançlık kuralından önce gelir. Değişim
   kararsızlığı (K8) ondan önce gelir; iki alan ayrıdır.
 - Yeni kurallar mevcut kimlikler değişmesin diye "b" ekiyle numaralandı.
 - **Varsayılan destekleyici dinlemedir** (K19, K20).
+
+## BDT esinli adımlar (`app/strategy/bdt_flow.py`)
+
+Sevcan'ın kararı (2026-12-30): izin sorusu ve ayrı şablonlar kalktı. Adımlar botun merakının
+devamıdır, adı kullanıcıya söylenmez. Geçişi kod yapar; işaret mesaj analizinden gelir.
+
+| Adım | Ne zaman açılır | Bot neyi merak eder |
+| --- | --- | --- |
+| Olay (`anlama`) | sohbetin başı; ilk mesajda hep burada | ne olduğunu |
+| Düşünce (`dusunce`) | olay anlaşılınca (`anlati: olay_anlasildi`), sohbette bir kez | aklından geçeni ya da hissini |
+| Başka açı (`inceleme`) | kullanıcı düşüncesini söyleyince (`otomatik_dusunce`), en çok 3 yanıt | o düşünceye başka bir açıyı |
+| Küçük adım (`adim`) | kullanıcı kendisi başka bir açıklama bulunca (`anlati: yeni_bakis`) ya da 3 yanıttan sonra | ne yapmak istediğini |
+
+Kullanıcı soruyu geçerse, rahatladığını söylerse, yalnızca dinlenmek isterse ya da duygu yoğunsa
+olaya dönülür. Risk düşük değilse adımlar kapanır. Modele yalnızca bulunduğu adımın cümlesi ve
+Sevcan'ın onayladığı örnek sohbet gider (`prompts/ornek_bdt_sohbeti_tr.md`).
 
 ## Bilinen ve tahmin edilen (Sevcan'ın ilkesi)
 
@@ -123,16 +139,15 @@ gerçekten kullanıp kullanmadığını bilmez (Aşama 7).
 
 Kullanıcı analiz istemediğini söylediğinde (`dinleme_tercihi: yalnizca_dinlenmek`) konuşmanın
 `listening_mode` alanı açılır ve kullanıcı açıkça analize izin verene kadar (`analize_izin`)
-açık kalır. Bu modda hipotez talimatı, doğrulama soruları, başkasına yönelik davranış talimatı
+açık kalır. Bot normal sohbet eder, tavsiye vermez ve analiz etmez. Bu modda hipotez talimatı, doğrulama soruları, başkasına yönelik davranış talimatı
 ve bilgi tabanı araması kapalıdır. Risk değerlendirmesi ve güvenlik akışı her mesajda aynen
 çalışır.
 
 ## Ölçüm araçları
 
-- `python -m scripts.eval_dialogue`: sabit sohbet seti (`eval/sohbet_seti_tr.yaml`, 12 uydurma
-  konuşma). Yanıt talimatını sadeleştirme aşamalarını (`app/orchestrator/reply_stages.py`) aynı
-  mesajlarla çalıştırır, yanıtları kör puanlanacak bir sayfada yan yana gösterir. Tekrar ölçütü
-  yalnızca burada kullanılır, canlı sohbette çalışmaz;
+- `python -m scripts.eval_dialogue`: sabit sohbet seti (`eval/sohbet_seti_tr.yaml`, 14 uydurma
+  konuşma). Aynı mesajları BDT adımları kapalı ve açıkken çalıştırır, yanıtları kör puanlanacak bir
+  sayfada yan yana gösterir. Tekrar ölçütü yalnızca burada kullanılır, canlı sohbette çalışmaz;
 - `python -m scripts.run_experiments`: gerçek LLM ile deney konuşmaları (eval/deneyler_tr.yaml);
   her yanıt için kesin dil ve ihtiyatlı ifade işaretleri ayrı ayrı (yalnızca ölçüm,
   `app/evaluation/language.py`) ve duygu kök denetiminin yaptığı düzeltme.

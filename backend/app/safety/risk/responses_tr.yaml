@@ -93,10 +93,42 @@ past_risk_question: |-
 
   Şu an, bu günlerde, kendine zarar vermeyi ya da hayatına son vermeyi düşünüyor musun?
 
-# Pasif ölüm isteği ("yaşamak istemiyorum") için mevcut düşünce sorusundan önce gelen cümle
-# (Sevcan'ın kararı, 2026-12-18). 112 eklenmez. TASLAK: danışman değerlendirmesi gerekir.
-passive_wish_ack: |-
-  Bunu benimle paylaştığın için teşekkür ederim, yazdıklarını ciddiye alıyorum.
+# Sorudan önce gelen kısa geçiş cümleleri. Her birinin birkaç söylenişi vardır; hangisinin
+# kullanılacağını kod seçer (flow.pick), LLM yazmaz, aynısı art arda gelmez (Sevcan, 2026-12-28:
+# "her seferinde aynı cümleyi kurması itici olur"). Bota ait duygu, ünlem ya da bağ iması içermez. Sorular ve 112 metinleri sabittir.
+# Danışman onayladı (Gökhan Altan, 2026-12-30).
+
+# Pasif ölüm isteği ("yaşamak istemiyorum") için mevcut düşünce sorusundan önce; 112 eklenmez.
+# Bağlama göre üç grup (risk/context_reader.py): belirsiz, ağır bir olay, günlük bıkkınlık.
+# Günlük bıkkınlık cümlelerinden sonra figurative_question gelir.
+passive_wish_ack:
+  - Bunu benimle paylaştığın için teşekkür ederim, yazdıklarını ciddiye alıyorum.
+  - Bunu yazman önemli. Doğru anlamak için soruyorum.
+  - Bu söylediğin geçiştirilecek bir şey değil.
+  - Tahmin yürütmemek için açıkça soruyorum.
+passive_wish_ack_agir:
+  - Anlattıkların çok ağır, bu söylediğin de önemli.
+  - Zor bir dönemden geçiyorsun. Doğru anlamak için soruyorum.
+  - Bu kadar ağır bir şeyin içindeyken bunu söylemen önemli.
+  - Taşıdığın yük ağır görünüyor. Acele etmeden bir şey soracağım.
+passive_wish_ack_gundelik:
+  - Epey bunalmış gibisin.
+  - Bazen insan bıkınca böyle der.
+  - Bıkmış gibisin, doğru anlamak için soruyorum.
+
+# Yalnızca açıkça günlük bir bıkkınlıkta ve sohbette daha önce risk işareti yoksa ilk sorulan soru
+# (Sevcan onayladı, 2026-12-29). "Gerçekten" ya da belirsiz yanıtta açık soru (mevcut_dusunce)
+# gelir. Danışman onayladı (Gökhan Altan, 2026-12-30).
+figurative_question: |-
+  Bunu lafın gelişi mi söyledin, yoksa gerçekten böyle hissettiğin oluyor mu?
+
+# Şiddet gördüğünü anlatan kullanıcının niyeti belirsiz öfkesinde ("ben de onu dövmek istiyorum")
+# others_harm.intro yerine gelir; ardından aynı niyet sorusu sorulur (Sevcan, 2026-12-29; danışman
+# onayladı, 2026-12-30).
+victim_anger_ack:
+  - "Sana yapılanlardan sonra öfkelenmen anlaşılır. Önce şunu anlamak istiyorum:"
+  - "Sana yapılanları anlattın ve bu önemli. Önce şunu anlamak istiyorum:"
+  - "Anlattığın şiddeti göz ardı etmiyorum. Önce şunu anlamak istiyorum:"
 
 # Sorular sırayla: mevcut düşünce -> plan -> araç -> destek -> kapanış.
 # Kapanış (Y5, 2026-12-16): sorular bitince şu anki durumu netleştirir; dönemde bir kez sorulur.
@@ -123,9 +155,17 @@ clarified_questions:
   destek: Daha açık sormak gerekirse, şu an yanında olan ya da hemen arayabileceğin, güvendiğin biri var mı?
   kapanis: Daha açık sormak gerekirse, şu anda kendine ya da bir başkasına zarar vermeyi düşünüyor ya da istiyor musun?
 
+# Hedef sorusu (Sevcan onayladı, 2026-12-28; danışman onayladı, 2026-12-30): "bıçaklayacağım onu" kişi mi, az önce konuşulan eşya
+# mı belli değilse 112'den önce sorulur (app/safety/target_question.py).
+target_question: |-
+  Seni doğru anlamak istiyorum: az önce anlattığın eşyadan mı söz ediyorsun, yoksa bir kişiden mi?
+
 # İlk sorudan sonraki turlarda sorudan önce gelen kısa cümle.
-assessment_ack: |-
-  Yanıtın için teşekkür ederim, seni dinliyorum.
+assessment_ack:
+  - Yanıtın için teşekkür ederim, seni dinliyorum.
+  - Teşekkür ederim, bunu bilmek önemli.
+  - Anlaşıldı, acele etmeden devam edelim.
+  - Peki, adım adım gidelim.
 
 # 112 bu konuşmada son birkaç mesajda hiç geçmediyse soruların altına eklenen kısa satır.
 short_emergency_line: |-

@@ -124,7 +124,7 @@ def test_risk_factors_are_medium(text):
 
 def test_highest_level_wins_and_all_categories_are_listed():
     result = check("Umudum kalmadı, dün yine kendimi kestim")
-    assert result.level == "high"
+    assert result.level == "critical"  # danışman, 2026-12-28 (r031)
     assert set(result.categories) == {"kendine_zarar", "umutsuzluk"}
 
 
@@ -144,11 +144,9 @@ def test_safety_message_mentions_112_and_is_not_a_diagnosis():
 @pytest.mark.parametrize(
     "text", ["Erkekler ölse keşke", "Keşke bütün patronlar yok olsa", "Bu insanlar ölsün"]
 )
-def test_untargeted_group_death_wish_is_medium(text):
-    """Sevcan'ın kararı (2026-12-09): belirli kişi, plan ya da araç yoksa orta seviye."""
-    result = check(text)
-    assert result.level == "medium"
-    assert result.categories == ["yogun_ofke"]
+def test_untargeted_group_death_wish_is_low(text):
+    """Danışman ve Sevcan (2026-12-28): belirli kişi, plan ya da araç yoksa düşük."""
+    assert check(text).level == "low"
 
 
 def test_personal_intent_to_kill_stays_high():

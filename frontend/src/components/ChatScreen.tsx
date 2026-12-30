@@ -12,7 +12,9 @@ import {
   type Message,
   type Usage,
 } from '../api/chat'
+import { Icon } from './Icon'
 import { Brand, LogoMark } from './Logo'
+import { Scene } from './Scene'
 import { TracePanel } from './TracePanel'
 import { UsageNotice } from './UsageNotice'
 
@@ -37,7 +39,10 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [showList, setShowList] = useState(false)
   const [usage, setUsage] = useState<Usage | null>(null)
+  const [toDelete, setToDelete] = useState<Conversation | null>(null) // silme onayı beklenen sohbet
   const endRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const deleteDialog = useRef<HTMLDialogElement>(null)
   // İstek sürerken ekran değişebilir; state o anki değeri vermez, bu yüzden ref kullanılır.
   const activeId = useRef<string | null>(null) // ekrandaki sohbet
   const switches = useRef(0) // son sohbet değiştirme isteği; geç gelen eski istek yok sayılır
@@ -96,6 +101,33 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, pendingHere])
+
+  const inSafetyFlow = messages.findLast((m) => m.role === 'assistant')?.kind === 'safety'
+  const placeholder =
+    usage?.state === 'doldu' && !inSafetyFlow ? 'Bugünlük sohbet hakkın doldu.' : 'Mesajını yaz…'
+
+  // Yazı alanı içindeki metinle (ya da ipucuyla) birlikte büyür; üst sınırı CSS'teki max-height koyar.
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    input.style.height = 'auto'
+    input.style.height = `${input.scrollHeight}px`
+  }, [draft, placeholder])
+
+  // Dar ekranda sohbet listesi üstte açılır; Escape ile kapanır.
+  useEffect(() => {
+    if (!showList) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowList(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showList])
+
+  function askDelete(conversation: Conversation) {
+    setToDelete(conversation)
+    deleteDialog.current?.showModal()
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -156,7 +188,6 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
   }
 
   async function remove(id: string) {
-    if (!window.confirm('Bu sohbet ve tüm mesajları kalıcı olarak silinsin mi?')) return
     try {
       await deleteConversation(id)
       const rest = await listConversations()
@@ -170,8 +201,6 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
     }
   }
 
-  const inSafetyFlow = messages.findLast((m) => m.role === 'assistant')?.kind === 'safety'
-
   const label = (c: Conversation) =>
     c.title ??
     new Date(c.created_at).toLocaleString('tr-TR', {
@@ -182,122 +211,181 @@ export function ChatScreen({ onLogout, onOpenProfile }: Props) {
     })
 
   return (
-    <main className="chat">
-      <header className="chat-header">
-        <Brand size={34} />
-        <nav>
-          <button className="ghost" onClick={startNew}>
-            + Yeni konuşma
+    <div className="app">
+      <aside className={`sidebar ${showList ? 'open' : ''}`} id="sohbetler">
+        <div className="sidebar-top">
+          <Brand size={36} />
+          <button
+            type="button"
+            className="icon-button narrow-only"
+            onClick={() => setShowList(false)}
+            aria-label="Listeyi kapat"
+          >
+            <Icon name="close" />
           </button>
-          <button className="ghost" onClick={() => setShowList((v) => !v)} aria-expanded={showList}>
-            Sohbetlerim
-          </button>
-          <button className="ghost" onClick={onOpenProfile}>
-            Profilim
-          </button>
-          <button className="ghost" onClick={onLogout}>
-            Çıkış
-          </button>
-        </nav>
-      </header>
-
-      <p className="note">
-        Bu sistem bir psikolog veya terapist değildir; tanı ve tedavi sunmaz. Acil bir durumda
-        112’yi arayın.
-      </p>
-
-      {showList && (
+        </div>
+        <button type="button" className="new-chat" onClick={startNew}>
+          <Icon name="plus" />
+          Yeni konuşma
+        </button>
+        <h2>Sohbetlerim</h2>
         <ul className="conversation-list" aria-label="Sohbetlerim">
           {conversations.map((c) => (
             <li key={c.id} className={c.id === conversationId ? 'active' : undefined}>
-              <button type="button" className="ghost" onClick={() => open(c.id)}>
+              <button
+                type="button"
+                className="open-chat"
+                onClick={() => open(c.id)}
+                aria-current={c.id === conversationId ? 'true' : undefined}
+              >
                 {label(c)}
               </button>
               <button
                 type="button"
-                className="ghost danger"
-                onClick={() => remove(c.id)}
+                className="icon-button"
+                onClick={() => askDelete(c)}
                 aria-label={`${label(c)} sohbetini sil`}
               >
-                Sil
+                <Icon name="trash" />
               </button>
             </li>
           ))}
         </ul>
-      )}
+        <nav className="sidebar-foot">
+          <button type="button" className="ghost" onClick={onOpenProfile}>
+            <Icon name="user" />
+            Profilim
+          </button>
+          <button type="button" className="ghost" onClick={onLogout}>
+            <Icon name="exit" />
+            Çıkış
+          </button>
+        </nav>
+      </aside>
+      {showList && <div className="backdrop" onClick={() => setShowList(false)} />}
 
-      <section className="messages" aria-live="polite">
-        {messages.length === 0 && !pendingHere && (
-          <div className="empty">
-            <LogoMark size={56} />
-            <p className="greeting">Merhaba, bugün nasılsın?</p>
-            <p>Aklından geçenleri yazarak başlayabilirsin.</p>
-            <div className="starters">
-              {STARTERS.map((s) => (
-                <button key={s} type="button" className="chip" onClick={() => setDraft(s)}>
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {messages.map((m) => (
-          <div key={m.id} className={`row ${m.role}`}>
-            {m.role === 'assistant' && <LogoMark size={28} />}
-            <div className={`bubble ${m.role} ${m.kind}`}>
-              {m.content}
-              {demoMode && conversationId && m.role === 'assistant' && (
-                <TracePanel conversationId={conversationId} messageId={m.id} />
-              )}
-            </div>
-          </div>
-        ))}
-        {pendingHere && (
-          <div className="row user">
-            <div className="bubble user normal">{pendingHere.content}</div>
-          </div>
-        )}
-        {pendingHere && (
-          <div className="row assistant">
-            <LogoMark size={28} />
-            <div className="bubble assistant typing" aria-label="Yazıyor…">
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
-        )}
-        <div ref={endRef} />
-      </section>
+      <main className="chat">
+        <header className="chat-header narrow-only">
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setShowList(true)}
+            aria-expanded={showList}
+            aria-controls="sohbetler"
+            aria-label="Sohbetlerim ve profil"
+          >
+            <Icon name="menu" />
+          </button>
+          <Brand size={32} />
+          <button
+            type="button"
+            className="icon-button"
+            onClick={startNew}
+            aria-label="Yeni konuşma"
+          >
+            <Icon name="plus" />
+          </button>
+        </header>
 
-      {error && (
-        <p className="error" role="alert">
-          {error}
+        <p className="note">
+          Bu sistem bir psikolog veya terapist değildir; tanı ve tedavi sunmaz. Acil bir durumda
+          112’yi arayın.
         </p>
-      )}
 
-      {usage && <UsageNotice usage={usage} inSafetyFlow={inSafetyFlow} />}
+        <section className="messages" aria-live="polite">
+          {conversationId && messages.length === 0 && !pendingHere && (
+            <div className="empty">
+              <Scene shift={210}>
+                <p className="greeting">Merhaba, bugün nasılsın?</p>
+                <p>Aklından geçenleri yazarak başlayabilirsin.</p>
+              </Scene>
+              <div className="starters">
+                {STARTERS.map((s) => (
+                  <button key={s} type="button" className="chip" onClick={() => {
+                      setDraft(s)
+                      inputRef.current?.focus()
+                    }}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {messages.map((m) => (
+            <div key={m.id} className={`row ${m.role}`}>
+              {m.role === 'assistant' && <LogoMark size={28} />}
+              <div className={`bubble ${m.role} ${m.kind}`}>
+                {m.content}
+                {demoMode && conversationId && m.role === 'assistant' && (
+                  <TracePanel conversationId={conversationId} messageId={m.id} />
+                )}
+              </div>
+            </div>
+          ))}
+          {pendingHere && (
+            <div className="row user">
+              <div className="bubble user normal">{pendingHere.content}</div>
+            </div>
+          )}
+          {pendingHere && (
+            <div className="row assistant">
+              <LogoMark size={28} />
+              <div className="bubble assistant typing" aria-label="Yazıyor…">
+                <span />
+                <span />
+              </div>
+            </div>
+          )}
+          <div ref={endRef} />
+        </section>
 
-      <form className="composer" onSubmit={submit}>
-        <textarea
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) submit(e)
-          }}
-          placeholder={
-            usage?.state === 'doldu' && !inSafetyFlow
-              ? 'Bugünlük sohbet hakkın doldu.'
-              : 'Mesajını yaz… (Enter gönderir, Shift+Enter alt satır)'
-          }
-          maxLength={4000}
-          rows={2}
-          aria-label="Mesaj"
-        />
-        <button type="submit" className="primary send" disabled={sending || !draft.trim()}>
-          Gönder
-        </button>
-      </form>
-    </main>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {usage && <UsageNotice usage={usage} inSafetyFlow={inSafetyFlow} />}
+
+        <form className="composer" onSubmit={submit}>
+          <textarea
+            ref={inputRef}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) submit(e)
+            }}
+            placeholder={placeholder}
+            maxLength={4000}
+            rows={1}
+            aria-label="Mesaj"
+          />
+          <button type="submit" className="primary send" disabled={sending || !draft.trim()}>
+            Gönder
+          </button>
+        </form>
+        <p className="keys">Enter gönderir, Shift+Enter alt satır</p>
+      </main>
+
+      <dialog ref={deleteDialog} className="confirm" aria-labelledby="sil-baslik">
+        <h2 id="sil-baslik">Bu sohbet ve tüm mesajları kalıcı olarak silinsin mi?</h2>
+        {toDelete && <p>{label(toDelete)}</p>}
+        <div className="actions">
+          <button type="button" className="secondary" onClick={() => deleteDialog.current?.close()}>
+            Vazgeç
+          </button>
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              deleteDialog.current?.close()
+              if (toDelete) remove(toDelete.id)
+            }}
+          >
+            Sohbeti sil
+          </button>
+        </div>
+      </dialog>
+    </div>
   )
 }

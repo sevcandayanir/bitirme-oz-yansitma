@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Brand } from './Logo'
+import { Scene } from './Scene'
 import {
   AGE_RANGES,
+  deleteAccount,
   EMPTY_PROFILE,
   getMemory,
   getProfile,
@@ -15,16 +17,19 @@ type Props = {
   // Kayıttan hemen sonra "tanışma" olarak, sonra sohbet ekranından "Profilim" olarak açılır.
   mode: 'onboarding' | 'edit'
   onDone: () => void
+  onAccountDeleted: () => void
 }
 
 type TextField = Exclude<keyof Profile, 'age_range' | 'preferred_style' | 'has_trusted_person'>
 
-export function ProfileScreen({ mode, onDone }: Props) {
+export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [memory, setMemory] = useState<Memory>({ memory_opt_in: false, memory_summary: null })
   const [memoryNote, setMemoryNote] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const deleteDialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     getProfile()
@@ -76,6 +81,18 @@ export function ProfileScreen({ mode, onDone }: Props) {
     }
   }
 
+  async function removeAccount() {
+    setBusy(true)
+    setDeleteError(null)
+    try {
+      await deleteAccount()
+      onAccountDeleted()
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Hesap silinemedi.')
+      setBusy(false)
+    }
+  }
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
     persist(profile)
@@ -83,8 +100,10 @@ export function ProfileScreen({ mode, onDone }: Props) {
 
   return (
     <main className="page">
-      <Brand />
-      <h1>{mode === 'onboarding' ? 'Biraz tanışalım mı?' : 'Profilim'}</h1>
+      <Scene shift={210} className="page-scene">
+        <Brand />
+        <h1>{mode === 'onboarding' ? 'Biraz tanışalım mı?' : 'Profilim'}</h1>
+      </Scene>
       <p className="lead">
         Hepsi isteğe bağlı. Paylaştıkların yalnızca yanıtları sana daha uygun hâle getirmek için
         kullanılır; tanı koymak için değil. İstediğin zaman değiştirebilir ya da silebilirsin.
@@ -101,7 +120,7 @@ export function ProfileScreen({ mode, onDone }: Props) {
               ['karisik', 'İkisi de'],
             ] as const
           ).map(([value, label]) => (
-            <label key={value} className="consent">
+            <label key={value} className="choice">
               <input
                 type="radio"
                 name="style"
@@ -121,7 +140,7 @@ export function ProfileScreen({ mode, onDone }: Props) {
               ['emin_degilim', 'Emin değilim'],
             ] as const
           ).map(([value, label]) => (
-            <label key={value} className="consent">
+            <label key={value} className="choice">
               <input
                 type="radio"
                 name="trusted"
@@ -132,19 +151,21 @@ export function ProfileScreen({ mode, onDone }: Props) {
             </label>
           ))}
         </fieldset>
-        <label>
-          Yaş aralığı
-          <select
-            value={profile.age_range ?? ''}
-            onChange={(e) => set('age_range', e.target.value)}
-          >
-            <option value="">Belirtmek istemiyorum</option>
-            {AGE_RANGES.map((range) => (
-              <option key={range}>{range}</option>
-            ))}
-          </select>
-        </label>
-        {text('marital_status', 'Medeni durum', 'Örn. bekâr, evli, ilişkisi var')}
+        <div className="pair">
+          <label>
+            Yaş aralığı
+            <select
+              value={profile.age_range ?? ''}
+              onChange={(e) => set('age_range', e.target.value)}
+            >
+              <option value="">Belirtmek istemiyorum</option>
+              {AGE_RANGES.map((range) => (
+                <option key={range}>{range}</option>
+              ))}
+            </select>
+          </label>
+          {text('marital_status', 'Medeni durum', 'Örn. bekâr, evli, ilişkisi var')}
+        </div>
         {text('education_occupation', 'Eğitim ya da meslek', 'Örn. üniversite öğrencisi')}
         {text('life_conditions', 'Yaşam koşulları', 'Örn. ailemle yaşıyorum', true)}
         {text('important_events', 'Son dönemde önemli bir olay', 'Paylaşmak istersen.', true)}
@@ -183,7 +204,7 @@ export function ProfileScreen({ mode, onDone }: Props) {
             bilgileri nota girmez. Varsayılan olarak kapalıdır. Notu buradan görebilir,
             düzeltebilir ya da silebilirsin. Kapatırsan not silinir.
           </p>
-          <label className="consent">
+          <label className="consent switch">
             <input
               type="checkbox"
               checked={memory.memory_opt_in}
@@ -225,6 +246,48 @@ export function ProfileScreen({ mode, onDone }: Props) {
             </>
           )}
           {memoryNote && <p className="hint">{memoryNote}</p>}
+        </section>
+      )}
+      {mode === 'edit' && (
+        <section className="delete-account" aria-labelledby="delete-title">
+          <h2 id="delete-title">Hesabımı sil</h2>
+          <p className="hint">
+            Hesabın, profilin, sohbetlerin ve tutulan notlar kalıcı olarak silinir. Bu işlem geri
+            alınamaz.
+          </p>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => {
+              setDeleteError(null)
+              deleteDialog.current?.showModal()
+            }}
+          >
+            Hesabımı sil
+          </button>
+          <dialog ref={deleteDialog} className="confirm" aria-labelledby="delete-confirm">
+            <h2 id="delete-confirm">Hesabın ve tüm verilerin kalıcı olarak silinsin mi?</h2>
+            <p>Sohbetlerin ve profilin geri getirilemez.</p>
+            {deleteError && (
+              <p className="error" role="alert">
+                {deleteError}
+              </p>
+            )}
+            <div className="actions">
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => deleteDialog.current?.close()}
+              >
+                Vazgeç
+              </button>
+              <button type="button" className="danger" disabled={busy} onClick={removeAccount}>
+                {busy ? 'Siliniyor…' : 'Evet, hesabımı sil'}
+              </button>
+            </div>
+          </dialog>
         </section>
       )}
     </main>

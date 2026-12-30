@@ -38,3 +38,6 @@ export const getProfile = () => api<Profile>('/me/profile')
 
 export const saveProfile = (profile: Profile) =>
   api<Profile>('/me/profile', { method: 'PUT', body: JSON.stringify(profile) })
+
+// Hesabı; profil, sohbet, mesaj ve not dahil tüm verileriyle kalıcı olarak siler.
+export const deleteAccount = () => api<void>('/me', { method: 'DELETE' })

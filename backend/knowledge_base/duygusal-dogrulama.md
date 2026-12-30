@@ -6,8 +6,10 @@ stratejiler: [duygusal_dogrulama, destekleyici_yansitma]
 kaynaklar:
   - "Linehan, M. M. (1997). Validation and psychotherapy. In A. C. Bohart & L. S. Greenberg (Eds.), Empathy reconsidered: New directions in psychotherapy (pp. 353–392). American Psychological Association."
   - "Shenk, C. E., & Fruzzetti, A. E. (2011). The impact of validating and invalidating responses on emotional reactivity. Journal of Social and Clinical Psychology, 30(2), 163–183."
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
+kunye_dogrulandi: true
 ---
 
 # Duygusal doğrulama

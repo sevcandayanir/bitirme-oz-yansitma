@@ -6,8 +6,10 @@ stratejiler: [destekleyici_yansitma, duygusal_dogrulama]
 kaynaklar:
   - "Rogers, C. R. (1957). The necessary and sufficient conditions of therapeutic personality change. Journal of Consulting Psychology, 21(2), 95–103."
   - "Hill, C. E. (2020). Helping skills: Facilitating exploration, insight, and action (5th ed.). American Psychological Association."
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
+kunye_dogrulandi: true
 ---
 
 # Destekleyici dinleme ve yansıtma

@@ -6,8 +6,10 @@ stratejiler: [psikoegitim, sokratik_sorgulama, bilissel_yeniden_degerlendirme]
 kaynaklar:
   - "Beck, A. T. (1976). Cognitive therapy and the emotional disorders. International Universities Press."
   - "Beck, J. S. (2021). Cognitive behavior therapy: Basics and beyond (3rd ed.). Guilford Press."
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
+kunye_dogrulandi: true
 ---
 
 # Otomatik düşünceler

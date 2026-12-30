@@ -77,7 +77,7 @@ def test_accept_consent_again_adds_record(client, auth_headers):
     )
 
     assert response.status_code == 201
-    assert len(client.get("/me/consents", headers=auth_headers).json()) == 4
+    assert len(client.get("/me/consents", headers=auth_headers).json()) == 6
 
 
 def test_unknown_consent_type_is_rejected(client, auth_headers):

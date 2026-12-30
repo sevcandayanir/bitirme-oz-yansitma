@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Brand } from './Logo'
+import { ProfileStep } from './ProfileStep'
 import { Scene } from './Scene'
 import {
-  AGE_RANGES,
   deleteAccount,
   EMPTY_PROFILE,
   getMemory,
   getProfile,
+  getProfileText,
   saveMemory,
   saveProfile,
+  STEPS,
   type Memory,
   type Profile,
+  type ProfileText,
 } from '../api/profile'
 
 type Props = {
@@ -20,10 +23,14 @@ type Props = {
   onAccountDeleted: () => void
 }
 
-type TextField = Exclude<keyof Profile, 'age_range' | 'preferred_style' | 'has_trusted_person'>
-
 export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
-  const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE)
+  const [draft, setDraft] = useState<Profile>(EMPTY_PROFILE)
+  const [saved, setSaved] = useState<Profile>(EMPTY_PROFILE)
+  const [sections, setSections] = useState<ProfileText>([])
+  // Açık soru adımı; null iken okunur profil görünür.
+  const [step, setStep] = useState<number | null>(mode === 'onboarding' ? 0 : null)
+  // Adımlar sırayla mı geziliyor, yoksa profilden tek bölüm mü düzeltiliyor?
+  const [guided, setGuided] = useState(mode === 'onboarding')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [memory, setMemory] = useState<Memory>({ memory_opt_in: false, memory_summary: null })
@@ -33,7 +40,13 @@ export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
 
   useEffect(() => {
     getProfile()
-      .then(setProfile)
+      .then((loaded) => {
+        setDraft(loaded)
+        setSaved(loaded)
+      })
+      .catch((err) => setError(err.message))
+    getProfileText()
+      .then(setSections)
       .catch((err) => setError(err.message))
     getMemory()
       .then(setMemory)
@@ -53,27 +66,23 @@ export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
     }
   }
 
-  const set = <K extends keyof Profile>(key: K, value: Profile[K]) =>
-    setProfile((prev) => ({ ...prev, [key]: value || null }))
-
-  const text = (key: TextField, label: string, hint: string, long = false) => (
-    <label>
-      {label}
-      <span className="hint">{hint}</span>
-      {long ? (
-        <textarea rows={2} value={profile[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
-      ) : (
-        <input value={profile[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
-      )}
-    </label>
-  )
+  function openStep(next: number | null) {
+    setError(null)
+    setStep(next)
+    window.scrollTo(0, 0)
+  }
 
   async function persist(next: Profile) {
     setBusy(true)
     setError(null)
     try {
-      setProfile(await saveProfile(next))
-      onDone()
+      const stored = await saveProfile(next)
+      setDraft(stored)
+      setSaved(stored)
+      const text = await getProfileText()
+      setSections(text)
+      if (mode === 'onboarding' && text.length === 0) onDone() // hepsi atlandı
+      else openStep(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kaydedilemedi.')
     } finally {
@@ -93,107 +102,151 @@ export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
     }
   }
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    persist(profile)
+  const errorNote = error && (
+    <p className="error" role="alert">
+      {error}
+    </p>
+  )
+
+  if (step !== null) {
+    const last = step === STEPS.length - 1
+    return (
+      <main className="page">
+        <Scene shift={210} className="page-scene">
+          <Brand />
+          <h1>{guided ? 'Biraz tanışalım mı?' : 'Profilim'}</h1>
+        </Scene>
+        <p className="lead">
+          Hepsi isteğe bağlı, istediğin soruyu boş bırakabilirsin. Yanıtların yalnızca seninle daha
+          uygun konuşmak için kullanılır. Puan çıkmaz, tanı koymaz.
+        </p>
+        <section className="card">
+          <ProfileStep
+            key={step}
+            step={STEPS[step]}
+            progress={guided ? { current: step + 1, total: STEPS.length } : undefined}
+            profile={draft}
+            onChange={(key, value) => setDraft((prev) => ({ ...prev, [key]: value }))}
+            onSubmit={() => (guided && !last ? openStep(step + 1) : persist(draft))}
+          >
+            {errorNote}
+            <div className="actions">
+              <button type="submit" className="primary" disabled={busy}>
+                {!guided ? 'Kaydet' : last ? 'Profilimi göster' : 'Devam'}
+              </button>
+              {guided && step > 0 && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => openStep(step - 1)}
+                >
+                  Geri
+                </button>
+              )}
+              {guided && !last && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => persist(draft)}
+                >
+                  Kalanları geç
+                </button>
+              )}
+              {!guided && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setDraft(saved)
+                    openStep(null)
+                  }}
+                >
+                  Vazgeç
+                </button>
+              )}
+            </div>
+          </ProfileStep>
+        </section>
+      </main>
+    )
   }
 
   return (
     <main className="page">
       <Scene shift={210} className="page-scene">
         <Brand />
-        <h1>{mode === 'onboarding' ? 'Biraz tanışalım mı?' : 'Profilim'}</h1>
+        <h1>{mode === 'onboarding' ? 'Senin profilin' : 'Profilim'}</h1>
       </Scene>
       <p className="lead">
-        Hepsi isteğe bağlı. Paylaştıkların yalnızca yanıtları sana daha uygun hâle getirmek için
-        kullanılır; tanı koymak için değil. İstediğin zaman değiştirebilir ya da silebilirsin.
+        {sections.length > 0
+          ? 'Bu profil yalnızca senin yanıtlarından oluşur. Yanlış gelen yeri düzeltebilir, istediğini silebilirsin.'
+          : 'Henüz bir profilin yok. Birkaç kısa soruyla oluşturabilirsin, hepsi isteğe bağlı.'}
       </p>
-      <form className="card" onSubmit={submit}>
-        {text('stated_concerns', 'Seni buraya ne getirdi?', 'Birkaç kelime yeterli.', true)}
-        {text('goals', 'Buradan ne ummak istersin?', 'Örn. kendimi daha iyi anlamak', true)}
-        <fieldset className="choices">
-          <legend>Konuşurken sana ne daha iyi gelir?</legend>
-          {(
-            [
-              ['soru', 'Düşündüren sorular'],
-              ['karisik', 'Fark etmez'],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value} className="choice">
-              <input
-                type="radio"
-                name="style"
-                checked={profile.preferred_style === value}
-                onChange={() => set('preferred_style', value)}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className="choices">
-          <legend>Hayatında zor anlarda güvendiğin biri var mı?</legend>
-          {(
-            [
-              ['evet', 'Evet'],
-              ['hayir', 'Hayır'],
-              ['emin_degilim', 'Emin değilim'],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value} className="choice">
-              <input
-                type="radio"
-                name="trusted"
-                checked={profile.has_trusted_person === value}
-                onChange={() => set('has_trusted_person', value)}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-        <div className="pair">
-          <label>
-            Yaş aralığı
-            <select
-              value={profile.age_range ?? ''}
-              onChange={(e) => set('age_range', e.target.value)}
-            >
-              <option value="">Belirtmek istemiyorum</option>
-              {AGE_RANGES.map((range) => (
-                <option key={range}>{range}</option>
-              ))}
-            </select>
-          </label>
-          {text('marital_status', 'Medeni durum', 'Örn. bekâr, evli, ilişkisi var')}
+      {errorNote}
+      {sections.length > 0 && (
+        <div className="profile-text">
+          {STEPS.map(({ key, title }, index) => {
+            const lines = sections.find((section) => section.key === key)?.lines
+            return (
+              <section key={key} aria-labelledby={`profile-${key}`}>
+                <div>
+                  <h2 id={`profile-${key}`}>{title}</h2>
+                  {lines ? (
+                    lines.map((line) => <p key={line}>{line}</p>)
+                  ) : (
+                    <p className="hint">Burayı boş bıraktın.</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-describedby={`profile-${key}`}
+                  onClick={() => {
+                    setGuided(false)
+                    openStep(index)
+                  }}
+                >
+                  {lines ? 'Düzelt' : 'Ekle'}
+                </button>
+              </section>
+            )
+          })}
         </div>
-        {text('education_occupation', 'Eğitim ya da meslek', 'Örn. üniversite öğrencisi')}
-        {text('life_conditions', 'Yaşam koşulları', 'Örn. ailemle yaşıyorum', true)}
-        {text('important_events', 'Son dönemde önemli bir olay', 'Paylaşmak istersen.', true)}
-        {error && <p className="error">{error}</p>}
-        <div className="actions">
-          <button type="submit" className="primary" disabled={busy}>
-            Kaydet
+      )}
+      <div className="actions">
+        {sections.length === 0 && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setGuided(true)
+              openStep(0)
+            }}
+          >
+            Sorulara başla
           </button>
-          {mode === 'onboarding' ? (
-            <button type="button" className="secondary" onClick={onDone}>
-              Şimdilik atla
-            </button>
-          ) : (
-            <>
-              <button type="button" className="secondary" onClick={onDone}>
-                Vazgeç
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => persist(EMPTY_PROFILE)}
-              >
-                Profil bilgilerimi sil
-              </button>
-            </>
-          )}
-        </div>
-      </form>
+        )}
+        <button
+          type="button"
+          className={sections.length > 0 ? 'primary' : 'secondary'}
+          onClick={onDone}
+        >
+          {mode === 'onboarding' ? 'Sohbete başla' : 'Sohbete dön'}
+        </button>
+        {sections.length > 0 && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => persist(EMPTY_PROFILE)}
+          >
+            Profil bilgilerimi sil
+          </button>
+        )}
+      </div>
       {mode === 'edit' && (
         <section className="card" aria-labelledby="memory-title">
           <h2 id="memory-title">Önceki sohbetlerden kısa not</h2>

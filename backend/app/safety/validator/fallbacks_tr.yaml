@@ -1,5 +1,5 @@
 # Yedek yanıtlar (Aşama 7, PR 7b). İki aday da denetimden kalırsa LLM yanıtı yerine gönderilir.
-# TASLAK: metinler danışman onayından geçmelidir.
+# Danışman onayladı (28 Aralık 2026, karar 1.6).
 #
 # metin soru içermez; soru metnin sonuna eklenir.
 # 112 yazılmaz; destek hatırlatmasını gerektiğinde kod ekler. Metinler kullanıcı adına duygu

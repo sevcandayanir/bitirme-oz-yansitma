@@ -52,3 +52,24 @@ getirildiğini ya da LLM'in onu doğru kullandığını göstermez. İleride:
 - strateji filtresiyle (sohbetteki gerçek koşul) ayrı ölçüm,
 - kaynak kullanım doğruluğu: yanıtın getirilen notla tutarlı olup olmadığı, notta olmayan iddia
   içerip içermediği (Aşama 7 kalite kontrolü ve Aşama 10 uzman değerlendirmesi).
+
+## Sohbetteki arama (2026-12-30)
+
+Kurallar tek talimata inince sohbet araması bütün etiketlere bakmaya başladı. Formdaki 12 yanıtın
+hepsine ikişer not gitmişti (24 not); 9'u "Kullanım koşulu" ya da "Sınırlar" bölümüydü, birçoğu da
+konuyla ilgisizdi (ehliyet haberine "hep ya da hiç düşünme"). İki değişiklik yapıldı:
+
+- "Kullanım koşulu" ve "Sınırlar" dokümanı buldurur, bota aynı dokümanın bilgi veren bölümü gider.
+- Sohbetteki eşik 0,30'dan 0,53'e çıktı (`rag_chat_min_score`). Risk akışlarının eşiği değişmedi.
+
+GitHub Actions'ta gerçek bge-m3 ile (`scripts/eval_retrieval.py`):
+
+| Mesajlar | Not giden |
+| --- | --- |
+| Not gerekmeyen 15 gündelik mesaj (`eval/gundelik_tr.yaml`) | 0 |
+| Not gereken 75 soru | 60 |
+| Formdaki 12 mesaj | 5 (önceden 12) |
+
+Eşik bu mesajlara bakılarak seçildi, bağımsız bir sette denenmedi. "Not giden" yalnızca eşiği geçen
+not olduğunu gösterir, doğru doküman olduğunu değil. Not gitmeyen 15 soruda yanıtı yalnızca sohbet
+talimatı yönlendirir.

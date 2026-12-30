@@ -454,6 +454,29 @@ form label,
   margin-bottom: 0.6rem;
 }
 
+.privacy-notice {
+  margin: 0;
+  max-height: 14rem;
+  overflow-y: auto;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--rose-200);
+  border-radius: 14px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.privacy-notice div + div {
+  margin-top: 0.7rem;
+}
+
+.privacy-notice dt {
+  font-weight: 600;
+}
+
+.privacy-notice dd {
+  margin: 0;
+}
+
 form .consent,
 .card > .consent {
   flex-direction: row;
@@ -534,11 +557,41 @@ section.card {
   background: var(--lilac-100);
 }
 
-.pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem 1rem;
-  align-items: end;
+.step-progress progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--rose-500);
+}
+
+form h2:focus {
+  outline: none;
+}
+
+.clear-choice {
+  color: var(--ink-soft);
+  text-decoration: underline;
+}
+
+.profile-text {
+  margin-bottom: 1.75rem;
+}
+
+.profile-text section {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--rose-200);
+}
+
+.profile-text section:first-child {
+  padding-top: 0;
+}
+
+.profile-text p {
+  margin: 0.35rem 0 0;
+  overflow-wrap: anywhere;
 }
 
 .delete-account {
@@ -1048,7 +1101,6 @@ section.card {
     max-width: 88%;
   }
 
-  .pair,
   .trace dl {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -257,7 +257,7 @@ def test_serious_interpersonal_harm_raises_risk_and_selects_harm_prevention(
 def test_bibliography_section_is_not_searched() -> None:
     doc = parse_document(KB_DIR / "sosyal-karsilastirma.md")
     assert "Kaynakça" not in [c.heading for c in doc.chunks]
-    assert doc.meta.sablon == 2 and doc.meta.kunye_dogrulandi is False
+    assert doc.meta.sablon == 2 and doc.meta.kunye_dogrulandi is True
 
 
 def test_template_2_requires_sections(tmp_path) -> None:

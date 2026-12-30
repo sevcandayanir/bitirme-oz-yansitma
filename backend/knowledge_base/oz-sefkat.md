@@ -6,10 +6,11 @@ stratejiler: [oz_sefkat, duygusal_dogrulama]
 kaynaklar:
   - "Neff, K. D. (2003). Self-compassion: An alternative conceptualization of a healthy attitude toward oneself. Self and Identity, 2(2), 85–101."
   - "Tangney, J. P., Stuewig, J., & Mashek, D. J. (2007). Moral emotions and moral behavior. Annual Review of Psychology, 58, 345–372."
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
 sablon: 2
-kunye_dogrulandi: false
+kunye_dogrulandi: true
 ---
 
 # Öz şefkat

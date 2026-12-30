@@ -1,6 +1,8 @@
 import pytest
 from sqlalchemy import select
 
+from app.core.config import get_settings
+from app.users.login_limit import LoginLimiter
 from app.users.models import Consent, User
 from tests.conftest import VALID_CONSENTS, register
 
@@ -79,3 +81,48 @@ def test_login_errors_do_not_reveal_which_field_is_wrong(client):
 
     assert wrong_password.status_code == unknown_user.status_code == 401
     assert wrong_password.json() == unknown_user.json()
+
+
+def login(client, nickname="mavi_kus", password="guvenli-parola"):
+    return client.post("/auth/login", json={"nickname": nickname, "password": password})
+
+
+@pytest.mark.parametrize("nickname", ["mavi_kus", "olmayan"])
+def test_too_many_wrong_passwords_lock_login(client, nickname):
+    register(client)
+    register(client, nickname="baska_biri")
+
+    codes = [login(client, nickname, "yanlis-parola").status_code for _ in range(6)]
+
+    assert codes == [401] * 5 + [429]
+    assert login(client, nickname).status_code == 429  # doğru parola da beklemeyi kaldırmaz
+    assert "15 dakika" in login(client, nickname).json()["detail"]
+    assert login(client, "baska_biri").status_code == 200
+
+
+def test_successful_login_resets_failures(client):
+    register(client)
+
+    for _ in range(3):
+        for _ in range(4):
+            assert login(client, password="yanlis-parola").status_code == 401
+        assert login(client).status_code == 200
+
+
+def test_login_lock_expires():
+    now = [0.0]
+    limiter = LoginLimiter(2, 60, clock=lambda: now[0])
+
+    assert [limiter.try_acquire("a") for _ in range(3)] == [True, True, False]
+    now[0] = 61
+    assert limiter.try_acquire("a")
+
+
+def test_privacy_info_names_provider_and_controller(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "llm_provider", "openai")
+    monkeypatch.setattr(get_settings(), "data_controller", "Örnek Kişi")
+
+    response = client.get("/auth/privacy")
+
+    assert response.status_code == 200
+    assert response.json() == {"provider": "openai", "controller": "Örnek Kişi", "contact": ""}

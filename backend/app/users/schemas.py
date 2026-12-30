@@ -3,7 +3,7 @@
 import re
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -13,17 +13,21 @@ AgeRange = Literal["18-24", "25-34", "35-44", "45-54", "55-64", "65+"]
 # Tanışma ekranındaki seçmeli sorular
 PreferredStyle = Literal["dinleme", "soru", "karisik"]
 TrustedPerson = Literal["evet", "hayir", "emin_degilim"]
-ConsentType = Literal["bilgilendirme", "veri_isleme", "yas_beyani"]
+# Aydınlatma ile açık rıza ayrı metinlerdir; yurt dışına aktarımın rızası da ayrı alınır
+# (danışman onayı, 2026-12-28, karar 5.2). Metinler: frontend/src/api/auth.ts
+ConsentType = Literal[
+    "bilgilendirme", "aydinlatma", "veri_isleme", "yurtdisi_aktarim", "yas_beyani"
+]
 
 # Kayıt için kabul edilmesi zorunlu metinler.
-REQUIRED_CONSENTS: tuple[ConsentType, ...] = ("bilgilendirme", "veri_isleme", "yas_beyani")
+REQUIRED_CONSENTS: tuple[ConsentType, ...] = get_args(ConsentType)
 
 
 class RegisterRequest(BaseModel):
     nickname: str = Field(examples=["mavi_kus"])
     password: str = Field(min_length=8, max_length=128)
     accepted_consents: list[ConsentType] = Field(
-        description="Kullanıcının kabul ettiği metinler. Üçü de zorunludur.",
+        description="Kullanıcının kabul ettiği metinler. Hepsi zorunludur.",
         examples=[list(REQUIRED_CONSENTS)],
     )
 
@@ -44,6 +48,14 @@ class RegisterRequest(BaseModel):
         if missing:
             raise ValueError(f"Kayıt için şu metinlerin kabulü gerekir: {', '.join(missing)}")
         return list(dict.fromkeys(value))
+
+
+class PrivacyInfo(BaseModel):
+    """Aydınlatma metninin kuruluma göre değişen kısmı. Boş alan: henüz belirlenmedi."""
+
+    provider: Literal["gemini", "openai", "fake"]
+    controller: str
+    contact: str
 
 
 class LoginRequest(BaseModel):

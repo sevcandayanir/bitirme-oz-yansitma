@@ -7,7 +7,8 @@ kaynaklar:
   - "Cuijpers, P., de Wit, L., Kleiboer, A., Karyotaki, E., & Ebert, D. D. (2018). Problem-solving therapy for adult depression: An updated meta-analysis. European Psychiatry, 48, 27–37. https://doi.org/10.1016/j.eurpsy.2017.11.006"
   - "Nezu, A. M., Nezu, C. M., & D'Zurilla, T. J. (2013). Problem-solving therapy: A treatment manual. Springer."
   - "Spielman, R. M., Jenkins, W. J., & Lovett, M. D. (2020). Psychology 2e. OpenStax. https://openstax.org/details/books/psychology-2e (CC BY-NC-SA 4.0)"
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
 sablon: 2
 kunye_dogrulandi: false

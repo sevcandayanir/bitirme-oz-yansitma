@@ -6,7 +6,8 @@ stratejiler: [oz_farkindalik, psikoegitim]
 kaynaklar:
   - "Festinger, L. (1954). A theory of social comparison processes. Human Relations, 7(2), 117–140."
   - "Crocker, J., & Wolfe, C. T. (2001). Contingencies of self-worth. Psychological Review, 108(3), 593–623."
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
 sablon: 2
 kunye_dogrulandi: false

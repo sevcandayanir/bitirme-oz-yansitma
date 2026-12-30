@@ -6,7 +6,8 @@ stratejiler: [oz_farkindalik, duygu_kesfi]
 kaynaklar:
   - "Parrott, W. G., & Smith, R. H. (1993). Distinguishing the experiences of envy and jealousy. Journal of Personality and Social Psychology, 64(6), 906–920."
   - "Smith, R. H., & Kim, S. H. (2007). Comprehending envy. Psychological Bulletin, 133(1), 46–64."
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
 sablon: 2
 kunye_dogrulandi: false

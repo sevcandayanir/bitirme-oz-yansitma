@@ -3,9 +3,12 @@ import { CONSENTS, login, register } from '../api/auth'
 import { Brand } from './Logo'
 import { Scene } from './Scene'
 
-type Props = { onAuthenticated: (token: string, isNewUser: boolean) => void }
+type Props = {
+  onAuthenticated: (token: string, isNewUser: boolean) => void
+  accountDeleted: boolean // hesap az önce silindiyse bunu doğrulayan not gösterilir
+}
 
-export function AuthScreen({ onAuthenticated }: Props) {
+export function AuthScreen({ onAuthenticated, accountDeleted }: Props) {
   const [mode, setMode] = useState<'login' | 'register'>('register')
   const [nickname, setNickname] = useState('')
   const [password, setPassword] = useState('')
@@ -45,6 +48,11 @@ export function AuthScreen({ onAuthenticated }: Props) {
       </Scene>
 
       <div className="auth-panel">
+        {accountDeleted && (
+          <p className="deleted-note" role="status">
+            Hesabın ve tüm verilerin silindi.
+          </p>
+        )}
         <h2 className="subhead">Sen anlat, birlikte anlamlandıralım.</h2>
         <p className="lead">
           Gerçek adını paylaşmana gerek yok. Kendine bir takma ad seçmen yeterli.

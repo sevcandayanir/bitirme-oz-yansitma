@@ -9,10 +9,12 @@ type View = 'chat' | 'onboarding' | 'profile'
 function App() {
   const [token, setToken] = useState(tokenStore.get())
   const [view, setView] = useState<View>('chat')
+  const [accountDeleted, setAccountDeleted] = useState(false)
 
   const handleAuthenticated = (newToken: string, isNewUser: boolean) => {
     tokenStore.set(newToken)
     setToken(newToken)
+    setAccountDeleted(false)
     setView(isNewUser ? 'onboarding' : 'chat')
   }
 
@@ -21,12 +23,21 @@ function App() {
     setToken(null)
   }
 
-  if (!token) return <AuthScreen onAuthenticated={handleAuthenticated} />
+  const handleAccountDeleted = () => {
+    handleLogout()
+    setAccountDeleted(true)
+    window.scrollTo(0, 0) // profil sayfasının altındaki düğmeden gelindi
+  }
+
+  if (!token) {
+    return <AuthScreen onAuthenticated={handleAuthenticated} accountDeleted={accountDeleted} />
+  }
   if (view !== 'chat') {
     return (
       <ProfileScreen
         mode={view === 'onboarding' ? 'onboarding' : 'edit'}
         onDone={() => setView('chat')}
+        onAccountDeleted={handleAccountDeleted}
       />
     )
   }

@@ -523,6 +523,22 @@ section.card {
   align-items: end;
 }
 
+.delete-account {
+  margin-top: 2.5rem;
+  padding-inline: 1.5rem;
+}
+
+.delete-account .hint {
+  margin: 0.4rem 0 1rem;
+}
+
+.deleted-note {
+  margin: 0 0 1.5rem;
+  padding: 0.7rem 1rem;
+  border-radius: 14px;
+  background: var(--lilac-100);
+}
+
 /* ---------- Sohbet ekranı ---------- */
 .app {
   display: grid;
@@ -899,6 +915,10 @@ section.card {
 .confirm p {
   margin: 0.5rem 0 1.4rem;
   color: var(--ink-soft);
+}
+
+.confirm p.error {
+  color: var(--danger);
 }
 
 .confirm .actions {

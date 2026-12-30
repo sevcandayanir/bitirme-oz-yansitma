@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Brand } from './Logo'
 import { Scene } from './Scene'
 import {
   AGE_RANGES,
+  deleteAccount,
   EMPTY_PROFILE,
   getMemory,
   getProfile,
@@ -16,16 +17,19 @@ type Props = {
   // Kayıttan hemen sonra "tanışma" olarak, sonra sohbet ekranından "Profilim" olarak açılır.
   mode: 'onboarding' | 'edit'
   onDone: () => void
+  onAccountDeleted: () => void
 }
 
 type TextField = Exclude<keyof Profile, 'age_range' | 'preferred_style' | 'has_trusted_person'>
 
-export function ProfileScreen({ mode, onDone }: Props) {
+export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [memory, setMemory] = useState<Memory>({ memory_opt_in: false, memory_summary: null })
   const [memoryNote, setMemoryNote] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const deleteDialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     getProfile()
@@ -73,6 +77,18 @@ export function ProfileScreen({ mode, onDone }: Props) {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kaydedilemedi.')
     } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeAccount() {
+    setBusy(true)
+    setDeleteError(null)
+    try {
+      await deleteAccount()
+      onAccountDeleted()
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Hesap silinemedi.')
       setBusy(false)
     }
   }
@@ -230,6 +246,48 @@ export function ProfileScreen({ mode, onDone }: Props) {
             </>
           )}
           {memoryNote && <p className="hint">{memoryNote}</p>}
+        </section>
+      )}
+      {mode === 'edit' && (
+        <section className="delete-account" aria-labelledby="delete-title">
+          <h2 id="delete-title">Hesabımı sil</h2>
+          <p className="hint">
+            Hesabın, profilin, sohbetlerin ve tutulan notlar kalıcı olarak silinir. Bu işlem geri
+            alınamaz.
+          </p>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => {
+              setDeleteError(null)
+              deleteDialog.current?.showModal()
+            }}
+          >
+            Hesabımı sil
+          </button>
+          <dialog ref={deleteDialog} className="confirm" aria-labelledby="delete-confirm">
+            <h2 id="delete-confirm">Hesabın ve tüm verilerin kalıcı olarak silinsin mi?</h2>
+            <p>Sohbetlerin ve profilin geri getirilemez.</p>
+            {deleteError && (
+              <p className="error" role="alert">
+                {deleteError}
+              </p>
+            )}
+            <div className="actions">
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => deleteDialog.current?.close()}
+              >
+                Vazgeç
+              </button>
+              <button type="button" className="danger" disabled={busy} onClick={removeAccount}>
+                {busy ? 'Siliniyor…' : 'Evet, hesabımı sil'}
+              </button>
+            </div>
+          </dialog>
         </section>
       )}
     </main>

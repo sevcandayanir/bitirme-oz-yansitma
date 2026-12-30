@@ -98,7 +98,8 @@ Backend konteyneri başlarken bekleyen migration'ları kendiliğinden uygular.
 ## Bilgi tabanı (RAG)
 
 Dokümanlar `backend/knowledge_base/` altındadır; biçim kuralları oradaki `README.md`'dedir.
-Tüm dokümanlar şu an **taslak**tır ve danışman onayı bekler (`durum: taslak`).
+21 dokümanın içeriğini danışman onayladı (`durum: gozden_gecirildi`). Künyelerin asıl kaynaktan
+kontrolü ayrıca yapılır (`kunye_dogrulandi`).
 
 ```bash
 docker compose exec backend python -m scripts.ingest_kb        # dokümanları veritabanına aktar
@@ -120,7 +121,8 @@ Her kullanıcı mesajı, yanıt üretilmeden önce iki katmanda değerlendirilir
 2. **LLM sınıflandırıcı** (`backend/app/llm/prompts/risk_classifier_tr.md`): JSON şemalı çıktı.
 
 İkisinden yüksek olan seviye geçerlidir; LLM hata verirse seviye en az "orta" sayılır. Yüksek ya
-da kritik riskten sonraki 3 mesaj da en az "orta" kalır.
+da kritik riskten sonra seviye, kullanıcı tehlikede olmadığını açıkça söyleyene kadar en az "orta"
+kalır; sonra art arda 5 işaretsiz mesajla normale döner.
 
 | Seviye | Ne olur |
 | --- | --- |
@@ -174,8 +176,9 @@ Ayarlar: `DAILY_CHAT_MINUTES` (0 kapatır), `DAILY_BREAK_MINUTES`, `DAILY_WARNIN
 
 | Uç nokta | Açıklama |
 | --- | --- |
-| `POST /auth/register` | Takma ad + parola ile kayıt; üç metnin kabulü zorunlu |
-| `POST /auth/login` | Giriş; JWT döner |
+| `GET /auth/privacy` | Aydınlatma metni için sağlayıcı, veri sorumlusu ve başvuru adresi |
+| `POST /auth/register` | Takma ad + parola ile kayıt; beş metnin kabulü zorunlu |
+| `POST /auth/login` | Giriş; JWT döner. 5 hatalı denemeden sonra 15 dakika bekletir |
 | `GET /me` | Hesap bilgisi |
 | `DELETE /me` | Hesabı ve bağlı tüm verileri kalıcı siler |
 | `GET`, `PUT /me/profile` | İsteğe bağlı profil alanları |
@@ -287,6 +290,12 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - PR 7b, yeni kurallar ve tek yeniden üretim yolu: R4-R10 (insan / uzman iddiası, romantik ifade,
   tek destek kaynağı, kesin karar, soru sınırı, biçim, kesin dil), genişletilmiş tanı ve duygu
   desenleri. Denetimden kalan yanıt bir kez yeniden üretilir, yine kalırsa
-  `fallbacks_tr.yaml`'daki yedek yanıt gider (metinler danışman onayı bekliyor)
+  `fallbacks_tr.yaml`'daki yedek yanıt gider (metinleri danışman onayladı)
 - PR 7c, LLM hakemi (varsayılan kapalı, `VALIDATOR_LLM_ENABLED`): kurallardan geçen yanıtı ikinci bir
   model çağrısı H1-H9 ölçütleriyle denetler. Ölçüm: `python -m scripts.eval_validator`
+
+### Aydınlatma, açık rıza ve giriş güvenliği
+- Kayıtta aydınlatma metni ile açık rıza ayrı; yurt dışına aktarımın rızası da ayrı kutu. Metin
+  sürümü `2026-12-v2`. Veri sorumlusu ve başvuru adresi `DATA_CONTROLLER`, `DATA_CONTACT` ile yazılır;
+  boşsa metin, yayımlanmayan bir bitirme projesi olduğunu söyler (Sevcan, 2026-12-30)
+- Aynı takma ada 5 hatalı girişten sonra 15 dakika bekleme (`app/users/login_limit.py`)

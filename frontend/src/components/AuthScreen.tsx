@@ -1,5 +1,12 @@
-import { useState, type FormEvent } from 'react'
-import { CONSENTS, login, register } from '../api/auth'
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  consentGroups,
+  getPrivacyInfo,
+  login,
+  privacyNotice,
+  register,
+  type PrivacyInfo,
+} from '../api/auth'
 import { Brand } from './Logo'
 import { Scene } from './Scene'
 
@@ -16,7 +23,19 @@ export function AuthScreen({ onAuthenticated, accountDeleted }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const allAccepted = CONSENTS.every((c) => accepted.includes(c.type))
+  const [privacy, setPrivacy] = useState<PrivacyInfo | null>(null)
+  const [privacyFailed, setPrivacyFailed] = useState(false)
+
+  useEffect(() => {
+    getPrivacyInfo()
+      .then(setPrivacy)
+      .catch(() => setPrivacyFailed(true))
+  }, [])
+
+  // Metin yüklenmeden onay alınmaz: kişi okumadığı bir metni kabul etmiş olmasın.
+  const groups = privacy ? consentGroups(privacy) : []
+  const allAccepted =
+    privacy !== null && groups.every((g) => g.items.every((c) => accepted.includes(c.type)))
   const canSubmit = nickname && password && (mode === 'login' || allAccepted) && !busy
 
   const toggle = (type: string) =>
@@ -27,8 +46,10 @@ export function AuthScreen({ onAuthenticated, accountDeleted }: Props) {
     setBusy(true)
     setError(null)
     try {
-      const action = mode === 'register' ? register : login
-      onAuthenticated(await action(nickname.trim(), password), mode === 'register')
+      const name = nickname.trim()
+      const token =
+        mode === 'register' ? await register(name, password, accepted) : await login(name, password)
+      onAuthenticated(token, mode === 'register')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Bir hata oluştu.')
     } finally {
@@ -88,21 +109,39 @@ export function AuthScreen({ onAuthenticated, accountDeleted }: Props) {
             />
           </label>
 
-          {mode === 'register' && (
-            <fieldset className="consents">
-              <legend>Devam etmek için lütfen okuyup onayla</legend>
-              {CONSENTS.map((c) => (
-                <label key={c.type} className="consent">
-                  <input
-                    type="checkbox"
-                    checked={accepted.includes(c.type)}
-                    onChange={() => toggle(c.type)}
-                  />
-                  <span>{c.text}</span>
-                </label>
-              ))}
-            </fieldset>
+          {mode === 'register' && privacyFailed && (
+            <p className="error" role="alert">
+              Aydınlatma metni yüklenemedi, bu yüzden şu an kayıt olunamıyor. Sayfayı yenile.
+            </p>
           )}
+          {mode === 'register' &&
+            privacy &&
+            groups.map((group) => (
+              <fieldset key={group.title} className="consents">
+                <legend>{group.title}</legend>
+                {group.showsNotice && (
+                  <dl className="privacy-notice" tabIndex={0} aria-label="Aydınlatma metni">
+                    {privacyNotice(privacy).map((part) => (
+                      <div key={part.title}>
+                        <dt>{part.title}</dt>
+                        <dd>{part.text}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {group.items.map((c) => (
+                  <label key={c.type} className="consent">
+                    <input
+                      type="checkbox"
+                      checked={accepted.includes(c.type)}
+                      onChange={() => toggle(c.type)}
+                    />
+                    <span>{c.text}</span>
+                  </label>
+                ))}
+                {group.note && <p className="hint">{group.note}</p>}
+              </fieldset>
+            ))}
 
           {error && (
             <p className="error" role="alert">

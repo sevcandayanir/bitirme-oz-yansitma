@@ -807,7 +807,7 @@ def test_hypotheses_are_deleted_with_conversation(
 def test_bibliography_section_is_not_searched() -> None:
     doc = parse_document(KB_DIR / "sosyal-karsilastirma.md")
     assert "Kaynakça" not in [c.heading for c in doc.chunks]
-    assert doc.meta.sablon == 2 and doc.meta.kunye_dogrulandi is False
+    assert doc.meta.sablon == 2 and doc.meta.kunye_dogrulandi is True
 
 
 def test_template_2_requires_sections(tmp_path) -> None:

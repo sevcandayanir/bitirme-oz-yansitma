@@ -53,7 +53,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"nickname\": \"{{nickname}}\",\n  \"password\": \"guvenli-parola\",\n  \"accepted_consents\": [\n    \"bilgilendirme\",\n    \"veri_isleme\",\n    \"yas_beyani\"\n  ]\n}"
+          "raw": "{\n  \"nickname\": \"{{nickname}}\",\n  \"password\": \"guvenli-parola\",\n  \"accepted_consents\": [\n    \"bilgilendirme\",\n    \"aydinlatma\",\n    \"veri_isleme\",\n    \"yurtdisi_aktarim\",\n    \"yas_beyani\"\n  ]\n}"
         }
       },
       "event": [
@@ -198,7 +198,7 @@
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test('3 rıza kayıtlı', () => pm.expect(pm.response.json().length).to.eql(3));"
+              "pm.test('5 kabul kayıtlı', () => pm.expect(pm.response.json().length).to.eql(5));"
             ]
           }
         }

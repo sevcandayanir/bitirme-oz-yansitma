@@ -30,7 +30,10 @@ export function privacyNotice(info: PrivacyInfo): { title: string; text: string 
   return [
     {
       title: 'Veri sorumlusu',
-      text: info.controller || 'Bu bir bitirme projesi. Veri sorumlusu henüz belirlenmedi.',
+      text:
+        info.controller ||
+        'BetweenUs bir bitirme projesidir ve yayımlanmayacaktır. Verilerden projeyi geliştiren ' +
+          'öğrenci sorumludur.',
     },
     {
       title: 'Hangi veriler',
@@ -64,15 +67,17 @@ export function privacyNotice(info: PrivacyInfo): { title: string; text: string 
     {
       title: 'Hukuki sebep',
       text:
-        'Açık rızan. Yurt dışına aktarımın hukuki dayanağı üniversitenin KVKK birimiyle henüz ' +
-        'netleşmedi.',
+        'Açık rızan. Bu bir deneme sürümüdür; uygulama yayımlanacak olursa yurt dışına aktarımın ' +
+        'hukuki dayanağı ayrıca netleştirilir.',
     },
     {
       title: 'Hakların',
       text:
         'Verilerine erişme, düzeltilmesini ya da silinmesini isteme ve 6698 sayılı Kanunun 11. ' +
         'maddesindeki diğer haklarını kullanabilirsin. ' +
-        (info.contact ? `Başvuru: ${info.contact}` : 'Başvuru adresi henüz belirlenmedi.'),
+        (info.contact
+          ? `Başvuru: ${info.contact}`
+          : 'Bunun için uygulamayı sana denemen için veren öğrenciye söylemen yeterli.'),
     },
   ]
 }

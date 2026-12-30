@@ -294,5 +294,6 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 
 ### Aydınlatma, açık rıza ve giriş güvenliği
 - Kayıtta aydınlatma metni ile açık rıza ayrı; yurt dışına aktarımın rızası da ayrı kutu. Metin
-  sürümü `2026-12-v2`. Veri sorumlusu ve başvuru adresi `DATA_CONTROLLER`, `DATA_CONTACT` ile yazılır
+  sürümü `2026-12-v2`. Veri sorumlusu ve başvuru adresi `DATA_CONTROLLER`, `DATA_CONTACT` ile yazılır;
+  boşsa metin, yayımlanmayan bir bitirme projesi olduğunu söyler (Sevcan, 2026-12-30)
 - Aynı takma ada 5 hatalı girişten sonra 15 dakika bekleme (`app/users/login_limit.py`)

@@ -28,8 +28,8 @@ class Settings(BaseSettings):
     # Kayıt sırasında kabul edilmesi gereken metinlerin sürümü.
     # Metin değişirse sürüm artırılır; eski kabuller kayıtta kalır.
     consent_version: str = "2026-12-v2"
-    # Aydınlatma metninde yazan veri sorumlusu ve başvuru adresi. Boşsa metin, henüz
-    # belirlenmediğini söyler.
+    # Aydınlatma metninde yazan veri sorumlusu ve başvuru adresi. Boşsa yayımlanmayan
+    # bir bitirme projesi olduğu yazar; uygulama yayımlanacaksa doldurulmalıdır.
     data_controller: str = ""
     data_contact: str = ""
 

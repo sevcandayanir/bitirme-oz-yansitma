@@ -7,10 +7,11 @@ kaynaklar:
   - "Beck, J. S. (2021). Cognitive behavior therapy: Basics and beyond (3rd ed.). Guilford Press."
   - "Greenberger, D., & Padesky, C. A. (2016). Mind over mood: Change how you feel by changing the way you think (2nd ed.). Guilford Press."
   - "Spielman, R. M., Jenkins, W. J., & Lovett, M. D. (2020). Psychology 2e. OpenStax. https://openstax.org/details/books/psychology-2e (CC BY-NC-SA 4.0)"
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
 sablon: 2
-kunye_dogrulandi: false
+kunye_dogrulandi: true
 ---
 
 # BDT modeli: durum, düşünce, duygu, beden ve davranış

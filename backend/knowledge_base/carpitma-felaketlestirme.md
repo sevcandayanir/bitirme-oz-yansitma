@@ -7,8 +7,10 @@ stratejiler: [sokratik_sorgulama, bilissel_yeniden_degerlendirme, problem_cozme]
 kaynaklar:
   - "Burns, D. D. (1980). Feeling good: The new mood therapy. William Morrow."
   - "Beck, J. S. (2021). Cognitive behavior therapy: Basics and beyond (3rd ed.). Guilford Press."
-durum: taslak
+durum: gozden_gecirildi
+gozden_geciren: Gökhan Altan
 surum: 1
+kunye_dogrulandi: true
 ---
 
 # Felaketleştirme

@@ -82,7 +82,7 @@ turlar:
     sahte_analiz: {konu: iliskiler, duygular: [belirsiz], carpitma: "yok", konusma_amaci: anlatmak_rahatlamak, dinleme_tercihi: yalnizca_dinlenmek}
     beklenen_strateji: destekleyici_dinleme
     beklenen_kural: K7_dinleme_modu
-    beklenen_talimatlar: [dinleme modu]
+    beklenen_talimatlar: [yalnızca dinlenmek istedi]
     beklenmeyen_talimatlar: [Olası mekanizmalar, Başkasına yönelik davranış]
   - kullanici: Bugün yine ona kötü bir kıyafet seçtim.
     degerlendirme: Dinleme modu kullanıcı izin verene kadar sürer.

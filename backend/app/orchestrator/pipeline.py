@@ -1114,7 +1114,6 @@ def handle_message(
                     # 2. aşamada art arda soru yasak değil, istenmeyen bir şeydir.
                     questions_allowed=(stage >= 2 or not no_question)
                     and (decision.sablon != "dinleme_modu" or examples),
-                    max_questions=2 if examples else 1,
                     bdt_step=bdt_step,
                     no_emergency=no_emergency,
                 ),

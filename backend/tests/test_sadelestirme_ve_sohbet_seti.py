@@ -17,6 +17,7 @@ from app.llm.prompt_loader import load_prompt
 from app.orchestrator import context, pipeline
 from app.orchestrator.pipeline import handle_message
 from app.orchestrator.reply_stages import (
+    LISTEN_ONLY,
     STAGE_1,
     STAGE_2,
     STAGE_3,
@@ -245,11 +246,12 @@ def example_replies():
 
 
 def test_examples_pass_the_reply_rules_and_are_not_in_the_set():
-    context = ValidationContext(strategy="destekleyici_dinleme", max_questions=2)
-    assert len(example_replies()) == 5
+    context = ValidationContext(strategy="destekleyici_dinleme")
+    assert len(example_replies()) == 6
     for reply in example_replies():
         result = check_rules(reply, context)
-        assert not result.blocked and result.reply == reply
+        # Sevcan'ın ilk örneğinde iki soru var; sözleri değiştirilmez, bot yine tek soru sorar.
+        assert {f.code for f in result.findings if f.blocking} <= {"R8"} and result.reply == reply
         assert copies_example(reply)
     assert not copies_example("Odana girdiğini sana ne düşündürdü?")
     plan = yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8"))
@@ -261,7 +263,7 @@ def test_examples_pass_the_reply_rules_and_are_not_in_the_set():
 def test_examples_do_not_lengthen_the_instructions():
     parts = [source(n) for n in dict.fromkeys(n for n, _, _ in STAGE_4)]
     before = simplify("\n\n".join(parts), 2)
-    assert len(with_examples(before).split()) <= len(before.split()) + 60
+    assert len(with_examples(before).split()) <= len(before.split()) + 140
 
 
 @pytest.fixture
@@ -293,6 +295,16 @@ def test_examples_keep_approved_violence_rules(system):
     assert "## Örnek yanıtlar" in later and CONTEXT_INSTRUCTION in later
 
 
+def test_examples_ask_one_question_at_most(db, conversation):
+    """İki soru rahatsız ediciydi; her yanıt soruyla da bitmez (Sevcan, 2026-12-30)."""
+    llm = FakeLLM(replies=["Ne oldu? Sonra ne yaptın?", "Ne oldu?", "Epey uzun sürmüş."])
+    sent = [handle_message(db, conversation, t, llm) for t in ("Bugün zordu.", "Hep bekledim.")]
+    assert [m.assistant_message.content for m in sent] == ["Ne oldu?", "Epey uzun sürmüş."]
+    systems = [s for s, _ in llm.calls]
+    assert "en fazla bir tane sor" in systems[0]
+    assert "Önceki yanıtın soruyla bitti" in systems[-1]
+
+
 def test_examples_never_ask_for_permission(db, conversation, system):
     for _ in range(9):
         sent = system("Yine aynı konu açıldı.")
@@ -301,10 +313,11 @@ def test_examples_never_ask_for_permission(db, conversation, system):
 
 def test_listening_request_is_kept_without_the_question_ban(db, conversation):
     listen = json.dumps({**json.loads(NEUTRAL_ANALYSIS), "dinleme_tercihi": "yalnizca_dinlenmek"})
-    llm = FakeLLM(replies=["Konu neydi? Hep aynı mı?"], analyses=[listen])
+    llm = FakeLLM(replies=["Tamam, seni dinliyorum. Konu neydi?"], analyses=[listen])
     sent = handle_message(db, conversation, "Sadece dinle.", llm, reply_stage=4)
-    assert sent.assistant_message.content == "Konu neydi? Hep aynı mı?"
-    assert "Tavsiye verme, analiz etme" in llm.calls[0][0] and "Soru sorma" not in llm.calls[0][0]
+    assert sent.assistant_message.content == "Tamam, seni dinliyorum. Konu neydi?"
+    system = llm.calls[0][0]
+    assert LISTEN_ONLY in system and "dinleme modu" not in system and "Soru sorma;" not in system
     # Dinleme isteği güvenlik akışını kapatmaz.
     crisis = handle_message(db, conversation, "Kendimi öldürmek istiyorum.", llm, reply_stage=4)
     assert crisis.assistant_message.kind == "safety"

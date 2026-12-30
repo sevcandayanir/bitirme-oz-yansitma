@@ -658,7 +658,7 @@ def test_listening_mode_persists_until_permission(
     assert second["llm"]["hypothesis_instruction"] is False
     assert second["llm"]["verification_question"] is False
     assert second["rag"] == {"used": False, "reason": "strategy_without_rag"}
-    assert "Bu yanıt için strateji: dinleme modu" in fake_llm.calls[1][0]
+    assert "yalnızca dinlenmek istedi: tavsiye verme, analiz etme" in fake_llm.calls[1][0]
     assert "Olası mekanizmalar" not in fake_llm.calls[1][0]
     assert third["listening_mode"] == {"active": False, "changed": True}
     assert third["strategy"]["rule_id"] == "K13_kiskanclik_karsilastirma"

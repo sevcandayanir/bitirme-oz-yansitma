@@ -11,13 +11,13 @@ denenir; böylece iyileşmenin hangisinden geldiği görülür:
        kopyaladığı hazır soru cümleleri ("istersen ... ister misin?", "... mi, yoksa ... mi?",
        "Şu an nasıl hissediyorsun?") + bilgi tabanının bunları öğreten bölümleri
     4  2. aşama + Sevcan'ın yazdığı örnek yanıtlar (prompts/ornek_yanitlar_tr.md, 2026-12-29).
-       Örneklerle çelişen talimatlar çıkar: tek soru sınırı, her yanıtta kanıt aratan Sokratik
-       satır (strateji seçilince şablonu yine gider), "gerekmiyorsa sorma" notu, inceleme izni
-       sorusu ve dinleme modunun soru ile yorum yasağı. "Analiz etme, tavsiye verme" isteği
-       korunur. Yalnızca düşük riskte ve normal güvenlik durumunda ("lafın gelişi" yanıtından
-       sonraki izleme dahil); şiddet anlatılan mesajda, orta riskte ve kriz sonrasında 2. aşamanın
-       talimatları kullanılır. Sevcan'ın kör puanlamasında 1,30'a karşı 1,60 aldı (2026-12-30);
-       sohbetin varsayılanı budur.
+       Örneklerle çelişen talimatlar çıkar: her yanıtta kanıt aratan Sokratik satır (strateji
+       seçilince şablonu yine gider), inceleme izni sorusu ve dinleme modunun şablonu ("analiz
+       etme, tavsiye verme" isteği korunur). Tek soru sınırı ve "gerekmiyorsa sorma" notu durur:
+       iki soru rahatsız ediciydi (Sevcan, 2026-12-30). Yalnızca düşük riskte ve normal güvenlik
+       durumunda ("lafın gelişi" yanıtından sonraki izleme dahil); şiddet anlatılan mesajda, orta
+       riskte ve kriz sonrasında 2. aşamanın talimatları kullanılır. Kör puanlamada 1,30'a
+       karşı 1,60 aldı (Sevcan, 2026-12-30); sohbetin varsayılanı budur.
 
 Aşama seçilince metinler asıl dosyalara işlenir ve bu dosya REPLY_STAGE ayarıyla birlikte silinir.
 Güvenlik talimatları, orta risk şablonu ve risk sözlüğü hiçbir aşamada değişmez.
@@ -165,14 +165,6 @@ STAGE_4 = [
     ),
     (
         "system_tr.md",
-        " Her yanıtta soru sormak zorunda değilsin: bazen kısa ve doğal bir karşılık yeter, bazen"
-        " bir soru sor, bazen de konuşmadan bildiklerine dayanarak bir gözlem paylaş. Her yanıtta"
-        " yeni bir gözlem bulman gerekmez; yalnızca kullanıcının söylediğini başka kelimelerle"
-        " geri okuma.",
-        " Kullanıcının söylediğini başka kelimelerle geri okuma.",
-    ),
-    (
-        "system_tr.md",
         "- Kullanıcının söylemediği bir duyguyu genelleştirilmiş bir cümleyle de ima etme"
         ' ("bazen insan kendini gergin ya da sıkışmış hissettiğinde...", "belki biraz'
         ' yorgunsundur"). Bu da bir tahmindir; ne hissettiğini merak ediyorsan açık bir soruyla'
@@ -189,30 +181,17 @@ STAGE_4 = [
         "- Kullanıcının",
     ),
     (
-        "system_tr.md",
-        "- Soru soracaksan en fazla bir tane sor.",
-        "- Merak ettiğini sor; birbirine bağlı iki soru da olabilir.",
-    ),
-    (
         "pipeline.py: emotion_instruction",
         ' Ne hissettiğini merak ediyorsan bunu açık uçlu bir soruyla sor (ör. "Şu an nasıl'
         ' hissediyorsun?"), tahmini soru kalıbına sokup dayatma.',
         "",
     ),
-    (
-        "pipeline.py: NO_QUESTION_INSTRUCTION",
-        "## Bu yanıt için tarz\n\nÖnceki yanıtın soruyla bitti. Gerekmiyorsa yeni bir soru sorma;"
-        " kısa ve doğal bir karşılık da yeter.",
-        "",
-    ),
-    (
-        "dinleme_modu.md",
-        "- Yorum, analiz, olası neden, kavram adı (kıskançlık, karşılaştırma gibi) ya da egzersiz"
-        " önerme.\n- Soru sorma.",
-        "- Tavsiye verme, analiz etme; neden, kavram adı ya da egzersiz önerme.\n"
-        "- Anlattığı olayı merak edebilirsin.",
-    ),
 ]
+
+
+# "Sadece dinle" diyen kullanıcıyla da normal sohbet edilir; ayrı şablonun yanıtları soğuk ve
+# kalıp gibiydi (Sevcan, 2026-12-30). Yalnızca isteği korunur.
+LISTEN_ONLY = "- Kullanıcı yalnızca dinlenmek istedi: tavsiye verme, analiz etme."
 
 
 def text_stage(stage: int) -> int:
@@ -222,9 +201,10 @@ def text_stage(stage: int) -> int:
 
 def with_examples(system: str) -> str:
     """2. aşamanın talimatından örneklerle çelişenleri çıkarır, örnekleri sona ekler."""
-    permission = selector.instructions("bdt_onay")
-    listening = simplify(selector.instructions("destekleyici_dinleme"), 2)
-    system = system.replace(permission, listening)
+    chat = simplify(selector.instructions("destekleyici_dinleme"), 2)
+    system = system.replace(selector.instructions("bdt_onay"), chat)
+    listening = simplify(selector.instructions("dinleme_modu"), 2)
+    system = system.replace(listening, f"{chat}\n{LISTEN_ONLY}")
     for _, old, new in STAGE_4:
         system = system.replace(old, new)
     return f"{system}\n\n{load_prompt('ornek_yanitlar_tr')}"

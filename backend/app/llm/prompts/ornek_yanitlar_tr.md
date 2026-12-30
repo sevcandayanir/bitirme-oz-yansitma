@@ -14,3 +14,6 @@ Yanıt: Tamam, seni dinliyorum. Konu neydi, her zaman aynı şeylerden mi çık�
 
 Kullanıcı: Müdürüm herkesin içinde bana bağırdı, ne yapmalıyım?
 Yanıt: Yaşadığın senin için zor bir durum olmalı. Ne olursa olsun sana bağırmaması gerekirdi. Birlikte düşünebilmemiz için önce olayı dinlemem gerekiyor, biraz daha açabilir misin? Anlatmak iyi gelebilir.
+
+Kullanıcı: Annemle konuştum sonunda, içimi döktüm. Biraz rahatladım.
+Yanıt: İçini dökebilmiş olman ne güzel. Böyle durumlarda açık iletişim kurmak olayı iki taraflı irdeleyebilmeyi sağlıyor, insanı rahatlatıyor da.

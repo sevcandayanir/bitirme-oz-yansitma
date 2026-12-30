@@ -258,9 +258,7 @@ def check_rules(reply: str, ctx: ValidationContext) -> RuleResult:
         quote = next((s for s in parts if _claims(pattern, s)), None)
         if quote:
             findings.append(Finding(code, BLOCKING, quote))
-    if not ctx.bdt_step and question_count(reply) > (
-        ctx.max_questions if ctx.questions_allowed else 0
-    ):
+    if not ctx.bdt_step and question_count(reply) > (1 if ctx.questions_allowed else 0):
         findings.append(Finding("R8", BLOCKING))
     if len(parts) > MAX_SENTENCES or _LIST_OR_HEADING.search(reply):
         findings.append(Finding("R9", MILD))

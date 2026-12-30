@@ -98,7 +98,7 @@ def correction_instruction(findings: list[rules.Finding], ctx: ValidationContext
             continue
         if finding.code == "R8":
             text = (
-                f"Fazla soru sordun. En fazla {ctx.max_questions} soru sor."
+                "Birden fazla soru sordun. En fazla bir soru sor."
                 if ctx.questions_allowed
                 else "Soru sordun; bu yanıtta hiç soru sorma."
             )

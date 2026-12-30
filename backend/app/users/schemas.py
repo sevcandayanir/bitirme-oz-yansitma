@@ -107,6 +107,13 @@ class ProfileData(BaseModel):
         return value or None
 
 
+class ProfileSection(BaseModel):
+    """Okunur profilin bir bölümü. Anahtarlar arayüzdeki soru adımlarıyla aynıdır."""
+
+    key: Literal["gelis", "simdi", "temel", "gunluk", "konusma"]
+    lines: list[str]
+
+
 class MemoryData(BaseModel):
     """Sohbetler arası onaylı kısa özet (PR B). Onay kapalıyken özet tutulmaz."""
 

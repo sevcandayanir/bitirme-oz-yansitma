@@ -11,6 +11,7 @@ from app.users.schemas import (
     LoginRequest,
     MemoryData,
     ProfileData,
+    ProfileSection,
     RegisterRequest,
     TokenResponse,
     UserResponse,
@@ -53,6 +54,12 @@ def delete_me(user: CurrentUser, db: DbSession) -> None:
 @me_router.get("/profile")
 def read_profile(user: CurrentUser, db: DbSession) -> ProfileData:
     return service.get_profile(db, user.id)
+
+
+@me_router.get("/profile/text")
+def read_profile_text(user: CurrentUser, db: DbSession) -> list[ProfileSection]:
+    """Yanıtlardan kurulan okunur profil. Yanıtsız bölümler listede yer almaz."""
+    return service.get_profile_text(db, user.id)
 
 
 @me_router.put("/profile")

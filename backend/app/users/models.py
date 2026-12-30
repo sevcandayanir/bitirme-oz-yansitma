@@ -41,6 +41,8 @@ class Profile(Base):
     education_occupation: Mapped[str | None] = mapped_column(String(200))
     life_conditions: Mapped[str | None] = mapped_column(Text)
     important_events: Mapped[str | None] = mapped_column(Text)
+    # Olayın yazıldığı an: zamanla eskidiği için hem profilde hem modele tarihiyle verilir.
+    important_events_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     stated_concerns: Mapped[str | None] = mapped_column(Text)  # "Seni buraya ne getirdi?"
     goals: Mapped[str | None] = mapped_column(Text)  # "Buradan ne ummak istersin?"
     # Kısa tanışma testi: puanı ve sonucu yoktur, yalnızca seçilen şıklar tutulur.

@@ -534,43 +534,41 @@ section.card {
   background: var(--lilac-100);
 }
 
-.intro-test {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-}
-
-.intro-test h2:focus {
-  outline: none;
-}
-
-.intro-test progress {
+.step-progress progress {
   width: 100%;
   height: 0.5rem;
   accent-color: var(--rose-500);
 }
 
-.test-summary {
-  display: grid;
-  gap: 0.9rem;
-  margin: 0;
+form h2:focus {
+  outline: none;
 }
 
-.test-summary dt {
-  font-size: 0.92rem;
+.clear-choice {
   color: var(--ink-soft);
+  text-decoration: underline;
 }
 
-.test-summary dd {
-  margin: 0;
-  font-weight: 600;
+.profile-text {
+  margin-bottom: 1.75rem;
 }
 
-.pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem 1rem;
-  align-items: end;
+.profile-text section {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--rose-200);
+}
+
+.profile-text section:first-child {
+  padding-top: 0;
+}
+
+.profile-text p {
+  margin: 0.35rem 0 0;
+  overflow-wrap: anywhere;
 }
 
 .delete-account {
@@ -1080,7 +1078,6 @@ section.card {
     max-width: 88%;
   }
 
-  .pair,
   .trace dl {
     grid-template-columns: minmax(0, 1fr);
   }

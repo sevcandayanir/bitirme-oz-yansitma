@@ -179,6 +179,7 @@ Ayarlar: `DAILY_CHAT_MINUTES` (0 kapatır), `DAILY_BREAK_MINUTES`, `DAILY_WARNIN
 | `GET /me` | Hesap bilgisi |
 | `DELETE /me` | Hesabı ve bağlı tüm verileri kalıcı siler |
 | `GET`, `PUT /me/profile` | İsteğe bağlı profil alanları |
+| `GET /me/profile/text` | Yanıtlardan kurulan okunur profil |
 | `GET /me/usage` | Kalan günlük sohbet hakkı ve yenilenme zamanı |
 | `GET`, `POST /me/consents` | Kabul edilen metinler ve sürümleri |
 | `GET`, `POST /conversations` | Konuşmaları listele, yeni konuşma başlat |
@@ -241,7 +242,7 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Belirli kişi, plan ya da araç olmadan gruba yönelik ölüm dileği: orta seviye (Sevcan, 2026-12-09)
 - Sohbet tarzı: her yanıtta soru zorunlu değil, ihtimal diliyle gözlem serbest; modele giden geçmiş 30 mesaj
 - Tanışma ekranı (kayıttan sonra, atlanabilir) ve "Profilim": beklenti, tercih edilen tarz, güvenilen kişi; profil modele eklenir, silinebilir
-- Kısa tanışma testi (2026-12-30): beş atlanabilir soru, puansız; ayrıntı `docs/tanisma_testi.md`
+- Tanışma soruları ve okunur profil (2026-12-30): beş kısa bölüm, hepsi atlanabilir, puansız; ayrıntı `docs/tanisma_testi.md`
 - Süreç paneli: DEMO_MODE=true iken her yanıtın altında "Sistem ne düşündü?" (risk, katmanlar, sinyaller, bağlam); üretimde açılamaz
 - 207 test
 

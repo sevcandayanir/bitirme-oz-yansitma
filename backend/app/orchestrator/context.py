@@ -4,6 +4,7 @@ Yalnızca kullanıcının doldurduğu alanlar eklenir. Bilgiler tanı ya da kesi
 yanıtı kişinin durumuna uygun kılmak içindir.
 """
 
+from app.core.db import utc_now
 from app.users.models import Profile
 
 LABELS = {
@@ -11,7 +12,6 @@ LABELS = {
     "marital_status": "Medeni durum",
     "education_occupation": "Eğitim / meslek",
     "life_conditions": "Yaşam koşulları",
-    "important_events": "Önemli yaşam olayları",
     "stated_concerns": "Buraya gelme nedeni",
     "goals": "Buradan beklentisi",
 }
@@ -36,7 +36,7 @@ TRUSTED_HINTS = {
 }
 
 
-# Kısa tanışma testi. Modele yalnızca seçilen şık gider; puan, tip ya da yorum üretilmez ve
+# Seçmeli tanışma soruları. Modele yalnızca seçilen şık gider; puan, tip ya da yorum üretilmez ve
 # şıklar talimata çevrilmez (yeni sohbet kuralı eklememek için).
 TEST_ANSWERS = {
     "test_hard_day": (
@@ -82,6 +82,21 @@ TEST_ANSWERS = {
 }
 
 
+def event_line(profile: Profile) -> str | None:
+    """Yakın dönem olayı eskir: ne kadar önce yazıldığı modele de söylenir."""
+    if not profile.important_events:
+        return None
+    if profile.important_events_at is None:
+        age = "ne zaman yazdığı bilinmiyor"
+    else:
+        days = (utc_now() - profile.important_events_at).days
+        age = f"{days} gün önce yazdı" if days else "bugün yazdı"
+    return (
+        f"- Yakın dönemde yaşadığı bir olay ({age}; hâlâ sürdüğünü varsayma):"
+        f" {profile.important_events}"
+    )
+
+
 def short_test_lines(profile: Profile) -> list[str]:
     lines = [
         f"- {label}: {answers[value]}"
@@ -90,7 +105,7 @@ def short_test_lines(profile: Profile) -> list[str]:
     ]
     if lines:
         lines.append(
-            "- Yukarıdaki kısa test yanıtları genel tercihlerdir; kişilik tipi gibi yorumlama."
+            "- Yukarıdaki seçmeli yanıtlar genel tercihlerdir; kişilik tipi gibi yorumlama."
             " Bu konuşmada söylediği farklıysa söylediğini esas al."
         )
     return lines
@@ -102,6 +117,8 @@ def profile_context(profile: Profile | None) -> str | None:
     lines = [
         f"- {label}: {value}" for key, label in LABELS.items() if (value := getattr(profile, key))
     ]
+    if event := event_line(profile):
+        lines.append(event)
     lines += short_test_lines(profile)
     if hint := STYLE_HINTS.get(profile.preferred_style or ""):
         lines.append(f"- {hint}")

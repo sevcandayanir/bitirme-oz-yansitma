@@ -128,7 +128,7 @@ def test_short_comparison_scores_only_marked_replies(db):
     plan = shorten(yaml.safe_load(DEFAULT_FILE.read_text(encoding="utf-8")))
     runs = {v.name: run_variant(db, FakeLLM(), plan, v) for v in VARIANTS}
     page = report(plan, runs, [], seed=1, short=True)
-    assert page.count('value="2"') == 20 and "Önceki konuşma" in page
+    assert page.count('value="2"') == 22 and "Önceki konuşma" in page
 
 
 def test_correction_talk_starts_with_the_same_fixed_reply(db):

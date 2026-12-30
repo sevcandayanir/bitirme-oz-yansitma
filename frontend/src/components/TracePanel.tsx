@@ -303,6 +303,7 @@ function describeReply(llm: NonNullable<Trace['llm']>): string {
       passive_wish_question: 'Niyet sorusu (sabit metin, 112 yok)',
       target_question: 'Hedef sorusu: kişi mi, konuşulan eşya mı? (sabit metin)',
       violence_victim_message: 'Şiddet gören kullanıcıya sabit ilk yanıt ve destek hatları',
+      chest_pain_message: 'Göğüs ağrısı için sabit sağlık yönlendirmesi',
       past_risk_question: 'Geçmiş risk için zorunlu mevcut durum sorusu (sabit metin)',
       assessment_question: 'Sıradaki değerlendirme sorusu (sabit metin)',
       clarification: 'Kullanıcı soruyu sordu: amacı açıklandı, aynı soru daha açık tekrarlandı (sabit metin, adım ilerlemedi)',

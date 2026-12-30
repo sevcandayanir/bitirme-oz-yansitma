@@ -288,3 +288,5 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
   tek destek kaynağı, kesin karar, soru sınırı, biçim, kesin dil), genişletilmiş tanı ve duygu
   desenleri. Denetimden kalan yanıt bir kez yeniden üretilir, yine kalırsa
   `fallbacks_tr.yaml`'daki yedek yanıt gider (metinler danışman onayı bekliyor)
+- PR 7c, LLM hakemi (varsayılan kapalı, `VALIDATOR_LLM_ENABLED`): kurallardan geçen yanıtı ikinci bir
+  model çağrısı H1-H9 ölçütleriyle denetler. Ölçüm: `python -m scripts.eval_validator`

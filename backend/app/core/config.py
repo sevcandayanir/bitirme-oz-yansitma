@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     # "Düşünme" seviyesi. Gemini 3: minimal, low, medium, high. OpenAI: none, low, medium, high.
     # Desteklemeyen modelde boş bırakın.
     llm_thinking_level: str = "low"
+    # Yanıt denetimi, LLM hakemi (Aşama 7c; docs/dogrulayici.md). Gerçek modelle ölçülene kadar
+    # kapalı kalır (scripts/eval_validator.py). Açıkken her yanıta bir LLM çağrısı eklenir.
+    validator_llm_enabled: bool = False
+    # Boşsa yanıtı yazan modelin aynısı; doluysa aynı sağlayıcıdan başka bir model.
+    validator_model: str = ""
     # Embedding (bilgi tabanı araması). "local": Hugging Face modeli bilgisayarda çalışır;
     # "fake": testler için, model indirmeden çalışan basit sahte embedding.
     embedding_provider: str = "local"

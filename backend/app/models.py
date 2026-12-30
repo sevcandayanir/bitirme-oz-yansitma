@@ -2,6 +2,7 @@
 
 from app.chat.models import Conversation, Message
 from app.core.db import Base
+from app.formulation.models import Formulation, FormulationItem
 from app.knowledge.models import KbChunk, KbDocument
 from app.orchestrator.models import PipelineTrace
 from app.safety.risk.models import RiskEvent
@@ -16,6 +17,8 @@ __all__ = [
     "KbChunk",
     "KbDocument",
     "Conversation",
+    "Formulation",
+    "FormulationItem",
     "Hypothesis",
     "HypothesisEvent",
     "Message",

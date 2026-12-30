@@ -36,12 +36,73 @@ TRUSTED_HINTS = {
 }
 
 
+# Kısa tanışma testi. Modele yalnızca seçilen şık gider; puan, tip ya da yorum üretilmez ve
+# şıklar talimata çevrilmez (yeni sohbet kuralı eklememek için).
+TEST_ANSWERS = {
+    "test_hard_day": (
+        "Zor bir günün sonunda ilk istediği",
+        {
+            "yalniz": "biraz yalnız kalmak",
+            "konusmak": "biriyle konuşmak",
+            "oyalanmak": "kafasını dağıtacak bir şey yapmak",
+            "hareket": "dışarı çıkmak, hareket etmek",
+        },
+    ),
+    "test_stuck": (
+        "Aklına bir şey takıldığında",
+        {
+            "dusunmek": "uzun uzun düşünür",
+            "cozmek": "hemen çözmeye çalışır",
+            "ara_vermek": "bir süre kenara koyar",
+            "danismak": "birine danışır",
+        },
+    ),
+    "test_deciding": (
+        "Karar verirken en çok güvendiği",
+        {
+            "mantik": "artıları ve eksileri tartmak",
+            "ic_ses": "içinden gelen ses",
+            "yakinlar": "yakınlarının fikri",
+            "zaman": "zamana bırakmak",
+        },
+    ),
+    "test_sharing": (
+        "Duygularını anlatmak",
+        {
+            "kolay": "ona kolay geliyor",
+            "konuya_gore": "konuya göre değişiyor",
+            "zor": "ona zor geliyor",
+            "yazarak": "yazınca daha kolay geliyor",
+        },
+    ),
+    "test_explaining": (
+        "Bir şey anlatılırken sevdiği",
+        {"kisa": "kısa ve net", "ornekli": "örneklerle", "ayrintili": "ayrıntılı"},
+    ),
+}
+
+
+def short_test_lines(profile: Profile) -> list[str]:
+    lines = [
+        f"- {label}: {answers[value]}"
+        for key, (label, answers) in TEST_ANSWERS.items()
+        if (value := getattr(profile, key)) in answers
+    ]
+    if lines:
+        lines.append(
+            "- Yukarıdaki kısa test yanıtları genel tercihlerdir; kişilik tipi gibi yorumlama."
+            " Bu konuşmada söylediği farklıysa söylediğini esas al."
+        )
+    return lines
+
+
 def profile_context(profile: Profile | None) -> str | None:
     if profile is None:
         return None
     lines = [
         f"- {label}: {value}" for key, label in LABELS.items() if (value := getattr(profile, key))
     ]
+    lines += short_test_lines(profile)
     if hint := STYLE_HINTS.get(profile.preferred_style or ""):
         lines.append(f"- {hint}")
     if hint := TRUSTED_HINTS.get(profile.has_trusted_person or ""):

@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { IntroTest, TestSummary } from './IntroTest'
 import { Brand } from './Logo'
 import { Scene } from './Scene'
 import {
   AGE_RANGES,
   deleteAccount,
   EMPTY_PROFILE,
+  EMPTY_TEST,
   getMemory,
   getProfile,
+  hasAnswers,
   saveMemory,
   saveProfile,
   type Memory,
   type Profile,
+  type TestAnswers,
 } from '../api/profile'
 
 type Props = {
@@ -20,10 +24,18 @@ type Props = {
   onAccountDeleted: () => void
 }
 
-type TextField = Exclude<keyof Profile, 'age_range' | 'preferred_style' | 'has_trusted_person'>
+type TextField = Exclude<
+  keyof Profile,
+  'age_range' | 'preferred_style' | 'has_trusted_person' | keyof TestAnswers
+>
 
 export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE)
+  // Sunucuda kayıtlı hâl: test kaydedilirken formdaki kaydedilmemiş yazılar gönderilmez.
+  const [saved, setSaved] = useState<Profile>(EMPTY_PROFILE)
+  // Tanışmada form ve test ayrı adımlardır; Profilim'de test kendi bölümünde açılır.
+  const [step, setStep] = useState<'form' | 'test' | 'summary'>('form')
+  const [testError, setTestError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [memory, setMemory] = useState<Memory>({ memory_opt_in: false, memory_summary: null })
@@ -33,7 +45,10 @@ export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
 
   useEffect(() => {
     getProfile()
-      .then(setProfile)
+      .then((loaded) => {
+        setProfile(loaded)
+        setSaved(loaded)
+      })
       .catch((err) => setError(err.message))
     getMemory()
       .then(setMemory)
@@ -72,10 +87,34 @@ export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
     setBusy(true)
     setError(null)
     try {
-      setProfile(await saveProfile(next))
-      onDone()
+      const stored = await saveProfile(next)
+      setProfile(stored)
+      setSaved(stored)
+      if (mode === 'onboarding') openTest()
+      else onDone()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kaydedilemedi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function openTest() {
+    setTestError(null)
+    setStep('test')
+    if (mode === 'onboarding') window.scrollTo(0, 0)
+  }
+
+  async function persistTest(answers: TestAnswers) {
+    if (mode === 'onboarding' && !hasAnswers(answers)) return onDone() // hepsi atlandı
+    setBusy(true)
+    setTestError(null)
+    try {
+      setSaved(await saveProfile({ ...saved, ...answers }))
+      setProfile((prev) => ({ ...prev, ...answers }))
+      setStep(mode === 'onboarding' ? 'summary' : 'form')
+    } catch (err) {
+      setTestError(err instanceof Error ? err.message : 'Kaydedilemedi.')
     } finally {
       setBusy(false)
     }
@@ -96,6 +135,51 @@ export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     persist(profile)
+  }
+
+  const test = (
+    <>
+      <IntroTest
+        initial={saved}
+        busy={busy}
+        onFinish={persistTest}
+        onCancel={mode === 'onboarding' ? onDone : () => setStep('form')}
+        cancelLabel={mode === 'onboarding' ? 'Testi geç' : 'Vazgeç'}
+      />
+      {testError && (
+        <p className="error" role="alert">
+          {testError}
+        </p>
+      )}
+    </>
+  )
+
+  if (mode === 'onboarding' && step !== 'form') {
+    return (
+      <main className="page">
+        <Scene shift={210} className="page-scene">
+          <Brand />
+          <h1>{step === 'test' ? 'Beş kısa soru' : 'Teşekkürler'}</h1>
+        </Scene>
+        <p className="lead">
+          {step === 'test'
+            ? 'Doğru ya da yanlış yanıt yok, puan da çıkmaz. İstediğin soruyu atlayabilirsin.'
+            : 'Seçtiklerin bunlar. Profilim sayfasından istediğin zaman değiştirebilir ya da silebilirsin.'}
+        </p>
+        {step === 'test' ? (
+          <section className="card">{test}</section>
+        ) : (
+          <section className="card">
+            <TestSummary answers={saved} />
+            <div className="actions">
+              <button type="button" className="primary" onClick={onDone}>
+                Sohbete başla
+              </button>
+            </div>
+          </section>
+        )}
+      </main>
+    )
   }
 
   return (
@@ -175,7 +259,7 @@ export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
             Kaydet
           </button>
           {mode === 'onboarding' ? (
-            <button type="button" className="secondary" onClick={onDone}>
+            <button type="button" className="secondary" onClick={openTest}>
               Şimdilik atla
             </button>
           ) : (
@@ -195,6 +279,42 @@ export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
           )}
         </div>
       </form>
+      {mode === 'edit' && (
+        <section className="card" aria-labelledby="test-title">
+          <h2 id="test-title">Kısa tanışma testi</h2>
+          {step === 'test' ? (
+            test
+          ) : (
+            <>
+              <p className="hint">
+                Beş kısa soru. Puan ya da sonuç çıkmaz, tanı koymaz. Yanıtların yalnızca seninle
+                daha uygun konuşmak için kullanılır.
+              </p>
+              {hasAnswers(saved) && <TestSummary answers={saved} />}
+              {testError && (
+                <p className="error" role="alert">
+                  {testError}
+                </p>
+              )}
+              <div className="actions">
+                <button type="button" className="primary" disabled={busy} onClick={openTest}>
+                  {hasAnswers(saved) ? 'Yeniden yanıtla' : 'Teste başla'}
+                </button>
+                {hasAnswers(saved) && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => persistTest(EMPTY_TEST)}
+                  >
+                    Test yanıtlarımı sil
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      )}
       {mode === 'edit' && (
         <section className="card" aria-labelledby="memory-title">
           <h2 id="memory-title">Önceki sohbetlerden kısa not</h2>

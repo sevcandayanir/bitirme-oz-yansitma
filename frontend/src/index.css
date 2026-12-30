@@ -534,6 +534,38 @@ section.card {
   background: var(--lilac-100);
 }
 
+.intro-test {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.intro-test h2:focus {
+  outline: none;
+}
+
+.intro-test progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--rose-500);
+}
+
+.test-summary {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+}
+
+.test-summary dt {
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+
+.test-summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

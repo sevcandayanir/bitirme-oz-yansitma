@@ -57,7 +57,6 @@ class Facts:
         risk_level: str,
         analysis: MessageAnalysis | None,
         evidence: list[Evidence],
-        listening_mode: bool = False,
         previous_rule: str | None = None,
         bdt_phase: str | None = None,
         victim: bool = False,
@@ -67,7 +66,6 @@ class Facts:
         self.bdt_phase = bdt_phase or "anlama"
         self.analysis = analysis
         self.evidence = {e.mechanism: e for e in evidence if e.basis is not None}
-        self.listening_mode = listening_mode
         self.previous_rule = previous_rule
 
 
@@ -86,7 +84,6 @@ class Condition(BaseModel, extra="forbid"):
     kararsizlik: bool | None = None
     analiz_yok: bool | None = None
     carpitma: list[str] | None = None
-    dinleme_modu: bool | None = None
     celiskili_duygu: bool | None = None
     # Önceki yanıtı seçen kural bu listedeyse (ör. davranış önce anlaşıldıysa doğrulamaya geç).
     onceki_kural: list[str] | None = None
@@ -104,13 +101,6 @@ class Condition(BaseModel, extra="forbid"):
         results: list[tuple[bool, list[str]]] = []
         if self.risk is not None:
             results.append((facts.risk_level in self.risk, [f"risk: {facts.risk_level}"]))
-        if self.dinleme_modu is not None:
-            results.append(
-                (
-                    facts.listening_mode == self.dinleme_modu,
-                    ["kullanıcı yalnızca dinlenmek istiyor"],
-                )
-            )
         if self.onceki_kural is not None:
             results.append(
                 (
@@ -247,15 +237,12 @@ def select(
     analysis: MessageAnalysis | None,
     evidence: list[Evidence] | None = None,
     previous_strategy: str | None = None,
-    listening_mode: bool = False,
     previous_rule: str | None = None,
     bdt_phase: str | None = None,
     victim: bool = False,
 ) -> StrategyDecision:
     """Koşulu tutan ilk kuralın stratejisini döndürür (son kural her zaman tutar)."""
-    facts = Facts(
-        risk_level, analysis, evidence or [], listening_mode, previous_rule, bdt_phase, victim
-    )
+    facts = Facts(risk_level, analysis, evidence or [], previous_rule, bdt_phase, victim)
     for rule in load_rules():
         matched, found = rule.kosul.evaluate(facts)
         if matched:

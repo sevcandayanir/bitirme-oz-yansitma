@@ -479,12 +479,6 @@ export function TracePanel({ conversationId, messageId }: Props) {
           )}
           {trace.strategy && (
             <>
-              {trace.listening_mode?.active && (
-                <>
-                  <dt>Dinleme modu</dt>
-                  <dd>açık (kullanıcı analize izin verene kadar sürer)</dd>
-                </>
-              )}
               <dt>Seçilen strateji</dt>
               <dd>
                 {STRATEGIES[trace.strategy.strategy] ?? trace.strategy.strategy} (kural{' '}

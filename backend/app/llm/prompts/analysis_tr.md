@@ -99,12 +99,6 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
   yakın başka bir hipotezi (ör. haset) reddetmez ya da doğrulamaz. Kullanıcı bir hipotezi
   reddettiyse bu mesajda reddedilenin yerine yeni bir mekanizma önerme; kullanıcının kendi
   ifadesi ("beni kızdırıyor" → duygular: [ofke]) bilinen alanlara yazılır, mekanizma çıkarılmaz.
-- **dinleme_tercihi**:
-  - yalnizca_dinlenmek: kullanıcı analiz, yorum ya da soru istemediğini, sadece anlatmak ya da
-    dinlenmek istediğini açıkça söylüyor ("analiz etme, sadece dinle")
-  - analize_izin: kullanıcı açıkça yorum, analiz ya da birlikte düşünmeyi istiyor ("tamam, neden
-    böyle yaptığımı anlamak istiyorum", "ne düşünüyorsun?")
-  - yok: ikisi de değil
 - **anlati**: Kullanıcının anlattığı olay, önceki mesajlarla birlikte okununca nereye geldi?
   - olay_eksik: ortada bir olay yok ya da ne olduğu henüz anlaşılmıyor ("ustayla takıştık").
     Emin değilsen bunu yaz.

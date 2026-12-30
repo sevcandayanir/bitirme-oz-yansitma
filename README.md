@@ -271,7 +271,7 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
   hipotez doğrulatma talimatı, şablon 2 bilgi tabanı dokümanları (4 yeni), senaryo regresyon ve
   negatif testleri; 312 test
 - Gerçek LLM deneylerinden sonra (D1-D8): bilinen/tahmin edilen ayrımı, kanıt merdiveni,
-  deterministik hipotez doğrulama ve denetim kaydı, reddin önceliği, dinleme modu, davranış keşfi
+  deterministik hipotez doğrulama ve denetim kaydı, reddin önceliği, davranış keşfi
   şablonu, kesin dil ölçümü, deney ve karşılaştırma betikleri, s003 senaryosu; 326 test
 - İkinci deneyden sonra (E1-E7): duygu kök denetimi (olumsuzluk dahil), tekrar önerme kanıt
   değil, ret turunda yeni tahmin yok, karşı tarafın bakış açısı bağlama göre ve nasihatsiz,

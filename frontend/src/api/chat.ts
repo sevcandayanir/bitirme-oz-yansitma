@@ -81,7 +81,6 @@ export type Trace = {
     olasi_duygular?: string[]
     davranis_beyani?: boolean
     sorulan_hipotez_cevabi?: string
-    dinleme_tercihi?: string
     kisilerarasi_etki?: string
     guven?: number
   }
@@ -107,7 +106,6 @@ export type Trace = {
     fit?: string
     template?: string
   }
-  listening_mode?: { active: boolean; changed: boolean }
   emotion_guard?: { moved_to_guess: string[]; dropped_negated: string[] }
   target_guard?: { konu: string; etki_once: string; etki_sonra: string }
   hypotheses?: {

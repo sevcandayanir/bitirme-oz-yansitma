@@ -2,6 +2,7 @@
 
 from app.orchestrator.context import profile_context
 from app.users.models import Profile
+from app.users.schemas import ProfileData
 
 
 def send(client, headers, conversation_id, content):
@@ -17,12 +18,12 @@ def test_empty_profile_adds_nothing():
 
 def test_only_filled_fields_are_included():
     text = profile_context(
-        Profile(age_range="18-24", stated_concerns="Sınav kaygısı", preferred_style="dinleme")
+        Profile(age_range="18-24", stated_concerns="Sınav kaygısı", preferred_style="soru")
     )
 
     assert "- Yaş aralığı: 18-24" in text
     assert "- Buraya gelme nedeni: Sınav kaygısı" in text
-    assert "tavsiyeden önce dinle" in text
+    assert "Düşünmeye davet eden" in text
     assert "Medeni durum" not in text
     assert "tanı koyma" in text
 
@@ -95,3 +96,7 @@ def test_profile_text_is_not_stored_in_trace(client, auth_headers, db):
     trace = db.scalar(select(PipelineTrace)).data
     assert trace["llm"]["profile_context"] is True
     assert "Gizli hedef" not in str(trace)
+
+
+def test_removed_choice_in_an_old_profile_reads_as_empty():
+    assert ProfileData.model_validate(Profile(preferred_style="dinleme")).preferred_style is None

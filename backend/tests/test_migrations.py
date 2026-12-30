@@ -31,4 +31,7 @@ def test_models_match_migrations():
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
     engine.dispose()
 
-    assert diff == []
+    # conversations.listening_mode kodda yok (2026-12-30); sütunu silen migration, PR 25'inkiyle
+    # çatallanmasın diye o birleşince eklenecek. O gün bu ayıklama da silinir.
+    unused = ("remove_column", "listening_mode")
+    assert [d for d in diff if (d[0], getattr(d[-1], "name", None)) != unused] == []

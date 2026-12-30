@@ -115,9 +115,8 @@ export function ProfileScreen({ mode, onDone, onAccountDeleted }: Props) {
           <legend>Konuşurken sana ne daha iyi gelir?</legend>
           {(
             [
-              ['dinleme', 'Daha çok dinlenmek'],
               ['soru', 'Düşündüren sorular'],
-              ['karisik', 'İkisi de'],
+              ['karisik', 'Fark etmez'],
             ] as const
           ).map(([value, label]) => (
             <label key={value} className="choice">

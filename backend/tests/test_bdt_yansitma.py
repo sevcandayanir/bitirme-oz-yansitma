@@ -1,7 +1,7 @@
 """BDT esinli adımlar (Sevcan'ın kararı 2026-12-18, izin sorusuz hâli 2026-12-30).
 
 Akış: anlama -> dusunce -> inceleme -> adim -> anlama. Geçişler kodda yapılır.
-Sınırlar: terapist rolü yok, tanı yok, ödev yok; risk ve dinleme modu akışı durdurur.
+Sınırlar: terapist rolü yok, tanı yok, ödev yok; risk akışı durdurur.
 """
 
 import json
@@ -44,8 +44,8 @@ def conv(phase="anlama", turns=0, asked=False):
 # --- Geçiş kuralları (birim) ---------------------------------------------------------------------
 
 
-def step(c, risk="low", listening=False, **fields) -> str:
-    return bdt_flow.advance(c, risk, analysis(**fields), listening).after
+def step(c, risk="low", **fields) -> str:
+    return bdt_flow.advance(c, risk, analysis(**fields)).after
 
 
 def test_signals_not_message_count_open_the_steps():
@@ -78,12 +78,11 @@ def test_a_new_view_or_three_turns_lead_to_the_small_step():
     "stop",
     [
         {"risk": "medium"},
-        {"listening": True},
         {"yogunluk": "yuksek"},
         {"duygular": ["rahatlama"]},
     ],
 )
-def test_risk_listening_intensity_and_relief_return_to_the_event(stop):
+def test_risk_intensity_and_relief_return_to_the_event(stop):
     assert step(conv("inceleme", 1, asked=True), otomatik_dusunce="Olmaz.", **stop) == "anlama"
 
 
@@ -191,20 +190,6 @@ def test_small_step_searches_activation_and_problem_solving_notes(say, fake_llm,
     assert found <= allowed
     assert found & {"davranissal-aktivasyon", "problem-cozme"}
     assert "Bilgi tabanından ilgili notlar" in fake_llm.calls[-1][0]
-
-
-def test_listening_request_closes_the_steps(say, fake_llm, db):
-    fake_llm.analyses = [
-        analysis_json(),
-        analysis_json(anlati="olay_anlasildi"),
-        analysis_json(dinleme_tercihi="yalnizca_dinlenmek", otomatik_dusunce="Beceremem."),
-    ]
-    for text in ("bir", "iki", "Sadece dinle."):
-        say(text)
-
-    last = traces(db)[-1]
-    assert (last["bdt"]["before"], last["bdt"]["after"]) == ("dusunce", "anlama")
-    assert last["strategy"]["rule_id"] == "K7_dinleme_modu"
 
 
 def test_medium_risk_resets_the_flow(say, fake_llm, db):

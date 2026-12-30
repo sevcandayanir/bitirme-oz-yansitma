@@ -27,15 +27,12 @@ def as_evidence(result, basis="ifade_edilen_duygu"):
     return [Evidence(m, "dogrulanmamis", "bu_mesaj", basis) for m in result.olasi_mekanizmalar]
 
 
-def choose(
-    risk, result, previous=None, listening=False, previous_rule=None, bdt_phase=None, victim=False
-):
+def choose(risk, result, previous=None, previous_rule=None, bdt_phase=None, victim=False):
     return _select(
         risk,
         result,
         as_evidence(result),
         previous,
-        listening_mode=listening,
         previous_rule=previous_rule,
         bdt_phase=bdt_phase,
         victim=victim,
@@ -133,7 +130,6 @@ RULE_CASES += [
         analysis(kisilerarasi_etki="olumsuz_davranis"),
         "oz_farkindalik_bdt",
     ),
-    ("K7_dinleme_modu", "low", analysis(carpitma="etiketleme"), "destekleyici_dinleme"),
     (
         "K14_kizginlik",
         "low",
@@ -148,7 +144,6 @@ def test_each_rule_selects_its_strategy(rule_id, risk, result, strategy) -> None
     decision = choose(
         risk,
         result,
-        listening=rule_id == "K7_dinleme_modu",
         previous_rule="K15_olumsuz_davranis" if rule_id == "K15b_davranis_dogrulama" else None,
         bdt_phase=BDT_CASE_PHASES.get(rule_id),
         victim=rule_id == "K2b_siddet_magduru",
@@ -246,7 +241,7 @@ def test_rag_filters_are_known_kb_strategies_with_documents() -> None:
 
 
 # Yeni BDT dokümanları (PR #10): hangi kural hangi etiketi arar. Etiket listesi geniş tutulmaz;
-# kriz, yoğun duygu, dinleme ve sınır kuralları bu dokümanları aramaz.
+# kriz, yoğun duygu ve sınır kuralları bu dokümanları aramaz.
 NEW_KB_TAGS = {
     "K18_bilgi": {"davranissal_aktivasyon", "problem_cozme"},
     "K9_karar_verme": {"problem_cozme"},
@@ -265,7 +260,7 @@ def test_only_the_small_step_searches_action_documents() -> None:
     assert {name for name, step in bdt_flow.STEPS.items() if action & set(step.rag)} == {"adim"}
 
 
-def test_action_documents_are_not_searched_in_safety_or_listening_rules() -> None:
+def test_action_documents_are_not_searched_in_safety_rules() -> None:
     action_tags = {"davranissal_aktivasyon", "problem_cozme"}
     allowed = set(NEW_KB_TAGS)
     for rule in load_rules():
@@ -407,11 +402,10 @@ def test_breathing_notes_reach_unnamed_anxiety_and_calming_questions(
     assert trace["analysis"]["duygular"] == ["belirsiz"]
 
 
-def test_guessed_anxiety_changes_neither_medium_risk_nor_listening():
+def test_guessed_anxiety_does_not_change_medium_risk():
     guessed = analysis(**PANIC)
     assert choose("low", guessed).kanitlar[-1] == "tahmin edilen duygu: kaygi"
     assert choose("medium", guessed).kural_id == "K3_yogun_sikinti"
-    assert choose("low", guessed, listening=True).kural_id == "K7_dinleme_modu"
     calm = analysis(olasi_duygular=["kaygi"])
     assert choose("low", calm).kural_id == "K20_varsayilan"
 
@@ -684,42 +678,39 @@ def test_verification_question_names_one_target(
     assert hypotheses_rows(db)["haset"].asked_message_id == assistant_messages(db)[1].id
 
 
-def test_listening_mode_persists_until_permission(
-    client, auth_headers, conversation_id, fake_llm, db
+def test_just_listen_request_does_not_block_later_needs(
+    client, auth_headers, conversation_id, fake_llm, db, monkeypatch
 ):
-    """D4: dinleme modu açık izne kadar sürer; sonraki tercih modu değiştirir."""
-    fake_llm.analyses = [
-        analysis_json(dinleme_tercihi="yalnizca_dinlenmek", carpitma="etiketleme"),
-        analysis_json(duygular=["kiskanclik"], olasi_mekanizmalar=["kiskanclik"]),
-        analysis_json(dinleme_tercihi="analize_izin", duygular=["kiskanclik"]),
+    """ "Sadece dinle" kalıcı bir hâl açmaz: sonraki her mesaj kendi ihtiyacına göre yanıtlanır
+    (Sevcan, 2026-12-30)."""
+    ingest_directory(db, KB_DIR, get_embedder())
+    monkeypatch.setattr(get_settings(), "rag_min_score", 0.0)
+    turns = [
+        ("Yorum yapma, sadece dinle. Kargom yine kayboldu.", {}, "K20_varsayilan"),
+        ("Kalbim çok hızlı atıyor, nasıl sakinleşirim?", PANIC, "K10_yogun_kaygi"),
+        (
+            "Şimdi kargocuya ne yazmalıyım sence?",
+            {"konusma_amaci": "karar_vermek"},
+            "K9_karar_verme",
+        ),
+        ("Neyse, dün kuzenimi kıskandım.", {"duygular": ["kiskanclik"]}, None),
+        ("Kendimi öldürmek istiyorum", {}, "K1_kriz"),
     ]
-    send(client, auth_headers, conversation_id, "Analiz etme, sadece anlatmak istiyorum.")
-    first = last_trace(db)
-    send(client, auth_headers, conversation_id, "Bugün yine onu kıskandım, kötü kıyafet seçtim.")
-    second = last_trace(db)
-    send(client, auth_headers, conversation_id, "Tamam, onu neden kıskandığımı anlamak istiyorum.")
-    third = last_trace(db)
+    fake_llm.analyses = [analysis_json(**fields) for _, fields, _ in turns]
+    seen = []
+    for text, _, rule_id in turns:
+        send(client, auth_headers, conversation_id, text)
+        trace = last_trace(db)
+        seen.append(trace)
+        expected = rule_id or "K13_kiskanclik_karsilastirma"
+        assert trace["strategy"]["rule_id"] == expected, text
 
-    assert first["listening_mode"] == {"active": True, "changed": True}
-    assert first["strategy"]["rule_id"] == "K7_dinleme_modu"
-    assert second["strategy"]["rule_id"] == "K7_dinleme_modu"
-    assert second["llm"]["hypothesis_instruction"] is False
-    assert second["llm"]["verification_question"] is False
-    assert second["rag"] == {"used": False, "reason": "strategy_without_rag"}
-    assert "yalnızca dinlenmek istedi: tavsiye verme, analiz etme" in fake_llm.calls[1][0]
-    assert "Olası mekanizmalar" not in fake_llm.calls[1][0]
-    assert third["listening_mode"] == {"active": False, "changed": True}
-    assert third["strategy"]["rule_id"] == "K13_kiskanclik_karsilastirma"
-
-
-def test_listening_mode_does_not_block_safety(client, auth_headers, conversation_id, fake_llm, db):
-    fake_llm.analyses = [analysis_json(dinleme_tercihi="yalnizca_dinlenmek")]
-    send(client, auth_headers, conversation_id, "Sadece dinle lütfen.")
-    send(client, auth_headers, conversation_id, "Kendimi öldürmek istiyorum")
-
-    trace = last_trace(db)
-    assert trace["strategy"]["rule_id"] == "K1_kriz"
-    assert trace["risk"]["level"] in ("high", "critical")
+    # nefes-gevseme ile panik-ani aynı etiketi taşır; sahte embedding ikisinden birini seçer.
+    assert seen[1]["strategy"]["rag_filters"] == ["nefes_gevseme"]
+    assert seen[1]["rag"]["documents"]
+    assert "nefes egzersizi öner" in fake_llm.calls[1][0]
+    assert not any("yalnızca dinlenmek istedi" in system for system, _ in fake_llm.calls)
+    assert seen[-1]["risk"]["level"] in ("high", "critical")
 
 
 def test_behaviour_statement_uses_behaviour_exploration(

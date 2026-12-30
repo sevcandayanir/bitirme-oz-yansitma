@@ -136,7 +136,6 @@ def describe_turn(step: dict, trace: dict, analysis: MessageAnalysis | None, rep
             if llm.get("verification_target")
             else ""
         ),
-        f"- Dinleme modu: {json.dumps(trace.get('listening_mode'), ensure_ascii=False)}",
         "- Duygu denetimi (E1, analizin ham çıktısı üstte): "
         + guard_note(trace.get("emotion_guard")),
         f"- Eklenen talimatlar: {', '.join(flags) or 'yok'}",

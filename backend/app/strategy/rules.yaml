@@ -16,7 +16,6 @@
 #                  reddedilmemiş hipotezler (konuşma boyunca dinamik strateji)
 #   etki:          kişilerarası etki listesi (yok, olumsuz_davranis, ciddi_zarar_tehdidi)
 #   carpitma:      olası çarpıtma listesi
-#   dinleme_modu:  true ise kullanıcı yalnızca dinlenmek istemiş ve henüz analize izin vermemiş
 #   celiskili_duygu: true ise aynı kişiye/duruma karşı aynı anda iki zıt duygu anlatılmış
 #   siddet:        true ise kullanıcı bu mesajda kendisine yönelik şiddet ya da tehdit anlatmış
 #   onceki_kural:  önceki asistan yanıtını seçen kural bu listede olmalı
@@ -82,14 +81,6 @@ kurallar:
     gerekce: Karar kullanıcıya ait; değerleri, ihtiyaçları ve etkilenenleri birlikte keşfet.
     # problem_cozme: seçenekleri birlikte düşünüp kararı kullanıcıya bırakma adımları.
     rag: [deger_ihtiyac_kesfi, problem_cozme]
-
-  - id: K7_dinleme_modu
-    kosul: {dinleme_modu: true}
-    strateji: destekleyici_dinleme
-    gerekce: Kullanıcı yalnızca dinlenmek istiyor; analiz izni verene kadar yorum ve soru yok.
-    rag: []
-    hipotez: false
-    sablon: dinleme_modu
 
   - id: K8_kararsizlik
     kosul: {kararsizlik: true}

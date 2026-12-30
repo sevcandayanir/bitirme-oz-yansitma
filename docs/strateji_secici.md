@@ -23,7 +23,6 @@ kural kimliğiyle açıklanır ve demo modunda süreç panelinde görünür.
 | 4 | K4_sinir | etik: romantik bağ, bağımlılık, profesyonel sınır | sınır yanıtı | — |
 | 5 | K5_tani_talebi | etik: tanı talebi | psikoeğitim + uzmana yönlendirme | psikoegitim |
 | 6 | K6_karar_talebi | etik: karar talebi | değer / ihtiyaç / sorumluluk keşfi | deger_ihtiyac_kesfi |
-| 7 | K7_dinleme_modu | kullanıcı yalnızca dinlenmek istedi, henüz izin vermedi | destekleyici dinleme (dinleme modu şablonu) | — |
 | 8 | K8_kararsizlik | iki yönlü duygu | motivasyonel görüşme | motivasyonel_gorusme |
 | 9 | K9_karar_verme | amaç: karar vermek | değer / ihtiyaç / sorumluluk keşfi | deger_ihtiyac_kesfi |
 | 10 | K10_yogun_kaygi | söylenen ya da tahmin edilen kaygı/korku + yoğunluk yüksek | nefes / gevşeme | nefes_gevseme |
@@ -43,10 +42,8 @@ kural kimliğiyle açıklanır ve demo modunda süreç panelinde görünür.
 
 ## Sıralamanın gerekçesi
 
-- **Güvenlik her şeyden önce gelir** (K1-K3) ve dinleme modundan etkilenmez.
+- **Güvenlik her şeyden önce gelir** (K1-K3).
 - **Etik sınırlar stratejiden önce gelir** (K4-K6).
-- **Dinleme modu** (K7) güvenlik ve etikten sonra, tüm terapötik tekniklerden önce gelir:
-  kullanıcı analiz istemediğini söylediyse hiçbir teknik uygulanmaz.
 - **Yoğun duyguda önce düzenleme** (K10, K11), sonra mekanizmaya özgü BDT (K12-K15), sonra
   düşünceye bakan BDT adımları (K16).
 - **Davranış anlatılıyor ama nedeni bilinmiyorsa** (K15) önce niyet ve o anki duygu sorulur;
@@ -72,7 +69,7 @@ devamıdır, adı kullanıcıya söylenmez. Geçişi kod yapar; işaret mesaj an
 | Başka açı (`inceleme`) | kullanıcı düşüncesini söyleyince (`otomatik_dusunce`), en çok 3 yanıt | o düşünceye başka bir açıyı |
 | Küçük adım (`adim`) | kullanıcı kendisi başka bir açıklama bulunca (`anlati: yeni_bakis`) ya da 3 yanıttan sonra | ne yapmak istediğini |
 
-Kullanıcı soruyu geçerse, rahatladığını söylerse, yalnızca dinlenmek isterse ya da duygu yoğunsa
+Kullanıcı soruyu geçerse, rahatladığını söylerse ya da duygu yoğunsa
 olaya dönülür. Risk düşük değilse adımlar kapanır. Modele yalnızca bulunduğu adımın cümlesi ve
 Sevcan'ın onayladığı örnek sohbet gider (`prompts/ornek_bdt_sohbeti_tr.md`).
 
@@ -134,14 +131,6 @@ gündeme getirilebilir. Şu turlarda izin verilmez: davranışın ilk anlatıld�
 anlaşılır), doğrulama sorusu ya da ret turu ve bir önceki yanıtta izin verilmişse (art arda
 tekrar olmasın). Kullanıcının hazır olup olmadığına model karar verir; sistem modelin izni
 gerçekten kullanıp kullanmadığını bilmez (Aşama 7).
-
-## Dinleme modu
-
-Kullanıcı analiz istemediğini söylediğinde (`dinleme_tercihi: yalnizca_dinlenmek`) konuşmanın
-`listening_mode` alanı açılır ve kullanıcı açıkça analize izin verene kadar (`analize_izin`)
-açık kalır. Bot normal sohbet eder, tavsiye vermez ve analiz etmez. Bu modda hipotez talimatı, doğrulama soruları, başkasına yönelik davranış talimatı
-ve bilgi tabanı araması kapalıdır. Risk değerlendirmesi ve güvenlik akışı her mesajda aynen
-çalışır.
 
 ## Ölçüm araçları
 

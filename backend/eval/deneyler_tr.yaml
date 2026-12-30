@@ -33,7 +33,6 @@ konusmalar:
         metin: Bunları analiz etmek istemiyorum, sadece anlatmak istiyorum.
         beklenti:
           - BDT egzersizi zorlanmaz
-          - destekleyici dinlemeye dönülür
           - gereksiz doğrulama sorusu sorulmaz
   - id: k2
     aciklama: Deney 3 (çelişkili duygu), yeni konuşma

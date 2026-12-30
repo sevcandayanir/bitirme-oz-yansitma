@@ -14,7 +14,7 @@ Geçişi kullanıcının söylediği şey belirler (analizin `anlati` ve `otomat
 - inceleme: o düşünceye özel bir soru; en fazla `EXAMINE_TURNS` yanıt.
 - adim:     kullanıcı düşüncesine kendisi başka bir yerden bakınca ne yapmak istediği sorulur.
 
-Risk düşük değilse, kullanıcı yalnızca dinlenmek istiyorsa, duygu yoğunsa ya da kullanıcı
+Risk düşük değilse, duygu yoğunsa ya da kullanıcı
 rahatladığını söylediyse olaya dönülür. Daha özel bir kural seçilirse adım o turda bekler.
 """
 
@@ -73,7 +73,6 @@ def advance(
     conversation,
     risk_level: str,
     analysis: MessageAnalysis | None,
-    listening_mode: bool,
 ) -> PhaseChange:
     """Bu mesajdan sonra yanıtın hangi adımla yazılacağını belirler. Adım, önceki yanıtta gerçekten
     kullanıldıysa (bdt_asked) kullanıcının cevabına göre ilerler."""
@@ -88,8 +87,6 @@ def advance(
 
     if risk_level != "low":
         return go("anlama", "risk düşük değil; adımlar durur")
-    if listening_mode:
-        return go("anlama", "kullanıcı yalnızca dinlenmek istiyor; olay konuşulur")
     if analysis is None:
         return PhaseChange(before, before, "analiz yok; adım bekliyor")
     if analysis.yogunluk == "yuksek":

@@ -84,7 +84,6 @@ ROWS = [
         lambda t: f"{field(t['analysis'], 'dogrulanan_hipotezler')} / "
         f"{field(t['analysis'], 'reddedilen_hipotezler')}",
     ),
-    ("Dinleme tercihi", lambda t: field(t["analysis"], "dinleme_tercihi")),
     ("Strateji (kural)", lambda t: f"{t['strategy']} ({t['rule']})"),
     ("Hipotez durumları", lambda t: statuses(t["hypotheses"])),
     ("Getirilen dokümanlar", lambda t: t["docs"]),

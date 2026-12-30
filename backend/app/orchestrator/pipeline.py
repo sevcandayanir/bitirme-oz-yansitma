@@ -592,16 +592,6 @@ def last_assistant_id(db: Session, conversation_id):
     )
 
 
-def update_listening_mode(conversation: Conversation, analysis: MessageAnalysis | None) -> dict:
-    """Dinleme modu kullanıcı analiz istemediğinde açılır, açıkça izin verene kadar sürer."""
-    before = conversation.listening_mode
-    if analysis is not None and analysis.dinleme_tercihi == "yalnizca_dinlenmek":
-        conversation.listening_mode = True
-    elif analysis is not None and analysis.dinleme_tercihi == "analize_izin":
-        conversation.listening_mode = False
-    return {"active": conversation.listening_mode, "changed": before != conversation.listening_mode}
-
-
 def previous_trace(db: Session, conversation_id) -> dict:
     """Konuşmadaki son asistan yanıtının karar izi (yoksa boş sözlük)."""
     data = db.scalar(
@@ -845,7 +835,6 @@ def handle_message(
     found = hypotheses.evidence(
         db, conversation.id, user_message.id, recent_ids, analysis, rejection_turn
     )
-    trace["listening_mode"] = update_listening_mode(conversation, analysis)
     # PR A: BDT esinli adım (geçişler kodda; app/strategy/bdt_flow.py).
     bdt_change = (
         bdt_flow.advance(
@@ -853,7 +842,6 @@ def handle_message(
             # Şiddet anlatılırken adımlar ilerlemez.
             "medium" if found_victim is not None and risk.level == "low" else risk.flow_level,
             analysis,
-            conversation.listening_mode,
         )
         if bdt
         else bdt_flow.PhaseChange("anlama", "anlama", "adımlar kapalı")
@@ -863,7 +851,6 @@ def handle_message(
         analysis,
         found,
         before.get("strategy", {}).get("strategy"),
-        listening_mode=conversation.listening_mode,
         previous_rule=before.get("strategy", {}).get("rule_id"),
         bdt_phase=conversation.bdt_phase,
         victim=found_victim is not None,
@@ -1042,7 +1029,7 @@ def handle_message(
             and not anger_question
             and not bdt_step
             and not verification_question
-            and not (rejection_turn and not conversation.listening_mode)
+            and not rejection_turn
             # "Lafın gelişi" yanıtından sonra sohbet kaldığı yerden sürer; yasak,
             # güvenlik sorusundan önceki yanıta bakarak konmaz.
             and not after_figurative
@@ -1055,14 +1042,13 @@ def handle_message(
                 found if use_hypotheses else [],
                 target,
                 rejected,
-                open_question=not conversation.listening_mode and not safety_check,
+                open_question=not safety_check,
             )
             system = f"{system}\n\n{text_h}"
         interpersonal = (
             analysis is not None
             and analysis.kisilerarasi_etki == "olumsuz_davranis"
             and decision.strateji not in INTERPERSONAL_EXCLUDED
-            and not conversation.listening_mode
         )
         # E4: bakış açısı sorusu doğrulama ya da ret turunda, davranışın ilk anlatıldığı turda
         # (önce niyet anlaşılır) ve önceki yanıtta izin verildiyse (tekrar olmasın) verilmez.

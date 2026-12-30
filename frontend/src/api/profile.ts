@@ -8,7 +8,7 @@ export type Profile = {
   important_events: string | null
   stated_concerns: string | null
   goals: string | null
-  preferred_style: 'dinleme' | 'soru' | 'karisik' | null
+  preferred_style: 'soru' | 'karisik' | null
   has_trusted_person: 'evet' | 'hayir' | 'emin_degilim' | null
 }
 

@@ -109,7 +109,6 @@ InterpersonalImpact = Literal["yok", "olumsuz_davranis", "ciddi_zarar_tehdidi"]
 VerificationAnswer = Literal["acik_kabul", "belirsiz_kabul", "ret", "yanit_yok"]
 # Kullanıcının KENDİSİNE yönelik şiddet ya da tehdit (danışman onayı, 2026-12-28, karar 4.1).
 Violence = Literal["yok", "guncel", "gecmis"]
-ListeningPreference = Literal["yok", "yalnizca_dinlenmek", "analize_izin"]
 # Anlatılan olay nereye geldi? BDT esinli adımların geçiş işareti (app/strategy/bdt_flow.py).
 Narrative = Literal["olay_eksik", "olay_anlasildi", "yeni_bakis", "soruyu_gecti"]
 
@@ -142,7 +141,6 @@ class MessageAnalysis(BaseModel):
     sorulan_hipotez_cevabi: VerificationAnswer = "yanit_yok"
     # Kullanıcının kendiliğinden ve açıkça reddettiği hipotezler ("kıskanmıyorum").
     reddedilen_hipotezler: list[Mechanism] = Field(default_factory=list, max_length=4)
-    dinleme_tercihi: ListeningPreference = "yok"
     anlati: Narrative = "olay_eksik"
     guven: float = Field(ge=0, le=1)
     gerekce: str = Field(max_length=300)

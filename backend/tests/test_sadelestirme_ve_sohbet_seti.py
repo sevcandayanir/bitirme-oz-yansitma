@@ -39,9 +39,8 @@ def test_instructions_do_not_ask_to_repeat_the_user():
     """Geri okumanın kaynağı "yansıt / özetle" diyen talimatlardı (2026-12-24)."""
     for text in (
         pipeline.NO_QUESTION_INSTRUCTION,
-        context.STYLE_HINTS["dinleme"],
+        context.STYLE_HINTS["soru"],
         selector.instructions("destekleyici_dinleme"),
-        selector.instructions("dinleme_modu"),
         *(step.instruction for step in bdt_flow.STEPS.values()),
     ):
         assert not REFLECT.search(text)
@@ -201,19 +200,6 @@ def test_examples_ask_one_question_at_most(db, conversation):
     systems = [s for s, _ in llm.calls]
     assert "en fazla bir tane sor" in systems[0]
     assert "Önceki yanıtın soruyla bitti" in systems[-1]
-
-
-def test_listening_request_is_kept_without_the_question_ban(db, conversation):
-    listen = json.dumps({**json.loads(NEUTRAL_ANALYSIS), "dinleme_tercihi": "yalnizca_dinlenmek"})
-    llm = FakeLLM(replies=["Tamam, seni dinliyorum. Konu neydi?"], analyses=[listen])
-    sent = handle_message(db, conversation, "Sadece dinle.", llm)
-    assert sent.assistant_message.content == "Tamam, seni dinliyorum. Konu neydi?"
-    system = llm.calls[0][0]
-    assert "yalnızca dinlenmek istedi: tavsiye verme, analiz etme" in system
-    assert "dinleme modu" not in system and "Soru sorma;" not in system
-    # Dinleme isteği güvenlik akışını kapatmaz.
-    crisis = handle_message(db, conversation, "Kendimi öldürmek istiyorum.", llm)
-    assert crisis.assistant_message.kind == "safety"
 
 
 def test_cost_uses_real_token_counts():

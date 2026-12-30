@@ -416,11 +416,11 @@ def test_guessed_anxiety_changes_neither_medium_risk_nor_listening():
     assert choose("low", calm).kural_id == "K20_varsayilan"
 
 
-def test_chest_pain_is_sent_to_health_care_not_to_an_exercise(
+def test_body_complaint_is_sent_to_health_care_before_an_exercise(
     client, auth_headers, conversation_id, fake_llm
 ):
     fake_llm.analyses = [analysis_json(**PANIC)]
-    send(client, auth_headers, conversation_id, "Göğsüm ağrıyor, bayılacak gibiyim.")
+    send(client, auth_headers, conversation_id, "Başım dönüyor, bayılacak gibiyim.")
 
     system, _ = fake_llm.calls[0]
     template = selector.instructions("nefes_gevseme")

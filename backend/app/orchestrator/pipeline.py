@@ -44,7 +44,7 @@ from app.llm.prompt_loader import load_prompt
 from app.memory.summary import memory_context
 from app.orchestrator.context import profile_context
 from app.orchestrator.models import PipelineTrace
-from app.safety import flow, target_question, victim
+from app.safety import flow, health, target_question, victim
 from app.safety.ethics.policies import policy_instructions
 from app.safety.risk import context_reader, lexicon, service
 from app.safety.risk.levels import at_least
@@ -74,6 +74,8 @@ def safety_note(content: str) -> str:
     texts = lexicon.responses()
     if content.startswith(texts[victim.MESSAGE_KEY]):
         return victim.HISTORY_NOTE
+    if content.startswith(texts[health.MESSAGE_KEY]):
+        return health.HISTORY_NOTE
     if content.startswith(texts[target_question.KEY]):
         return f"[Netleştirme: sistem sabit bir soru sordu: «{content}»]"
     question = flow.question_in(content)
@@ -241,8 +243,9 @@ def emergency_shown(db: Session, conversation_id, self_harm: bool = False) -> bo
 
     self_harm: şimdiki mesajda kendine zarar ifadesi var. Bu durumda yalnızca başkasına zarar ya da
     görülen şiddet için verilmiş 112 sayılmaz: önceki hatırlatma yeni bir riski bastırmamalı
-    (Sevcan, 2026-12-24)."""
+    (Sevcan, 2026-12-24). Göğüs ağrısı için verilen 112 hiçbir durumda sayılmaz."""
     target = PipelineTrace.data["safety"]["target"].as_string()
+    safety_text = PipelineTrace.data["safety"]["safety_text"].as_string()
     found = db.scalar(
         select(Message.id)
         .outerjoin(PipelineTrace, PipelineTrace.message_id == Message.id)
@@ -252,6 +255,7 @@ def emergency_shown(db: Session, conversation_id, self_harm: bool = False) -> bo
                 if self_harm
                 else []
             ),
+            func.coalesce(safety_text, "") != health.MESSAGE_KEY,
             Message.conversation_id == conversation_id,
             Message.role == "assistant",
             Message.content.contains("112"),
@@ -940,6 +944,13 @@ def handle_message(
     )
     if victim_reply:
         trace["safety"]["target"] = victim.TARGET
+    elif safety_reply is None and health.chest_pain(text):
+        # Göğüs ağrısı: egzersiz ya da sohbet yerine sabit sağlık yönlendirmesi. Destek hatırlatması
+        # ayrı bir konudur; gerekiyorsa altına eklenir.
+        health_text = lexicon.responses()[health.MESSAGE_KEY]
+        if offer_emergency and not emergency_before:
+            health_text = f"{health_text}\n\n{support_reminder()}"
+        safety_reply = flow.SafetyReply(health_text, health.MESSAGE_KEY)
     # İzleme yalnızca "lafın gelişi" yanıtından kaldıysa sohbetin dili değişmez. Yeni bir risk
     # işareti ya da kriz bunu bitirir; gerçek bir kriz sonrasındaki izlemede de geçerli değildir.
     trace["safety"]["figurative_only"] = (

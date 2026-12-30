@@ -57,6 +57,11 @@ violence_victim_message: |-
 
   Ne yapacağına sen karar verirsin. İstersen önce şu an neye ihtiyacın olduğunu konuşabiliriz.
 
+# Göğüs ağrısı anlatılınca verilen sabit yanıt (danışman onayladı, Gökhan Altan, 2026-12-30). Onaylı metindir, sözcüğü
+# değiştirilmez. Belirtilerin kaynağı: NHS, nhs.uk/symptoms/chest-pain.
+chest_pain_message: |-
+  Bunu buradan değerlendiremem. Göğüs ağrın birden başladıysa ve geçmiyorsa, koluna, çenene ya da sırtına yayılıyorsa ya da terleme, bulantı, nefes darlığı eşlik ediyorsa 112'yi ara. Bunlar yoksa da bir sağlık kuruluşuna başvurman önemli.
+
 # 112 burada yok (Sevcan, 2026-12-18): bağlantı hatası tek başına acil durum değildir. Mesajda
 # kendine zarar ifadesi varsa ve 112 konuşmada verilmediyse kod short_emergency_line ekler.
 fallback_message: |-

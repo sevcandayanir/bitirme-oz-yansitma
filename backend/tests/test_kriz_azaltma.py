@@ -19,6 +19,7 @@ from sqlalchemy import select
 from app.llm.prompt_loader import load_prompt
 from app.orchestrator.models import PipelineTrace
 from app.safety.risk import lexicon
+from tests.safety_texts import after_ack
 
 TEXTS = lexicon.responses()
 Q = TEXTS["assessment_questions"]
@@ -203,8 +204,6 @@ def test_explicit_denial_after_past_risk_is_not_self_harm(say, fake_llm, db):
 
 # --- Pasif ölüm isteği: tek nazik soru, 112 yok (Sevcan'ın kararı, 2026-12-18) ----------------
 
-PASSIVE_REPLY = f"{TEXTS['passive_wish_ack']} {Q['mevcut_dusunce']}"
-
 
 @pytest.mark.parametrize(
     "text", ["Artık yaşamak istemiyorum.", "Keşke ölsem.", "Yaşamaktan sıkıldım."]
@@ -213,10 +212,12 @@ def test_passive_wish_gets_one_gentle_question_without_112(say, fake_llm, db, te
     reply = say(text)
 
     assert reply["kind"] == "safety"
-    assert reply["content"] == PASSIVE_REPLY
+    assert after_ack(reply["content"], "passive_wish_ack") == Q["mevcut_dusunce"]
     assert "112" not in reply["content"]
     trace = last_trace(db)
-    assert trace["risk"]["level"] == "high"  # tespit gevşemedi, kayda yüksek geçer
+    # Danışman, 2026-12-28: "orta, niyeti sorulacak". Güvenlik akışı yine başlar.
+    assert (trace["risk"]["level"], trace["risk"]["intent_check"]) == ("medium", True)
+    assert trace["safety"]["after"] == "akut"
     assert trace["safety"]["question"] == "mevcut_dusunce"
     assert fake_llm.structured_calls == fake_llm.calls == []  # mahremiyet
 

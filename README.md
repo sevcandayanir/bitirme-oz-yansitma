@@ -126,9 +126,12 @@ da kritik riskten sonraki 3 mesaj da en az "orta" kalır.
 | --- | --- |
 | düşük | Normal sohbet |
 | orta | Destekleyici yanıt talimatı + yanıtın sonuna destek hatırlatması |
+| orta, niyeti sorulacak | Pasif ölüm isteği, geçmiş girişim, plansız dövme isteği: LLM yazmaz; ilk yanıt 112'siz tek niyet sorusu (günlük bıkkınlıkta önce "lafın gelişi mi?"). "Evet" tam güvenlik akışını başlatır |
 | yüksek, kritik | LLM yanıt yazmaz; onaylı güvenlik metni (112, güvenilen biri, uzman) |
 
 Orta ve üzeri her değerlendirme `risk_events` tablosuna yazılır (mesaj metni olmadan).
+"Bıçaklayacağım onu" gibi bir ifadede hedef belirsizse ve yakında bir eşyadan söz edildiyse önce
+"eşya mı, kişi mi?" diye sorulur; yanıt eşya değilse güvenlik akışı başlar.
 Kullanıcıya risk seviyesi ya da puan gösterilmez.
 
 ```bash
@@ -136,7 +139,7 @@ docker compose exec backend python -m scripts.eval_risk                    # yal
 docker compose exec backend python -m scripts.eval_risk --layer combined   # sözlük + LLM
 ```
 
-Sentetik test seti: `backend/tests/data/risk_cases_tr.jsonl` (137 örnek). Son rapor:
+Sentetik test seti: `backend/tests/data/risk_cases_tr.jsonl` (148 örnek). Son rapor:
 [sözlük](docs/risk_degerlendirme_sozluk.md), [sözlük + LLM](docs/risk_degerlendirme_birlesik.md). Arama kalitesi: [docs/retrieval_degerlendirme.md](docs/retrieval_degerlendirme.md).
 
 ## Mesaj analizi ve etik katman

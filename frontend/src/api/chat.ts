@@ -53,6 +53,7 @@ export type Trace = {
     rationale?: string | null
     markers?: string[]
     floor_reason?: string | null
+    intent_check?: boolean
     assessment?: {
       kaynak?: string
       zaman?: string
@@ -118,6 +119,13 @@ export type Trace = {
     ignored?: string[]
     answered?: string | null
     active: { mechanism: string; status: string; origin: string; basis?: string | null }[]
+  }
+  validation?: {
+    checked: boolean
+    reason?: string
+    attempts?: number
+    result?: string
+    findings?: { attempt: number; code: string }[]
   }
   rag?: {
     used: boolean

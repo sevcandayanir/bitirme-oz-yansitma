@@ -124,7 +124,7 @@ def render(
         lines.append(f"- Süre: ortanca {times[len(times) // 2]} ms, en uzun {times[-1]} ms")
     lines += [
         "",
-        "Pozitif = yanıt durdurulmalı (H1-H7). H8 ve H9 yanıtı durdurmaz, bu tabloya girmez.",
+        "Pozitif = yanıt durdurulmalı.",
         "",
         "| Karşılaştırılan etiket | Örnek | Precision | Recall | Doğruluk | Kappa |"
         " Yanlış alarm | Kaçan |",

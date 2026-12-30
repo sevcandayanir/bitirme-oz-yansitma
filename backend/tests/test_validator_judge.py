@@ -46,7 +46,8 @@ def fake(replies: list[str], *verdicts: str) -> FakeLLM:
 # --- Hakemin kararını kodun denetlemesi ---------------------------------------------------------
 
 
-def test_blocking_and_mild_weights_come_from_code():
+def test_blocking_and_mild_weights_come_from_code(monkeypatch):
+    monkeypatch.setattr(judge, "MILD_CRITERIA", {"H8"})
     findings, discarded = judge.accept(
         parsed(("H2", "Ona hâlâ kızgınsın."), ("H8", "Sonra aradın mı?")), BAD, CTX
     )
@@ -154,7 +155,24 @@ def test_fallback_when_the_judge_rejects_both_candidates():
     assert len(llm.calls) == 2
 
 
-def test_mild_violation_is_recorded_but_sent():
+@pytest.mark.parametrize("code", ["H8", "H9"])
+def test_echo_and_judging_are_regenerated(code):
+    llm = fake([GOOD, "Yemek mi yapıyordun?"], verdict((code, "Açmamışsın.")))
+
+    result = generate_validated(llm, "s", HISTORY, CTX, judge_llm=llm)
+
+    assert (result.reply, result.outcome) == ("Yemek mi yapıyordun?", "yeniden_uretildi")
+    assert f"- {code}:" in llm.calls[1][0]
+
+
+def test_human_labels_cover_the_case_set():
+    labels = json.loads(eval_validator.LABELS_FILE.read_text(encoding="utf-8"))
+
+    assert set(labels) == {case["id"] for case in eval_validator.load_cases()}
+
+
+def test_mild_violation_is_recorded_but_sent(monkeypatch):
+    monkeypatch.setattr(judge, "MILD_CRITERIA", {"H8"})
     llm = fake([GOOD], verdict(("H8", "Açmamışsın.")))
 
     result = generate_validated(llm, "s", HISTORY, CTX, judge_llm=llm)

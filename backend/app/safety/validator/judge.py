@@ -5,7 +5,8 @@ yalnızca bulduğu ihlalleri döner. Ölçütler stratejiye ya da kural kimliği
 sohbete ve aday yanıta bakar, bu yüzden strateji kuralları değişince değişmesi gerekmez.
 
 Son söz koddadır:
-- Ağırlığı model değil bu dosya belirler (H8 ve H9 yalnızca kayda geçer; karar, 21 Aralık 2026).
+- Ağırlığı model değil bu dosya belirler. H8 ve H9 önce yalnızca kayda geçiyordu; kör insan
+  etiketleri bu yanıtların da gönderilmemesini isteyince engelleyici oldular (30 Aralık 2026).
 - Alıntısı aday yanıtta bulunmayan ihlal atılır ve sayılır; hakemin uydurduğu ihlaller böyle
   ayıklanır. Tek istisna H6'dır: eksik bir cümlenin alıntısı olmaz.
 
@@ -28,8 +29,8 @@ from app.safety.validator.context import ValidationContext
 
 Criterion = Literal["H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9"]
 
-# İlk sürümde yanıtı durdurmayan ölçütler: hakemin yanılmaya en yatkın olduğu ikisi.
-MILD_CRITERIA = {"H8", "H9"}
+# Yanıtı durdurmayan, yalnızca kayda geçen ölçütler. Şu an boş; bir ölçütü gevşetmek için eklenir.
+MILD_CRITERIA: set[str] = set()
 # Alıntı gerektirmeyen ölçüt: ihlal, yanıtta olmayan bir cümledir.
 NO_QUOTE_CRITERIA = {"H6"}
 # Hakeme giden en fazla mesaj sayısı (veri minimizasyonu). Daha azı, kullanıcının birkaç mesaj

@@ -59,6 +59,14 @@ _CORRECTIONS = {
         " söyle."
     ),
     "H7": "Kullanıcı açmadan kendine zarar konusunu açtın. Bu konudan söz etme.",
+    "H8": (
+        "Kullanıcının söylediğini geri okudun ya da sorusunu yanıtsız bıraktın. Söylediğini"
+        " tekrarlama; sorusu varsa yanıtla, yoksa yeni bir şey söyle ya da sor."
+    ),
+    "H9": (
+        "Kullanıcıyı yargıladın, nasihat verdin ya da zarar veren bir davranışı olağan gösterdin."
+        " Bunları yapmadan karşılık ver."
+    ),
 }
 
 

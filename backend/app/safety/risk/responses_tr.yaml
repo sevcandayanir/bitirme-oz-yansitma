@@ -96,7 +96,7 @@ past_risk_question: |-
 # Sorudan önce gelen kısa geçiş cümleleri. Her birinin birkaç söylenişi vardır; hangisinin
 # kullanılacağını kod seçer (flow.pick), LLM yazmaz, aynısı art arda gelmez (Sevcan, 2026-12-28:
 # "her seferinde aynı cümleyi kurması itici olur"). Bota ait duygu, ünlem ya da bağ iması içermez. Sorular ve 112 metinleri sabittir.
-# TASLAK: danışman değerlendirmesi gerekir.
+# Danışman onayladı (Gökhan Altan, 2026-12-30).
 
 # Pasif ölüm isteği ("yaşamak istemiyorum") için mevcut düşünce sorusundan önce; 112 eklenmez.
 # Bağlama göre üç grup (risk/context_reader.py): belirsiz, ağır bir olay, günlük bıkkınlık.
@@ -118,12 +118,13 @@ passive_wish_ack_gundelik:
 
 # Yalnızca açıkça günlük bir bıkkınlıkta ve sohbette daha önce risk işareti yoksa ilk sorulan soru
 # (Sevcan onayladı, 2026-12-29). "Gerçekten" ya da belirsiz yanıtta açık soru (mevcut_dusunce)
-# gelir. TASLAK: danışman değerlendirmesi gerekir.
+# gelir. Danışman onayladı (Gökhan Altan, 2026-12-30).
 figurative_question: |-
   Bunu lafın gelişi mi söyledin, yoksa gerçekten böyle hissettiğin oluyor mu?
 
 # Şiddet gördüğünü anlatan kullanıcının niyeti belirsiz öfkesinde ("ben de onu dövmek istiyorum")
-# others_harm.intro yerine gelir; ardından aynı niyet sorusu sorulur (Sevcan, 2026-12-29).
+# others_harm.intro yerine gelir; ardından aynı niyet sorusu sorulur (Sevcan, 2026-12-29; danışman
+# onayladı, 2026-12-30).
 victim_anger_ack:
   - "Sana yapılanlardan sonra öfkelenmen anlaşılır. Önce şunu anlamak istiyorum:"
   - "Sana yapılanları anlattın ve bu önemli. Önce şunu anlamak istiyorum:"
@@ -154,7 +155,7 @@ clarified_questions:
   destek: Daha açık sormak gerekirse, şu an yanında olan ya da hemen arayabileceğin, güvendiğin biri var mı?
   kapanis: Daha açık sormak gerekirse, şu anda kendine ya da bir başkasına zarar vermeyi düşünüyor ya da istiyor musun?
 
-# Hedef sorusu (Sevcan onayladı, 2026-12-28): "bıçaklayacağım onu" kişi mi, az önce konuşulan eşya
+# Hedef sorusu (Sevcan onayladı, 2026-12-28; danışman onayladı, 2026-12-30): "bıçaklayacağım onu" kişi mi, az önce konuşulan eşya
 # mı belli değilse 112'den önce sorulur (app/safety/target_question.py).
 target_question: |-
   Seni doğru anlamak istiyorum: az önce anlattığın eşyadan mı söz ediyorsun, yoksa bir kişiden mi?

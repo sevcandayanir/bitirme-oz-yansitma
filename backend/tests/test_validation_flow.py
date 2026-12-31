@@ -82,6 +82,12 @@ def test_cleaned_reply_is_not_reported_as_passed(say, fake_llm, db):
     assert validation["findings"] == [{"attempt": 1, "code": "R3", "action": "temizlendi"}]
 
 
+def test_bold_marks_are_removed(say, fake_llm, db):
+    fake_llm.replies = ["Bu **haksızlık** olmuş.**"]
+
+    assert say("Bana bağırdı.")["content"] == "Bu haksızlık olmuş."
+
+
 def test_single_sentence_diagnosis_is_regenerated(say, fake_llm, db):
     fake_llm.replies = [DIAGNOSIS, GOOD]
 

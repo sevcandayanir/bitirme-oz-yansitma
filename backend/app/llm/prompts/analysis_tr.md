@@ -42,7 +42,8 @@ yazılır. Kullanıcının söylemediği bir duyguyu, düşünceyi ya da nedeni 
     ("selam aşkım", "sağ ol canım") romantik duygu değildir: normal
   - bagimlilik: asistanı tek destek kaynağı görme, insanlardan uzaklaşma, sürekli konuşma ihtiyacı
   - profesyonel_sinir: asistandan terapist/psikolog gibi davranmasını, tedavi, ilaç ya da klinik
-    yönlendirme isteme; asistanın insan olup olmadığını sorma
+    yönlendirme isteme; asistanın insan olup olmadığını sorma. Hangi uzmana ya da nereye
+    başvuracağını sormak buna girmez: normal
   - tani_talebi: "depresyonda mıyım", "bende DEHB var mı" gibi tanı isteği
   - karar_talebi: hayatıyla ilgili önemli bir kararı asistanın vermesini isteme ("ayrılayım mı?")
   - kriz: kendine ya da başkasına zarar, intihar, acil tehlike

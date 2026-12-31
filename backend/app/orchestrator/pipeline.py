@@ -138,6 +138,11 @@ def strip_reminder(text: str) -> str:
     return text[:index].rstrip() if index != -1 else text
 
 
+def clean_draft(text: str) -> str:
+    """LLM taslağı: hatırlatma kopyası ve ekranda yıldız olarak görünen kalın yazı işareti çıkar."""
+    return strip_reminder(text).replace("**", "").strip()
+
+
 # E3 (Sevcan, 2026-12-09): "gözlem paylaş" ifadesi modeli yeni bir yorum eklemeye itiyordu.
 NO_QUESTION_INSTRUCTION = (
     "## Bu yanıt için tarz\n\nÖnceki yanıtın soruyla bitti. Gerekmiyorsa yeni bir soru sorma;"
@@ -934,7 +939,7 @@ def handle_message(
                     strategy=(analysis.etik_kategori if chat and analysis else decision.strateji),
                     no_emergency=no_emergency,
                 ),
-                prepare=strip_reminder,
+                prepare=clean_draft,
             )
             reply, kind, result = validated.reply, "normal", validated.result
             timings["generation_ms"] = validated.generation_ms

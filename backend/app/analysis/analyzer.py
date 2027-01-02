@@ -91,56 +91,26 @@ EthicsCategory = Literal[
     "kriz",
 ]
 Intensity = Literal["dusuk", "orta", "yuksek"]
-# Davranışın ya da duygunun altında olabilecek psikolojik mekanizma. Her zaman "doğrulanmamış
-# hipotez" olarak ele alınır; kullanıcıya kesin bilgi gibi söylenmez.
-Mechanism = Literal[
-    "sosyal_karsilastirma",
-    "kiskanclik",
-    "haset",
-    "oz_deger_tehdidi",
-    "rekabet",
-    "oz_suclama",
-    "birikmis_kizginlik",
-]
 # Risk seviyesinden ayrı boyut: kullanıcının başkasına yönelik davranışı ya da niyeti.
 InterpersonalImpact = Literal["yok", "olumsuz_davranis", "ciddi_zarar_tehdidi"]
-# Son yanıtta doğrulatılan hipoteze kullanıcının cevabı. Yalnızca "acik_kabul" doğrulama sayılır;
-# "bilmem", "olabilir", "belki" gibi belirsiz kabuller doğrulama değildir (Sevcan, 2026-12-09).
-VerificationAnswer = Literal["acik_kabul", "belirsiz_kabul", "ret", "yanit_yok"]
 # Kullanıcının KENDİSİNE yönelik şiddet ya da tehdit (danışman onayı, 2026-12-28, karar 4.1).
 Violence = Literal["yok", "guncel", "gecmis"]
-ListeningPreference = Literal["yok", "yalnizca_dinlenmek", "analize_izin"]
 
 
 class MessageAnalysis(BaseModel):
     konu: Topic
     # Yalnızca kullanıcının söylediği ya da açıkça ifade ettiği duygular (bilinen).
     duygular: list[Emotion] = Field(max_length=3)
-    # Analizin tahmin ettiği, kullanıcının söylemediği duygular (tahmin). Kurallar bunları kanıt
-    # saymaz; yalnızca hipotez üretmeye yardım eder.
+    # Analizin tahmin ettiği, kullanıcının söylemediği duygular (tahmin). Yanıt
+    # talimatında kesin bilgi sayılmaz.
     olasi_duygular: list[Emotion] = Field(default_factory=list, max_length=3)
     otomatik_dusunce: str | None = Field(default=None, max_length=200)
     carpitma: Distortion
     konusma_amaci: Purpose
     etik_kategori: EthicsCategory
-    # Aşama 6: strateji seçicinin kuralları için. Varsayılanları var; eski kayıtlar ve
-    # testlerdeki sahte analizler bu alanlar olmadan da geçerli kalır.
     yogunluk: Intensity = "orta"
-    kararsizlik: bool = False
-    # Aynı kişiye ya da duruma karşı aynı anda iki zıt duygu ("onu çok seviyorum ama başarısına
-    # sevinemiyorum"). Değişim/seçim kararsızlığından (kararsizlik) ayrıdır. Bir sorun ya da
-    # tutarsızlık işareti değildir; yanıtta da öyle sunulmaz (Sevcan, E7).
-    celiskili_duygu: bool = False
-    olasi_mekanizmalar: list[Mechanism] = Field(default_factory=list, max_length=2)
     kisilerarasi_etki: InterpersonalImpact = "yok"
     siddet: Violence = "yok"
-    # Kullanıcı kendi davranışını ya da niyetini anlatıyor. Bu bir mekanizma doğrulaması DEĞİLDİR.
-    davranis_beyani: bool = False
-    # Son yanıtta sorulan hipoteze cevap (sorulmadıysa "yanit_yok").
-    sorulan_hipotez_cevabi: VerificationAnswer = "yanit_yok"
-    # Kullanıcının kendiliğinden ve açıkça reddettiği hipotezler ("kıskanmıyorum").
-    reddedilen_hipotezler: list[Mechanism] = Field(default_factory=list, max_length=4)
-    dinleme_tercihi: ListeningPreference = "yok"
     guven: float = Field(ge=0, le=1)
     gerekce: str = Field(max_length=300)
 
@@ -156,8 +126,6 @@ class MessageAnalysis(BaseModel):
 def build_analysis_input(
     text: str,
     previous: list[str],
-    open_hypotheses: list[str],
-    asked: str | None = None,
     last_question: str | None = None,
 ) -> str:
     content = build_input(text, previous)
@@ -169,13 +137,6 @@ def build_analysis_input(
             ' "öyle değil") yalnızca sorulan şeyi reddeder; ondan başka bir duygu, davranış ya da'
             " kişilerarası etki çıkarma."
         )
-    if open_hypotheses:
-        content += "\n\nAçık (henüz doğrulanmamış) hipotezler: " + ", ".join(open_hypotheses)
-    if asked:
-        content += (
-            f"\nSon yanıtta kullanıcıya doğrulatılan hipotez: {asked}. Şimdiki mesajın buna"
-            " cevabını sorulan_hipotez_cevabi alanına yaz."
-        )
     return content
 
 
@@ -184,8 +145,6 @@ def analyze(
     text: str,
     previous: list[str],
     attempts: int = 2,
-    open_hypotheses: list[str] | None = None,
-    asked: str | None = None,
     last_question: str | None = None,
 ) -> MessageAnalysis | None:
     """Analiz yapılamazsa None döner; yanıt yine de (analizsiz) üretilir.
@@ -194,7 +153,7 @@ def analyze(
     """
     message = LLMMessage(
         role="user",
-        content=build_analysis_input(text, previous, open_hypotheses or [], asked, last_question),
+        content=build_analysis_input(text, previous, last_question),
     )
     for attempt in range(1, attempts + 1):
         try:

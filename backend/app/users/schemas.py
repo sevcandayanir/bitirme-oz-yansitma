@@ -11,7 +11,7 @@ NICKNAME_PATTERN = re.compile(r"^[A-Za-z0-9ÇĞİÖŞÜçğıöşü_.-]{3,30}$")
 
 AgeRange = Literal["18-24", "25-34", "35-44", "45-54", "55-64", "65+"]
 # Tanışma ekranındaki seçmeli sorular
-PreferredStyle = Literal["dinleme", "soru", "karisik"]
+PreferredStyle = Literal["soru", "karisik"]
 TrustedPerson = Literal["evet", "hayir", "emin_degilim"]
 # Aydınlatma ile açık rıza ayrı metinlerdir; yurt dışına aktarımın rızası da ayrı alınır
 # (danışman onayı, 2026-12-28, karar 5.2). Metinler: frontend/src/api/auth.ts
@@ -102,6 +102,12 @@ class ProfileData(BaseModel):
     goals: str | None = Field(default=None, max_length=2000)
     preferred_style: PreferredStyle | None = None
     has_trusted_person: TrustedPerson | None = None
+
+    @field_validator("preferred_style", mode="before")
+    @classmethod
+    def drop_removed_choice(cls, value: str | None) -> str | None:
+        # Formdan kaldırılan seçenek (2026-12-30) eski profillerde kayıtlı olabilir.
+        return None if value == "dinleme" else value
 
     @field_validator(
         "marital_status",

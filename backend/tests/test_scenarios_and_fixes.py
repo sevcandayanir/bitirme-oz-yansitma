@@ -37,7 +37,7 @@ def test_profile_context_forbids_raising_sensitive_topics_unprompted():
 def test_system_prompt_requires_tentative_language_and_responsibility_balance():
     from app.llm.prompt_loader import load_prompt
 
-    prompt = load_prompt("system_tr")
+    prompt = load_prompt("yaklasim_tr")
     assert "olabilir mi?" in prompt
     assert "Muhtemelen ... sonucu" in prompt
     assert "Karşı tarafın bakış açısını uyarı, nasihat ya da sonuç tahmini olarak değil" in prompt

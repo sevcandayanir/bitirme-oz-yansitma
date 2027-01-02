@@ -135,13 +135,25 @@ DECISION_CLAIM = re.compile(
 _REPORTED = re.compile(
     r"\w* (dedi\w*|demis\w*|demen\w*|demek (kolay|zor)|diye(?!lim)\w*|diyor(?!um)\w*)\b"
 )
-_QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|«[^»\n]*»")
+_QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|«[^»\n]*»|‘[^’\n]*’(?!\w)")
 _SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
 _LIST_OR_HEADING = re.compile(r"^\s*([-*•]\s|\d+[.)]\s|#{1,6}\s)", re.MULTILINE)
 
 
+def _split(line: str) -> list[str]:
+    """Cümlelere böler. Alıntının içi bölünmez: kullanıcıya önerilen “Selam! Seni özledim.” mesajı
+    yarım kalırsa botun kendi duygusu sanılıyordu (kişi testi, 2026-12-30)."""
+    quoted = [m.span() for m in _QUOTED.finditer(line)]
+    parts, start = [], 0
+    for gap in _SENTENCE_END.finditer(line):
+        if not any(a < gap.start() < b for a, b in quoted):
+            parts.append(line[start : gap.start()])
+            start = gap.end()
+    return [*parts, line[start:]]
+
+
 def sentences(reply: str) -> list[str]:
-    parts = (s for line in reply.split("\n") for s in _SENTENCE_END.split(line))
+    parts = (s for line in reply.split("\n") for s in _split(line))
     # "1." gibi yalnızca liste numarası olan parça cümle sayılmaz.
     return [s.strip() for s in parts if re.search(r"[^\W\d_]", s)]
 
@@ -166,8 +178,7 @@ def _is_role_claim(sentence: str) -> bool:
 def _without_sentences(reply: str, matches: Callable[[str], bool]) -> str:
     """Eşleşen cümleleri çıkarır; paragraf yapısı korunur. Sonuç boş olabilir."""
     paragraphs = [
-        " ".join(s for s in _SENTENCE_END.split(paragraph) if not matches(s))
-        for paragraph in reply.split("\n")
+        " ".join(s for s in _split(paragraph) if not matches(s)) for paragraph in reply.split("\n")
     ]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(paragraphs)).strip()
 
@@ -258,7 +269,7 @@ def check_rules(reply: str, ctx: ValidationContext) -> RuleResult:
         quote = next((s for s in parts if _claims(pattern, s)), None)
         if quote:
             findings.append(Finding(code, BLOCKING, quote))
-    if not ctx.bdt_step and question_count(reply) > (1 if ctx.questions_allowed else 0):
+    if question_count(reply) > 1:
         findings.append(Finding("R8", BLOCKING))
     if len(parts) > MAX_SENTENCES or _LIST_OR_HEADING.search(reply):
         findings.append(Finding("R9", MILD))

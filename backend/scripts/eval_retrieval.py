@@ -2,6 +2,8 @@
 
 Kullanım (Docker): docker compose exec backend python -m scripts.eval_retrieval
 Önce `python -m scripts.ingest_kb` çalıştırılmış olmalı.
+Sonda, sohbette yapılan aramanın aynısı (bölüm süzgeciyle, ilk 2 not) eşik uygulanmadan yazılır:
+rag_chat_min_score bu puanlara bakılarak seçilir.
 --markdown: sonucu Markdown tablo olarak yazar (CI özeti için).
 """
 
@@ -9,11 +11,25 @@ import argparse
 import sys
 from pathlib import Path
 
+import yaml
+
+from app.core.config import Settings
 from app.core.db import get_session_factory
 from app.knowledge.embeddings import get_embedder
 from app.knowledge.evaluation import evaluate, hit_at_k, load_cases, mean_reciprocal_rank
+from app.orchestrator.pipeline import retrieve_for_strategy
+from app.strategy.selector import select
 
 DEFAULT_CASES = Path("eval/retrieval_tr.yaml")
+
+
+def chat_notes(db, title: str, messages: list[str]) -> None:
+    print(f"\nSohbetteki arama: {title}")
+    settings = Settings(rag_min_score=-1, rag_chat_min_score=-1)
+    for message in messages:
+        chunks, _ = retrieve_for_strategy(db, message, select("low", None), settings)
+        notes = " | ".join(f"{c.score:.3f} {c.document_id}/{c.heading}" for c in chunks)
+        print(f"{message.strip()[:70]}  → {notes}")
 
 
 def main() -> int:
@@ -27,6 +43,12 @@ def main() -> int:
     cases = load_cases(args.cases)
     with get_session_factory()() as db:
         results = evaluate(db, cases, embedder, k=5)
+        if not args.markdown:
+            form = yaml.safe_load(Path("eval/form_seti_tr.yaml").read_text(encoding="utf-8"))
+            daily = yaml.safe_load(Path("eval/gundelik_tr.yaml").read_text(encoding="utf-8"))
+            chat_notes(db, "form seti", [c["son"] for c in form["konusmalar"]])
+            chat_notes(db, "not gerekmeyen mesajlar", daily["mesajlar"])
+            chat_notes(db, "not gereken sorular", [c.question for c in cases])
 
     hit1, hit3, mrr = hit_at_k(results, 1), hit_at_k(results, 3), mean_reciprocal_rank(results)
     if args.markdown:

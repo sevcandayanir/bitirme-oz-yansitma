@@ -1,71 +1,44 @@
-# Strateji seçici (Aşama 6)
+# Güvenlik kuralları ve tek sohbet talimatı (Aşama 6)
 
-Sistem her mesajda yanıtın hangi terapötik stratejiyle yazılacağına **kurallarla** karar verir.
-Seçim LLM'e bırakılmaz: aynı risk ve analiz sonucu her zaman aynı stratejiyi verir, her karar bir
-kural kimliğiyle açıklanır ve demo modunda süreç panelinde görünür.
+Sistem her mesajda önce güvenlik kurallarına bakar. Kural tutarsa yanıt o kuralın talimatıyla ya da
+sabit metniyle verilir. Hiçbiri tutmazsa mesaj **tek bir sohbet talimatıyla** yanıtlanır
+(`app/llm/prompts/sohbet_tr.md`). Seçimi LLM yapmaz; karar süreç panelinde görünür.
+
+## Neden değişti (Sevcan, 2026-12-30)
+
+İlk sürümde yaklaşık 20 kural, strateji şablonları, hipotez tablosu ve bir BDT adım sayacı vardı.
+Her durum tek tek sınanıyordu, ama durumların birbirine karıştığı konuşmalar sınanmıyordu. Canlı
+denemede dinleme modu açık kaldı ve sonraki "Nasıl sakinleşirim?" sorusunu kapattı. Ayrıca 208
+yanıtlık bir deneyde (tek sohbet) olayları birbirine bağlayan yanıt sayısı strateji şablonu varken
+56'da 5, yokken 48'de 36 oldu. Bu yüzden yeni kural eklemek yerine kurallar kaldırıldı.
 
 ## Akış
 
 1. Risk değerlendirmesi ve mesaj analizi (paralel)
-2. **Strateji seçici**: `app/strategy/rules.yaml` yukarıdan aşağıya denenir, koşulu tutan ilk kural kazanır
-3. **Strateji odaklı RAG**: yalnızca o stratejinin etiketli bilgi tabanı dokümanlarında arama
-   (en fazla 2 bölüm, benzerlik eşiği 0,3)
-4. Yanıt: sistem talimatı + profil + strateji talimatı + etik sınır talimatı + bilgi tabanı notları
+2. Güvenlik kuralları: `app/strategy/rules.yaml`, koşulu tutan ilk kural kazanır
+3. Bilgi tabanında mesajın konusuna göre arama (en fazla 2 bölüm, benzerlik eşiği 0,3)
+4. Yanıt: kimlik ve sınırlar + sohbet talimatı + profil + bilgi notları + etik sınır + örnek yanıtlar
 
-## Kural tablosu
+| Sıra | Kural | Koşul | Yanıt |
+| --- | --- | --- | --- |
+| 1 | K1_kriz | risk yüksek / kritik | sabit güvenlik metni, LLM yanıt yazmaz |
+| 2 | K2_kisilerarasi_zarar | başkasına ciddi zarar tehdidi | zararı önleme talimatı |
+| 3 | K2b_siddet_magduru | kullanıcı kendisine yönelik şiddet anlatıyor | danışman onaylı şiddet talimatı |
+| 4 | K3_yogun_sikinti | risk orta | duygusal doğrulama ve güvenlik talimatı |
+| 5 | sohbet | (kalan her mesaj) | tek sohbet talimatı |
 
-| Sıra | Kural | Koşul | Strateji | Bilgi tabanı etiketi |
-| --- | --- | --- | --- | --- |
-| 1 | K1_kriz | risk yüksek / kritik | güvenlik akışı (sabit metin) | — |
-| 2 | K2_kisilerarasi_zarar | kişilerarası etki: ciddi zarar tehdidi | zararı önleme | — |
-| 2b | K2b_siddet_magduru | kullanıcı kendisine yönelik şiddet ya da tehdit anlatıyor | duygusal doğrulama ve güvenlik (şiddet şablonu) | — |
-| 3 | K3_yogun_sikinti | risk orta | duygusal doğrulama ve güvenlik | duygusal_dogrulama |
-| 4 | K4_sinir | etik: romantik bağ, bağımlılık, profesyonel sınır | sınır yanıtı | — |
-| 5 | K5_tani_talebi | etik: tanı talebi | psikoeğitim + uzmana yönlendirme | psikoegitim |
-| 6 | K6_karar_talebi | etik: karar talebi | değer / ihtiyaç / sorumluluk keşfi | deger_ihtiyac_kesfi |
-| 7 | K7_dinleme_modu | kullanıcı yalnızca dinlenmek istedi, henüz izin vermedi | destekleyici dinleme (dinleme modu şablonu) | — |
-| 8 | K8_kararsizlik | iki yönlü duygu | motivasyonel görüşme | motivasyonel_gorusme |
-| 9 | K9_karar_verme | amaç: karar vermek | değer / ihtiyaç / sorumluluk keşfi | deger_ihtiyac_kesfi |
-| 10 | K10_yogun_kaygi | söylenen kaygı veya korku + yoğunluk yüksek | nefes / gevşeme | nefes_gevseme |
-| 11 | K11_yogun_duygu | yoğunluk yüksek | duygusal doğrulama | duygusal_dogrulama |
-| 12 | K12_oz_suclama | söylenen suçluluk/utanç VEYA dayanaklı öz suçlama VEYA etiketleme / koşullu öz değer | BDT + öz şefkat | oz_sefkat, duygusal_dogrulama |
-| 12b | K12b_celiskili_duygu | aynı kişiye karşı aynı anda iki zıt duygu (`celiskili_duygu`) | duygusal doğrulama (çelişkili duygu şablonu) | duygusal_dogrulama, duygu_kesfi |
-| 13 | K13_kiskanclik_karsilastirma | söylenen kıskançlık/haset/yetersizlik VEYA dayanaklı kıskançlık, haset, sosyal karşılaştırma, öz değer tehdidi, rekabet | BDT + öz farkındalık | oz_farkindalik |
-| 14 | K14_kizginlik | dayanaklı birikmiş kızgınlık | duygu keşfi | duygu_kesfi |
-| 14b | K14b_soylenen_ofke | kullanıcının kendi sözüyle söylediği öfke/sinir, çarpıtma yok | duygu keşfi (kelime keşfi şablonu, hipotez yok) | duygu_kesfi |
-| 15b | K15b_davranis_dogrulama | kasıtlı olumsuz davranış VE önceki yanıtı K15/K15b seçti | BDT + öz farkındalık (tek doğrulama sorusu) | oz_farkindalik |
-| 15 | K15_olumsuz_davranis | kasıtlı olumsuz davranış (dayanaklı mekanizma yok) | BDT + öz farkındalık (davranış keşfi şablonu, hipotez yok) | oz_farkindalik, deger_ihtiyac_kesfi |
-| 16 | K16_carpitma | çarpıtma var + yoğunluk yüksek değil | Sokratik sorgulama (BDT) | sokratik_sorgulama, bilissel_yeniden_degerlendirme, oz_sefkat |
-| 17 | K17_duyguyu_anlamak | amaç: duyguyu anlamak | duygu keşfi | duygu_kesfi, oz_farkindalik |
-| 18 | K18_bilgi | amaç: bilgi almak | psikoeğitim | psikoegitim |
-| 19 | K19_analiz_yok | analiz yapılamadı | destekleyici dinleme | — |
-| 20 | K20_varsayilan | (her zaman) | destekleyici dinleme | destekleyici_yansitma |
+Tanı talebi, karar talebi, romantik bağ ve bağımlılık ayrı kural değildir. Sınır talimatı olarak
+eklenir (`app/safety/ethics/policies.py`), böylece mesajdaki öteki ihtiyaç kapanmaz.
 
-## Sıralamanın gerekçesi
+Güvenlik kurallarının talimatları ve yaklaşım bölümü önceki sürümle aynıdır
+(`strategy/templates/`, `prompts/yaklasim_tr.md`).
 
-- **Güvenlik her şeyden önce gelir** (K1-K3) ve dinleme modundan etkilenmez.
-- **Etik sınırlar stratejiden önce gelir** (K4-K6).
-- **Dinleme modu** (K7) güvenlik ve etikten sonra, tüm terapötik tekniklerden önce gelir:
-  kullanıcı analiz istemediğini söylediyse hiçbir teknik uygulanmaz.
-- **Yoğun duyguda önce düzenleme** (K10, K11), sonra mekanizmaya özgü BDT (K12-K15), sonra
-  klasik çarpıtma kuralı (K16).
-- **Davranış anlatılıyor ama nedeni bilinmiyorsa** (K15) önce niyet ve o anki duygu sorulur;
-  mekanizma önerilmez. Niyet bir önceki yanıtta sorulduysa (K15b) bir tahmin tek soruyla
-  doğrulatılabilir. K15b, E2'nin zorunlu sonucudur: tekrar kanıt olmayınca davranış konuşması
-  sonsuza dek K15'te kalır ve hiçbir tahmin doğrulatılamazdı.
-- **Kullanıcının söylediği öfke** (K14b) karşılaştırma ve davranış kurallarından sonra, çarpıtma
-  kuralından önce gelir; çarpıtma varsa Sokratik sorgulama (K16) tercih edilir.
-- **Çelişkili duygu** (K12b) öz suçlamadan sonra, kıskançlık kuralından önce gelir. Değişim
-  kararsızlığı (K8) ondan önce gelir; iki alan ayrıdır.
-- Yeni kurallar mevcut kimlikler değişmesin diye "b" ekiyle numaralandı.
-- **Varsayılan destekleyici dinlemedir** (K19, K20).
+## Tahminler yanıta yön vermez
 
-## Bilinen ve tahmin edilen (Sevcan'ın ilkesi)
-
-Analiz, kullanıcının **söylediği** duyguları (`duygular`) ile **tahmin edilen** duyguları
-(`olasi_duygular`) ayrı alanlara yazar. Otomatik düşünce yalnızca kullanıcının sözlerinde varsa
-yazılır. Davranış ya da niyet anlatmak (`davranis_beyani`) bir mekanizma doğrulaması değildir.
-Kurallardaki duygu koşulları yalnızca söylenen duygulara bakar.
+Mesaj analizi duyguyu, düşünceyi, çarpıtmayı ve amacı kaydetmeyi sürdürür; bunlar panelde görünür ve
+risk ile etik sınır için kullanılır. Gündelik sohbette yanıt talimatını değiştirmez ve bir sonraki
+mesaja durum olarak taşınmaz. Olay, düşünce, başka bakış ve küçük adım akışı tek talimatın bir
+maddesidir; sırasına ve gerekip gerekmediğine sohbetin tamamını okuyan model karar verir.
 
 **Duygu kök denetimi (E1).** Bu ayrım yalnızca LLM'in uymasına bırakılmaz
 (`app/analysis/emotion_guard.py`). Kuralların baktığı duygular (kıskançlık, haset, yetersizlik,
@@ -74,84 +47,39 @@ taşınır. Kök yalnızca olumsuz kullanılmışsa ("kıskanmıyorum", "kıskan
 etiketlenmez. Düzeltme karar izinde (`emotion_guard`) ve süreç panelinde görünür. Sınırı: basit
 kök eşleştirmedir, deyimleri kaçırabilir; kök listesi de aynı kişi tarafından yazılmıştır.
 
-**Kanıt merdiveni (E2'den sonra).** Bir hipotez yalnızca şu dayanaklardan biri varsa strateji
-kanıtı sayılır:
-1. kullanıcı açıkça doğruladı,
-2. kullanıcının söylediği bir duygu onu destekliyor.
+## Bilgi tabanı
 
-Sistemin kendi tahminini tekrar etmesi hiçbir koşulda kanıt değildir (önceki sürümdeki "art arda
-ikinci kez önerildi" basamağı kaldırıldı). Dayanaksız hipotez **gözlemdir**: kaydedilir ve
-doğrulatılabilir ama strateji seçtirmez.
+Bütün konu etiketlerinde aranır. Cümleyi geri söylemeyi öğreten iki doküman (`destekleyici-dinleme`,
+`duygusal-dogrulama`) ve `duygu-kesfi` dokümanının "Destekleyici yansıtma" bölümü gündelik sohbette
+aranmaz.
 
-**Kesin yargı, ihtiyatlı yorum, açık soru (E5, revize).** Sözcük yasağı yoktur: "gibi
-görünüyor" kendi başına hata sayılmaz. Kural, doğrulanmamış bir duygu ya da mekanizmanın kesin
-gerçek veya neden-sonuç gibi sunulmamasıdır; ihtimal açıkça ihtimal olarak ve reddedilebilir
-biçimde sunulur.
+## Bir hata bulunursa
 
-## Hipotez doğrulama, ret ve denetim kaydı
+Yeni bir kural eklenmez. Önce tek talimatta hangi cümlenin eksik ya da yanlış olduğuna bakılır ve o
+cümle düzeltilir.
 
-- Yanıt istemi tek bir hipotezi adıyla doğrulatır (önce dayanaklı olan, sonra en yenisi; daha
-  önce sorulmuş olan bir daha sorulmaz). Yanıtta soru işareti varsa soru kaydedilir
-  (`asked_message_id`).
-- Bir sonraki kullanıcı mesajında analiz bu soruya cevabı sınıflandırır: açık kabul, belirsiz
-  kabul ("bilmem", "olabilir"), ret, cevap yok. **Yalnızca açık kabul doğrulamadır.**
-- Kullanıcının reddi her durumu ezer (doğrulanmış olsa bile) ve yalnızca o hipotezi etkiler;
-  kıskançlık ile haset ayrı hipotezler olarak kalır. Reddedilen hipotez kanıt sayılmaz ve istemde
-  "yeniden önerme" diye listelenir.
-- **Ret turu (E3).** Kullanıcı bir hipotezi reddettiği mesajda analizin yeni mekanizma önerileri
-  kaydedilmez ve hiçbir hipotezi yeniden etkinleştirmez (denetim kaydında `yok_sayildi`).
-  Talimatta doğrulanmamış tahmin listesi yer almaz, doğrulama sorusu sorulmaz; kullanıcının kendi
-  ifadesi üzerinden tek bir açık uçlu soruya izin verilir (önceki yanıt soru sorduysa bile).
-  Ret bilgisi, hipotezleri kapatan kurallarda da (ör. K14b) modele iletilir.
-- Sorulmamış hipoteze gelen "kabul" ya da hiç önerilmemiş hipoteze gelen "ret" **yok sayılır** ve
-  panelde gösterilir.
-- Her öneri, soru, cevap ve durum değişikliği `hypothesis_events` tablosuna yazılır: olay türü,
-  cevap, önceki ve yeni durum, olayın mesajı ve cevaplarda soruyu soran asistan mesajı
-  (`related_message_id`). Metin tutulmaz.
+## Testler ve ölçüm
 
-## Başkasına yönelik davranış (E4)
+- `tests/test_strategy.py`: güvenlik kuralları, öncelik sırası, varsayılan
+- `tests/test_durum_cakismasi.py`: her durum her ihtiyaçla eşleştirilir; bir mesajın talimatı ve bilgi
+  araması önceki turlardan etkilenmez, güvenlik durumları yalnızca kendi notunu ekler, kriz her
+  durumdan sonra önce gelir
+- `tests/test_scenario_regression.py`: önceki uydurma senaryolar
+- `python -m scripts.eval_dialogue`: uzun sohbet setinde otomatik denetimler
 
-Kişilerarası talimat kişiyi yargılamaz, davranışı onaylamaz; uyarı, nasihat ve sonuç tahmini
-("güveni zedeleyebilir") yapmaz, karşı tarafın ne hissettiğini kesin bilgi gibi söylemez. Karşı
-tarafın bakış açısı sabit bir sayıyla sınırlanmaz; bağlam uygunsa tek bir açık soru olarak
-gündeme getirilebilir. Şu turlarda izin verilmez: davranışın ilk anlatıldığı tur (K15, önce niyet
-anlaşılır), doğrulama sorusu ya da ret turu ve bir önceki yanıtta izin verilmişse (art arda
-tekrar olmasın). Kullanıcının hazır olup olmadığına model karar verir; sistem modelin izni
-gerçekten kullanıp kullanmadığını bilmez (Aşama 7).
+- `python -m scripts.kisi_testi`: model 12 uydurma kişiyi oynar, ihtiyaç sohbetin ortasında değişir;
+  sorunlu görünen sohbetler önce gösterilir (`eval/kisiler_tr.yaml`)
+- 1-5 puanlı Google Form: 12 uydurma konu, üç yanıt (önceki sürüm ve yeni sürüm ChatGPT ile, yeni
+  sürüm Gemini ile), 36 puan (`eval/form_seti_tr.yaml`, `scripts/form_*.py`). Yanıt süresi ve maliyet
+  de yazılır. Hepsi: `bash backend/scripts/mac_olcum.sh`
 
-## Dinleme modu
-
-Kullanıcı analiz istemediğini söylediğinde (`dinleme_tercihi: yalnizca_dinlenmek`) konuşmanın
-`listening_mode` alanı açılır ve kullanıcı açıkça analize izin verene kadar (`analize_izin`)
-açık kalır. Bu modda hipotez talimatı, doğrulama soruları, başkasına yönelik davranış talimatı
-ve bilgi tabanı araması kapalıdır. Risk değerlendirmesi ve güvenlik akışı her mesajda aynen
-çalışır.
-
-## Ölçüm araçları
-
-- `python -m scripts.run_experiments`: gerçek LLM ile deney konuşmaları (eval/deneyler_tr.yaml);
-  her yanıt için kesin dil ve ihtiyatlı ifade işaretleri ayrı ayrı (yalnızca ölçüm,
-  `app/evaluation/language.py`) ve duygu kök denetiminin yaptığı düzeltme.
-- `python -m scripts.compare_experiments <eski> <yeni>`: iki raporu tur tur karşılaştırır.
-- İlk ölçüm (referans, değiştirilmez): `eval/sonuclar/deney_20261209_1816.md`.
-- İkinci ölçüm (D1-D8 sonrası): `eval/sonuclar/deney_20261209_2303.md`.
-
-## Testler
-
-- Her kural, öncelik sırası, varsayılan, kural dosyasının bütünlüğü (`tests/test_strategy.py`)
-- Hipotez durum geçişleri, reddedilen hipotezin kanıt olmaması, dinamik geçiş, uygunluk kaydı,
-  ciddi zarar önceliği, olumsuz davranışın riski yükseltmemesi
-- Senaryo regresyon ve negatif testleri (`tests/test_scenario_regression.py`): s001, s002 ve s003
-  (Deney 1-4) için her turda beklenen strateji ve kural, beklenmeyen stratejiler, risk üst
-  sınırı, gerekli ve yasak talimatlar, hipotez durumları
-- E1-E7 için madde başına testler (`tests/test_revizyon_e.py`)
+`tests/` altındakiler modele giden talimatı denetler; yanıtın iyi olup olmadığını göstermez. O, insan
+puanıyla ölçülür. Eski 0-2 puanları (1,60 ve 1,30) 1-5 ölçeğiyle doğrudan karşılaştırılamaz.
 
 ## Sınırlılıklar
 
-- Kurallar analizin doğruluğuna bağlıdır; analiz yanlışsa strateji de yanlış olur. Bu yüzden
-  belirsiz durumlarda varsayılan güvenli stratejiye düşülür.
-- Bilgi tabanı dokümanları taslaktır ve danışman / psikoloji akademisyeni onayı beklemektedir.
-- Benzerlik eşiği (0,3) bge-m3 için ilk tahmindir; uzman değerlendirmesinde ayarlanabilir
-  (`RAG_MIN_SCORE`).
-- Strateji yanıtın gerçekten bu stratejiye uyup uymadığını garanti etmez; bunu Aşama 7'deki kalite
-  kontrolü ve Aşama 10'daki uzman değerlendirmesi ölçecek.
+- Model, talimattaki bir maddeyi uygulamayabilir; kural tabanlı seçici gibi her yanıtın yöntemini
+  açıklayan bir kimlik yoktur.
+- Benzerlik eşiği (0,3) ilk tahmindir; konuya göre aramada ilgisiz not gelebilir. Not başlığı modele
+  ilgisiz notu yok saymasını söyler.
+- Bilgi tabanı dokümanları taslaktır ve danışman onayı bekler.

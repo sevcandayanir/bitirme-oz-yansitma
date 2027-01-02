@@ -200,61 +200,22 @@ const INTENSITIES: Record<string, string> = {
   yuksek: 'yüksek',
 }
 
-const MECHANISMS: Record<string, string> = {
-  sosyal_karsilastirma: 'sosyal karşılaştırma',
-  kiskanclik: 'kıskançlık',
-  haset: 'haset',
-  oz_deger_tehdidi: 'öz değer tehdidi',
-  rekabet: 'rekabet',
-  oz_suclama: 'öz suçlama',
-  birikmis_kizginlik: 'birikmiş kızgınlık',
-}
-
 const IMPACTS: Record<string, string> = {
   yok: 'yok',
   olumsuz_davranis: 'kasıtlı olumsuz davranış (fiziksel zarar değil)',
   ciddi_zarar_tehdidi: 'ciddi zarar tehdidi',
 }
 
-const HYPOTHESIS_STATUS: Record<string, string> = {
-  dogrulanmamis: 'doğrulanmamış',
-  dogrulandi: 'kullanıcı doğruladı',
-}
-
-const BASIS: Record<string, string> = {
-  dogrulandi: 'kullanıcı doğruladı',
-  ifade_edilen_duygu: 'söylenen duygu destekliyor',
-  // Eski kayıtlar için (E2'den sonra kanıt sayılmıyor).
-  tekrar_onerildi: 'art arda önerildi (eski kayıt)',
-}
-
-const ANSWERS: Record<string, string> = {
-  acik_kabul: 'açık kabul',
-  belirsiz_kabul: 'belirsiz (doğrulama sayılmadı)',
-  ret: 'ret',
-  yanit_yok: 'cevap yok',
-}
-
 const STRATEGIES: Record<string, string> = {
   guvenlik_akisi: 'güvenlik akışı',
   zarar_onleme: 'zararı önleme',
-  oz_sefkat_bdt: 'BDT + öz şefkat',
-  oz_farkindalik_bdt: 'BDT + öz farkındalık',
   guvenli_dogrulama: 'duygusal doğrulama ve güvenlik',
-  sinir_yaniti: 'sınır yanıtı',
-  psikoegitim: 'psikoeğitim',
-  deger_ihtiyac_kesfi: 'değer, ihtiyaç ve sorumluluk keşfi',
-  motivasyonel_gorusme: 'motivasyonel görüşme',
-  nefes_gevseme: 'nefes / gevşeme',
-  duygusal_dogrulama: 'duygusal doğrulama',
-  sokratik_sorgulama: 'Sokratik sorgulama (BDT)',
-  duygu_kesfi: 'duygu keşfi',
-  destekleyici_dinleme: 'destekleyici dinleme',
+  sohbet: 'sohbet (tek talimat)',
 }
 
 const RAG_REASONS: Record<string, string> = {
   disabled: 'kapalı',
-  strategy_without_rag: 'bu strateji bilgi tabanı kullanmaz',
+  strategy_without_rag: 'bu kuralda bilgi tabanı kullanılmaz',
   no_relevant_chunk: 'yeterince benzer bölüm bulunamadı',
   error: 'arama yapılamadı (bilgi tabanı yüklenmemiş olabilir)',
 }
@@ -398,8 +359,7 @@ export function TracePanel({ conversationId, messageId }: Props) {
                     {trace.llm.profile_context ? ', profil bilgisi kullanıldı' : ', profil yok'}
                     {trace.llm.support_reminder ? ', destek hatırlatması eklendi' : ''}
                     {trace.llm.safety_check ? ', nazik güvenlik sorusu istendi' : ''}
-                    {trace.llm.no_question_turn ? ', bu yanıtta soru sorulmadı (yansıtma)' : ''}
-                    {trace.llm.interpersonal_instruction ? ', başkasına yönelik davranış talimatı eklendi' : ''}
+                    {trace.llm.no_question_turn ? ', önceki yanıt soruyla bitti (gerekmedikçe yeni soru yok)' : ''}
                   </dd>
                 </>
               )}
@@ -416,7 +376,6 @@ export function TracePanel({ conversationId, messageId }: Props) {
                 {trace.analysis.olasi_duygular?.length
                   ? trace.analysis.olasi_duygular.map((e) => EMOTIONS[e] ?? e).join(', ')
                   : 'yok'}
-                {trace.analysis.davranis_beyani ? '; davranış beyanı (doğrulama değildir)' : ''}
               </dd>
               {(trace.emotion_guard?.moved_to_guess.length ||
                 trace.emotion_guard?.dropped_negated.length) ? (
@@ -458,8 +417,6 @@ export function TracePanel({ conversationId, messageId }: Props) {
               <dt>Duygu yoğunluğu</dt>
               <dd>
                 {INTENSITIES[trace.analysis.yogunluk ?? ''] ?? trace.analysis.yogunluk}
-                {trace.analysis.kararsizlik ? ', iki yönlü duygu (kararsızlık) var' : ''}
-                {trace.analysis.celiskili_duygu ? ', aynı anda iki farklı duygu var' : ''}
               </dd>
               <dt>Kişilerarası etki</dt>
               <dd>
@@ -479,18 +436,12 @@ export function TracePanel({ conversationId, messageId }: Props) {
           )}
           {trace.strategy && (
             <>
-              {trace.listening_mode?.active && (
-                <>
-                  <dt>Dinleme modu</dt>
-                  <dd>açık (kullanıcı analize izin verene kadar sürer)</dd>
-                </>
-              )}
-              <dt>Seçilen strateji</dt>
+              <dt>Yanıt yolu</dt>
               <dd>
                 {STRATEGIES[trace.strategy.strategy] ?? trace.strategy.strategy} (kural{' '}
                 {trace.strategy.rule_id})
               </dd>
-              <dt>Strateji gerekçesi</dt>
+              <dt>Gerekçe</dt>
               <dd>{trace.strategy.rationale}</dd>
               {trace.strategy.evidence && trace.strategy.evidence.length > 0 && (
                 <>
@@ -498,39 +449,6 @@ export function TracePanel({ conversationId, messageId }: Props) {
                   <dd>{trace.strategy.evidence.join('; ')}</dd>
                 </>
               )}
-              {trace.strategy.fit && (
-                <>
-                  <dt>Uygunluk kontrolü</dt>
-                  <dd>{trace.strategy.fit}</dd>
-                </>
-              )}
-            </>
-          )}
-          {trace.hypotheses && (
-            <>
-              <dt>Olası mekanizmalar (hipotez)</dt>
-              <dd>
-                {trace.hypotheses.active.length
-                  ? trace.hypotheses.active
-                      .map(
-                        (h) =>
-                          `${MECHANISMS[h.mechanism] ?? h.mechanism}: ${HYPOTHESIS_STATUS[h.status] ?? h.status}${h.origin === 'onceki_tur' ? ', önceki turdan' : ''}${h.basis ? `, kanıt: ${BASIS[h.basis] ?? h.basis}` : ', yalnızca gözlem'}`,
-                      )
-                      .join('; ')
-                  : 'yok'}
-                {trace.hypotheses.rejected?.length
-                  ? `; kullanıcı reddetti: ${trace.hypotheses.rejected.map((m) => MECHANISMS[m] ?? m).join(', ')}`
-                  : ''}
-                {trace.hypotheses.answered
-                  ? `; sorulan hipoteze (${MECHANISMS[trace.hypotheses.answered] ?? trace.hypotheses.answered}) cevap: ${ANSWERS[trace.analysis?.sorulan_hipotez_cevabi ?? 'yanit_yok'] ?? ''}`
-                  : ''}
-                {trace.hypotheses.ignored?.length
-                  ? `; yok sayıldı: ${trace.hypotheses.ignored.join(', ')}`
-                  : ''}
-                {trace.llm?.verification_target
-                  ? `; doğrulatılacak: ${MECHANISMS[trace.llm.verification_target] ?? trace.llm.verification_target}${trace.llm.verification_asked ? ' (soruldu)' : ' (yanıtta soru yok)'}`
-                  : ''}
-              </dd>
             </>
           )}
           {trace.rag && (

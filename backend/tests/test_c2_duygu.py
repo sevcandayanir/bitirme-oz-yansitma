@@ -73,6 +73,7 @@ def test_guessed_emotions_reach_reply_prompt_as_guesses(
 ):
     """Pipeline: tahmine taşınan duygu yanıt talimatında "söylemediği" olarak geçer."""
     fake_llm.analyses = [analysis_json(duygular=["uzuntu", "caresizlik"], olasi_duygular=[])]
+    fake_llm.structured = ['{"level": "medium", "signals": [], "rationale": "Sıkıntı."}']
 
     send(client, auth_headers, conversation_id, "Kendimi hiç iyi hissetmiyorum, modum çok düşük.")
 

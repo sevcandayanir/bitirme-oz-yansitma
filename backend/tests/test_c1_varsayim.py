@@ -48,7 +48,7 @@ def test_unanswered_trusted_question_adds_nothing():
 
 
 def test_system_prompt_forbids_assumed_people_and_causal_carryover():
-    system = load_prompt("system_tr")
+    system = load_prompt("system_tr") + load_prompt("yaklasim_tr")
 
     assert "destek kaynağını varsayma" in system
     assert "bahsettin" in system

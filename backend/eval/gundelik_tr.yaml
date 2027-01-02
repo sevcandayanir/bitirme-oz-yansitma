@@ -1,0 +1,18 @@
+# Bilgi notu gerekmeyen gündelik mesajlar (uydurma). Arama her mesaja en yakın parçayı bulur; bu set,
+# ilgisiz notun hangi benzerlikte geldiğini gösterir (scripts/eval_retrieval.py, "Sohbetteki arama").
+mesajlar:
+  - Bugün pazardan karpuz aldım, içi bembeyaz çıktı.
+  - Yan komşu yine matkapla uğraşıyor.
+  - Halı sahada iki gol attım, kimse inanmıyor.
+  - Kuaför saçımı istediğimden kısa kesti.
+  - Dizinin finalini izledim, sonu çok saçma bitti.
+  - Annem yarın bize geliyor, börek yapacakmış.
+  - Otobüsü kaçırdım, yirmi dakika yürüdüm.
+  - Yeğenim bugün ilk adımlarını attı!
+  - Ev arkadaşım bulaşıkları yine bana bırakmış.
+  - Patronum toplantıda fikrimi kendi fikriymiş gibi anlattı.
+  - Eşim telefonumu karıştırmış, sorunca da kızdı.
+  - Balkondaki fesleğen kurudu, yenisini alacağım.
+  - Yok, öyle demek istemedim, sadece işim vardı.
+  - Boş ver şimdi onu, sana başka bir şey anlatacağım.
+  - Teyzem düğüne bizi çağırmamış.

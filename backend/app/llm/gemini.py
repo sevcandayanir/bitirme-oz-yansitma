@@ -1,5 +1,6 @@
 """Google Gemini API istemcisi (google-genai SDK)."""
 
+import threading
 import time
 
 from google import genai
@@ -34,6 +35,9 @@ class GeminiClient(LLMClient):
         self._thinking = (
             types.ThinkingConfig(thinking_level=thinking_level.upper()) if thinking_level else None
         )
+        # Süreç boyunca harcanan token (ölçüm betikleri; scripts/olcum.py).
+        self.usage = {"input": 0, "cached": 0, "output": 0}
+        self._usage_lock = threading.Lock()
         self._client = genai.Client(
             api_key=api_key or "anahtar-yok",
             http_options=types.HttpOptions(
@@ -76,6 +80,17 @@ class GeminiClient(LLMClient):
         except ValidationError as exc:
             raise LLMError("LLM şemaya uymayan bir yanıt döndürdü.") from exc
 
+    def _count(self, usage: types.GenerateContentResponseUsageMetadata | None) -> None:
+        if usage is None:
+            return
+        with self._usage_lock:
+            self.usage["input"] += usage.prompt_token_count or 0
+            self.usage["cached"] += usage.cached_content_token_count or 0
+            # "Düşünme" tokenları da çıktı olarak ücretlendirilir.
+            self.usage["output"] += (usage.candidates_token_count or 0) + (
+                usage.thoughts_token_count or 0
+            )
+
     def _call(
         self, messages: list[LLMMessage], config: types.GenerateContentConfig
     ) -> tuple[str, int, str]:
@@ -101,6 +116,7 @@ class GeminiClient(LLMClient):
         except Exception as exc:  # ağ ve zaman aşımı hataları
             raise LLMError(f"Gemini'ye ulaşılamadı ({type(exc).__name__}).") from exc
         latency_ms = int((time.perf_counter() - started) * 1000)
+        self._count(getattr(response, "usage_metadata", None))
         if not response.text:
             reason = response.candidates[0].finish_reason if response.candidates else None
             raise LLMError(f"Gemini boş yanıt döndürdü (finish_reason={reason}).")

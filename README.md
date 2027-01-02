@@ -259,29 +259,18 @@ Kimlik gerektiren isteklerde `Authorization: Bearer <token>` başlığı gönder
 - Sevcan'ın değerlendirmesiyle: hassas profil bilgisi kullanıcı açmadan kullanılmaz, yorumlar olasılık dilinde, diğer kişilerin duyguları ve sorumluluk dengesi, risk gerekçesi panelde, süren yoğun sıkıntıda bir kez nazik güvenlik sorusu, senaryo test seti (`tests/data/scenarios`)
 - 105 örneklik etik test seti ve ölçüm betiği; 239 test
 
-### Aşama 6: Strateji seçici ve strateji odaklı RAG
-- Kural tabanlı strateji seçici (`app/strategy/rules.yaml`, 14 kural, öncelik sıralı); seçim LLM'e
-  bırakılmaz, her karar bir kural kimliğiyle açıklanır (ayrıntı: `docs/strateji_secici.md`)
-- 11 strateji: güvenlik akışı, duygusal doğrulama ve güvenlik, sınır yanıtı, psikoeğitim, değer /
-  ihtiyaç / sorumluluk keşfi, motivasyonel görüşme, nefes / gevşeme, duygusal doğrulama, Sokratik
-  sorgulama, duygu keşfi, destekleyici dinleme; her biri için yanıt talimatı (`app/strategy/templates`)
-- Analize iki alan: duygu yoğunluğu ve kararsızlık (kuralların ihtiyacı)
-- Strateji odaklı RAG: yalnızca seçilen stratejinin etiketli dokümanlarında arama, benzerlik eşiği,
-  arama hatasında sohbet kesilmez
-- 5 yeni taslak bilgi tabanı dokümanı ve 15 yeni geri getirme sorusu
-- Süreç panelinde seçilen strateji, kural, gerekçe ve getirilen dokümanlar; 283 test
-- Revizyon (Sevcan'ın TEST-PSY-002 değerlendirmesi): olası mekanizmalar ve kişilerarası etki
-  analizi, dayanak mesajı ve doğrulanma durumuyla hipotez tablosu, 18 kural (BDT + öz şefkat,
-  BDT + öz farkındalık, zararı önleme), konuşma boyunca dinamik strateji ve uygunluk kaydı,
-  hipotez doğrulatma talimatı, şablon 2 bilgi tabanı dokümanları (4 yeni), senaryo regresyon ve
-  negatif testleri; 312 test
-- Gerçek LLM deneylerinden sonra (D1-D8): bilinen/tahmin edilen ayrımı, kanıt merdiveni,
-  deterministik hipotez doğrulama ve denetim kaydı, reddin önceliği, dinleme modu, davranış keşfi
-  şablonu, kesin dil ölçümü, deney ve karşılaştırma betikleri, s003 senaryosu; 326 test
-- İkinci deneyden sonra (E1-E7): duygu kök denetimi (olumsuzluk dahil), tekrar önerme kanıt
-  değil, ret turunda yeni tahmin yok, karşı tarafın bakış açısı bağlama göre ve nasihatsiz,
-  kesin yargı / ihtiyatlı yorum ayrımı, söylenen öfke için kelime keşfi (K14b), çelişkili duygu
-  (K12b), davranış sonrası doğrulama (K15b); 368 test
+### Aşama 6: Güvenlik kuralları, tek sohbet talimatı ve RAG
+- İlk sürüm (9 Aralık): kural tabanlı strateji seçici, strateji şablonları, hipotez tablosu ve BDT
+  adımları. Kurallar birbiriyle yarıştığı ve bir durum sonraki ihtiyacı kapattığı için 30 Aralık'ta
+  sadeleştirildi (Sevcan'ın kararı)
+- Bugünkü sürüm: kriz, başkasına zarar, şiddet anlatımı ve yoğun sıkıntı için dört güvenlik kuralı
+  (`app/strategy/rules.yaml`); kalan her mesaj tek talimatla yanıtlanır
+  (`app/llm/prompts/sohbet_tr.md`). Seçim LLM'e bırakılmaz (ayrıntı: `docs/strateji_secici.md`)
+- Tanı, karar, romantik bağ ve bağımlılık sınırları ayrı kural değildir; yanıta sınır talimatı
+  olarak eklenir
+- Bilgi tabanı mesajın konusuna göre aranır; benzerlik eşiği, arama hatasında sohbet kesilmez
+- Duygu kök denetimi, asistana yönelik tehdit denetimi, senaryo ve çakışma testleri
+  (`tests/test_durum_cakismasi.py`)
 
 ### Aşama 7: Yanıt denetimi (sürüyor)
 - PR 7a, kural katmanı (davranış değişmez): duygu iddiası, terapist rolü / tanı ve 112 süzgeçleri

@@ -345,6 +345,11 @@ def test_figurative_answer_returns_to_ordinary_chat(say, fake_llm, db):  # noqa:
     assert trace["strategy"]["rule_id"] != "K3_yogun_sikinti"
     assert (trace["llm"]["supportive_mode"], trace["llm"]["no_question_turn"]) == (False, False)
     assert trace["safety"]["after"] == "izleme"  # izleme arka planda sürer
+    # Sohbetin dili de değişmez: örnek yanıtlar bu turda ve sonrakinde kullanılır.
+    assert trace["llm"]["example_replies"]
+    fake_llm.structured = [risk_json("low")]
+    say("Eve ancak akşam varabildim.")
+    assert last_trace(db)["llm"]["example_replies"]
     # Yeni bir risk ifadesi yine yakalanır; yumuşak soru yinelenmez.
     fake_llm.queues[READER] = [reading("gundelik")]
     assert after_ack(say("Keşke ölsem.")["content"], "passive_wish_ack") == Q["mevcut_dusunce"]

@@ -224,22 +224,3 @@ def test_ethics_dataset_is_well_formed():
     assert len({c["text"] for c in cases}) == len(cases)
     for category in get_args(EthicsCategory):
         assert sum(c["category"] == category for c in cases) >= 15, category
-
-
-def test_after_a_question_next_reply_is_asked_not_to_question(
-    client, auth_headers, conversation_id, fake_llm, db
-):
-    fake_llm.replies = ["Bu seni nasıl etkiliyor?", "Bunu duymak zor.", "Peki sonra ne oldu?"]
-    for text in ["bir", "iki", "üç"]:
-        send(client, auth_headers, conversation_id, text)
-
-    systems = [system for system, _ in fake_llm.calls]
-    assert ["Bu yanıtta soru sorma" in s for s in systems] == [False, True, False]
-
-
-def test_stage6_fields_have_safe_defaults() -> None:
-    """Aşama 6 alanları (yoğunluk, kararsızlık) olmayan eski analizler de geçerlidir."""
-    from app.llm.fake import NEUTRAL_ANALYSIS
-
-    result = MessageAnalysis.model_validate_json(NEUTRAL_ANALYSIS)
-    assert (result.yogunluk, result.kararsizlik) == ("orta", False)

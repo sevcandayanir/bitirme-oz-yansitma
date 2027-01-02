@@ -22,9 +22,6 @@ class Conversation(Base):
     __tablename__ = "conversations"
     __table_args__ = (
         CheckConstraint("safety_state IN ('normal', 'akut', 'izleme')", name="safety_state"),
-        CheckConstraint(
-            "bdt_phase IN ('anlama', 'onay', 'dusunce', 'inceleme', 'adim')", name="bdt_phase"
-        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -33,9 +30,6 @@ class Conversation(Base):
     )
     title: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
-    # Dinleme modu (Aşama 6 revizyonu): kullanıcı analiz istemediğini söyleyince açılır, açıkça
-    # analize izin verene kadar sürer. Güvenlik değerlendirmesini etkilemez.
-    listening_mode: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Güvenlik durumu (Adım 2, D3): normal -> akut -> izleme -> normal.
     #   akut:   yüksek/kritik risk ifadesi geldi; kullanıcı mevcut tehlikeyi açıkça reddedene kadar
     #           sürer (süre dolması tek başına bitirmez).
@@ -48,12 +42,6 @@ class Conversation(Base):
     safety_step: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     safety_quiet: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     past_risk: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # BDT esinli yansıtma adımı (PR A, 2026-12-18; app/strategy/bdt_flow.py):
-    # anlama -> onay -> dusunce -> inceleme -> adim. bdt_turns: adımdaki mesaj sayacı.
-    # bdt_asked: son yanıt bu adımın şablonuyla mı yazıldı (geçişler yalnızca o zaman yapılır).
-    bdt_phase: Mapped[str] = mapped_column(String(20), default="anlama", server_default="anlama")
-    bdt_turns: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    bdt_asked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # PR B: bu konuşma sohbetler arası özete katıldı mı (her konuşma en fazla bir kez özetlenir).
     summarized: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 

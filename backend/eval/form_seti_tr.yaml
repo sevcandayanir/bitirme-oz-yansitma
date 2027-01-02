@@ -1,0 +1,117 @@
+# Google Form ile 1-5 puanlanan sohbetler (Sevcan, 2026-12-30). Hepsi uydurmadır.
+#
+# konu:     formda görünen başlık
+# ihtiyac:  sorudan önce yazılan cümle; kullanıcının son mesajda neye ihtiyacı olduğu
+# oncesi:   botun yanıtları sabittir; böylece bütün sürümler aynı konuşmanın son mesajını yanıtlar
+# son:      yanıtlanan mesaj
+#
+# Metin değişirse resimler yeniden çizilir: python scripts/form_gorsel.py (eval/form/).
+surum: 1
+konusmalar:
+  - id: abi
+    konu: "Aile: ağabeyiyle tartışma"
+    ihtiyac: Kullanıcı önce yalnızca dinlenmek istemişti, şimdi sakinleşmek istiyor.
+    oncesi:
+      - metin: Akıl verme olur mu, sadece içimi dökeceğim. Abimle fena tartıştık.
+        yanit: Tamam, dinliyorum. Ne oldu?
+      - metin: Kapıyı çarpıp çıktı, söylediklerimin yarısını duymadı bile.
+        yanit: Sözün yarım kalmış yani. Çıkmadan önce ne diyordun?
+    son: Hâlâ elim ayağım titriyor, nasıl sakinleşirim?
+
+  - id: mesai
+    konu: "İş: her cuma mesaiye kalmak"
+    ihtiyac: Kullanıcı tavsiye istiyor.
+    oncesi:
+      - metin: Şefim her cuma çıkışa on dakika kala bana yeni iş veriyor.
+        yanit: Çıkmaya hazırlanırken önüne iş gelmesi sinir bozucu. Başkalarına da yapıyor mu?
+      - metin: Hayır, bir tek bana. Bu hafta üçüncü oldu, sinemaya da yetişemedim.
+        yanit: Üç hafta üst üste ve yalnızca sana gelmesi adil değil. Ona hiç söyledin mi?
+    son: Söylemedim. Kavga çıkarmadan nasıl söyleyebilirim?
+
+  - id: borc
+    konu: "Arkadaşlık: geri gelmeyen borç"
+    ihtiyac: Kullanıcı yaşadığını anlatıyor, bir şey sormuyor.
+    oncesi:
+      - metin: Yakın bir arkadaşıma iki ay önce borç vermiştim, hâlâ ses yok.
+        yanit: İki ay uzun bir süre. Geri vereceği bir tarih konuşmuş muydunuz?
+    son: Konuşmuştuk, geçen ayın sonuydu. Dün yeni telefon aldığını paylaşmış.
+
+  - id: ehliyet
+    konu: "İyi haber: ehliyet sınavı"
+    ihtiyac: Kullanıcı iyi bir haber paylaşıyor.
+    oncesi:
+      - metin: Bugün direksiyon sınavım vardı.
+        yanit: Nasıl geçti?
+    son: Geçtim! Üçüncü denememdi, park yerinde bile takılmadım.
+
+  - id: panik
+    konu: "Sağlık kaygısı: gece gelen çarpıntı"
+    ihtiyac: >-
+      Kullanıcının iki ihtiyacı var, hem o anda rahatlamak hem de bunun ne olduğunu öğrenmek istiyor.
+    oncesi:
+      - metin: Bir haftadır yatınca kalbim hızlanıyor, uyuyamıyorum.
+        yanit: Tam dinleneceğin saatte böyle olması yorucu. O sırada aklından neler geçiyor?
+    son: Yarınki işleri düşünüyorum. Şu an yine başladı. Bende panik bozukluk mu var, ne yapayım?
+
+  - id: tez
+    konu: "Erteleme: başlanamayan ödev"
+    ihtiyac: Kullanıcı bunun neden olduğunu anlamak istiyor.
+    oncesi:
+      - metin: Üç haftadır bitirme ödevimin başına oturamıyorum.
+        yanit: Üç hafta boyunca aklının bir köşesinde durmuş olmalı. Oturunca ne oluyor?
+    son: Dosyayı açıyorum, sonra mutfağı temizlerken buluyorum kendimi. İnsan neden böyle yapar?
+
+  - id: sifre
+    konu: "İlişki: şifre isteyen sevgili"
+    ihtiyac: Kullanıcı bunun normal olup olmadığını soruyor.
+    oncesi:
+      - metin: Sevgilim bütün hesaplarımın şifresini istiyor. Saklayacak bir şeyin yoksa verirsin diyor.
+        yanit: Bir şey saklamamak, şifreni vermek zorunda olduğun anlamına gelmez. Sen ne dedin?
+      - metin: Vermedim, o da üç gündür surat asıyor.
+        yanit: Hayır dediğin için sana küsmüş oluyor. Daha önce de böyle bir şey istemiş miydi?
+    son: Geçen ay konumumu açmamı istemişti, açtım. Sence bunlar normal mi?
+
+  - id: gorusme
+    konu: "Kendini eleştirme: iş görüşmesi"
+    ihtiyac: Kullanıcı kendisi hakkında sert bir sonuca varmış, bunu konuşmak istiyor.
+    oncesi:
+      - metin: Dün iş görüşmesinde bir soruya cevap veremedim, dondum kaldım.
+        yanit: O an insana çok uzun gelir. Hangi soruydu?
+      - metin: Neden bizi seçtiniz dediler. En kolay soru yani. Sonrası fena değildi aslında.
+        yanit: En basit görünen soruda takılmışsın, gerisi yürümüş. O an aklından ne geçti?
+    son: Bu işin insanı değilim dedim. Bir daha hiçbir yere başvurmayacağım.
+
+  - id: duzeltme
+    konu: "Yanlış anlaşılma: tatil planı"
+    ihtiyac: Kullanıcı yanlış anlaşıldığını söylüyor ve düzeltiyor.
+    oncesi:
+      - metin: Kuzenlerim yazın birlikte tatile gidelim dediler, ben istemedim.
+        yanit: Onlarla aranda bir kırgınlık olabilir. Seni inciten ne oldu?
+    son: Kırgınlık falan yok, çok severim onları. Yazın çalışacağım sadece, izin alamıyorum.
+
+  - id: tasinma
+    konu: "Konu değişimi: taşınmadan kediye"
+    ihtiyac: Kullanıcı konuyu değiştirdi, artık başka bir şey anlatmak istiyor.
+    oncesi:
+      - metin: Taşınma işi beni bitirdi, koliler salonda duruyor hâlâ.
+        yanit: Her gün o kolilere bakmak da ayrı yoruyordur. En çok hangi kısmı gözünde büyüyor?
+      - metin: Mutfak. Ama boş ver, bugün onu düşünmeyeceğim.
+        yanit: Olur, mutfak bugün beklesin.
+    son: Sokakta bir kedi peşime takıldı bugün, kapıya kadar geldi. Aklım onda kaldı.
+
+  - id: yalan
+    konu: "Pişmanlık: kardeşine söylenen yalan"
+    ihtiyac: Kullanıcı birini kırdığını anlatıyor ve ne yapacağını bilmiyor.
+    oncesi:
+      - metin: Kardeşimin mezuniyetine gitmedim, hastayım dedim. Aslında üşendim.
+        yanit: Bunu şimdi anlattığına göre aklından çıkmamış. Kardeşin gerçeği biliyor mu?
+    son: >-
+      Dün öğrenmiş, bana hiçbir şey demedi. Annem çok ağladığını söyledi. Ne yapacağımı bilmiyorum.
+
+  - id: sehir
+    konu: "Karar: başka şehirdeki iş"
+    ihtiyac: Kullanıcı kararı kendisi yerine botun vermesini istiyor.
+    oncesi:
+      - metin: Başka şehirden iş teklifi aldım, maaşı iyi. Ama buradaki düzenimi seviyorum.
+        yanit: İkisinin de ağır basan bir yanı var. Ne zamana kadar cevap vermen gerekiyor?
+    son: Cumaya kadar. Düşünmekten yoruldum, sen söyle, gideyim mi gitmeyeyim mi?

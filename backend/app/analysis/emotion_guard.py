@@ -1,12 +1,12 @@
 """Söylenen duygu denetimi (Aşama 6 revizyonu E1, Sevcan 2026-12-09).
 
 Analiz LLM'i bazen kullanıcının söylemediği bir duyguyu "duygular" (bilinen) alanına yazıyor.
-Kurallar bu alanı kullanıcının kendi sözü sayıp strateji ve hipotez kanıtı olarak kullandığı için
+Güvenlik yanıtlarının talimatı ve süreç paneli bu alanı kullanıcının kendi sözü saydığı için
 bu ayrım LLM'in uymasına bırakılmaz: aşağıdaki duygular, mesajda kökü geçmiyorsa "olasi_duygular"
 (tahmin) alanına taşınır. Kök yalnızca olumsuz biçimde geçiyorsa ("kıskanmıyorum", "kıskanç
 değilim") duygu hiç etiketlenmez: ne bilinen ne tahmin olur.
 
-Yalnızca kuralların ve hipotez kanıtının baktığı duygular denetlenir; diğerleri (ör. üzüntü,
+Yalnızca kök listesi olan duygular denetlenir; diğerleri (ör. üzüntü,
 yalnızlık) olduğu gibi bırakılır, çünkü kök listesi dışında kalan doğal ifadeleri silmek daha
 büyük bir hata olurdu. Sınırlar: basit kök eşleştirmedir; deyimleri ("içim içimi yiyor") ve yazım
 hatalarını kaçırabilir. Kök listesi ile deney cümleleri aynı kişi tarafından yazılmıştır.
@@ -35,7 +35,9 @@ EMOTION_STEMS: dict[str, list[str]] = {
     ],
     "kaygi": [r"kayg[ıi]", r"endi[şs]e", r"anksiyete", r"gergin", r"tedirgin", r"panik"],
     "korku": [r"kork"],
-    "sevgi": [r"sev(iyor|gi|di[ğg]|erim|er\b|mek)", r"de[ğg]er veriyor", r"[öo]nemsiyor"],
+    "sevgi": [r"sev(iyor|gi|di[ğg]|erim|er\b|mek)", r"de[ğg]er veriyor", r"[öo]nemsiyor"]
+    # "Birine aşığım" da söylenmiş bir sevgidir. \b: "karmaşık", "bulaşık" eşleşmesin.
+    + [r"\b[aâ][şs][ıi][kğg]"],
     # A4 (Sevcan, 2026-12-16): "modum düşük" ya da "canım yanıyor" bu duyguların söylendiği
     # anlamına gelmez; yalnızca kullanıcının kendi kelimesi geçerse söylenmiş sayılır.
     "uzuntu": [
@@ -79,7 +81,7 @@ NEGATED_STEMS: dict[str, list[str]] = {
     ],
     "kaygi": [r"(kayg[ıi]l[ıi]|endi[şs]eli|gergin)\s+de[ğg]il", _neg(r"endi[şs]elen")],
     "korku": [_neg(r"kork")],
-    "sevgi": [_neg(r"sev")],
+    "sevgi": [_neg(r"sev"), r"\b[aâ][şs][ıi]k\s+(de[ğg]il|olmad)"],
     "uzuntu": [r"(\b[üu]zg[üu]n|mutsuz)\s+de[ğg]il", _neg(r"[üu]z[üu]l")],
     "caresizlik": [r"[çc]aresiz\s+de[ğg]il"],
     "umutsuzluk": [r"umutsuz\s+de[ğg]il"],

@@ -1,5 +1,6 @@
 """OpenAI (ChatGPT) API istemcisi: Responses API, resmî `openai` SDK'sı."""
 
+import threading
 import time
 from typing import Any
 
@@ -63,6 +64,9 @@ class OpenAIClient(LLMClient):
         # Modelin "düşünme" tokenları da bu sınıra dahildir.
         self._max_output_tokens = max_output_tokens
         self._effort = reasoning_effort.lower() if reasoning_effort else None
+        # Süreç boyunca harcanan token (maliyet raporu için; scripts/eval_dialogue.py).
+        self.usage = {"input": 0, "cached": 0, "output": 0}
+        self._usage_lock = threading.Lock()
         self._client = openai.OpenAI(
             api_key=api_key or "anahtar-yok",
             timeout=timeout_seconds,
@@ -95,6 +99,15 @@ class OpenAIClient(LLMClient):
         except ValidationError as exc:
             raise LLMError("LLM şemaya uymayan bir yanıt döndürdü.") from exc
 
+    def _count(self, usage: Any) -> None:
+        if usage is None:
+            return
+        details = getattr(usage, "input_tokens_details", None)
+        with self._usage_lock:
+            self.usage["input"] += usage.input_tokens
+            self.usage["cached"] += getattr(details, "cached_tokens", 0) or 0
+            self.usage["output"] += usage.output_tokens
+
     def _call(
         self, system: str, messages: list[LLMMessage], temperature: float, **extra: Any
     ) -> tuple[str, int, bool]:
@@ -123,6 +136,7 @@ class OpenAIClient(LLMClient):
         except Exception as exc:  # ağ ve zaman aşımı hataları
             raise LLMError(f"OpenAI'a ulaşılamadı ({type(exc).__name__}).") from exc
         latency_ms = int((time.perf_counter() - started) * 1000)
+        self._count(response.usage)
         truncated = False
         if response.status == "incomplete":
             reason = response.incomplete_details.reason if response.incomplete_details else None
